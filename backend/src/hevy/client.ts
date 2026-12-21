@@ -1,0 +1,47 @@
+import { getHevyAccessToken } from '../auth/hevy';
+
+const API = 'https://api.hevyapp.com';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Ventana deslizante: como máximo `budget` peticiones por `windowMs`. Hevy cuenta 1.000 / 5 min por IP,
+ * compartido por todos los usuarios, así que el presupuesto es global.
+ * shortcut: vive en memoria (una sola instancia del backend); con varias instancias moverlo a Redis/Postgres.
+ */
+export function createLimiter(budget: number, windowMs: number) {
+  const sent: number[] = [];
+  return async function acquire() {
+    for (;;) {
+      const now = Date.now();
+      while (sent.length && sent[0] <= now - windowMs) sent.shift();
+      if (sent.length < budget) return void sent.push(now);
+      await sleep(sent[0] + windowMs - now + 5);
+    }
+  };
+}
+
+// 800 de 1.000: deja margen para otras llamadas (p. ej. el webhook).
+const acquire = createLimiter(800, 5 * 60_000);
+
+// La documentación de Hevy no detalla los reintentos del 429: espera exponencial, o Retry-After si viene.
+export const retry = { max: 3, baseMs: 1000 };
+
+export class HevyRateLimited extends Error {}
+
+export async function hevyGet<T>(userId: string, path: string, query: Record<string, string | number> = {}): Promise<T> {
+  const qs = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]));
+  for (let attempt = 0; ; attempt++) {
+    await acquire();
+    const token = await getHevyAccessToken(userId);
+    const res = await fetch(`${API}${path}?${qs}`, { headers: { authorization: `Bearer ${token}` } });
+    if (res.ok) return (await res.json()) as T;
+    if (res.status === 429) {
+      if (attempt >= retry.max) throw new HevyRateLimited(`Hevy 429 ${path}`);
+      const after = Number(res.headers.get('retry-after'));
+      await sleep(after > 0 ? after * 1000 : retry.baseMs * 2 ** attempt);
+      continue;
+    }
+    throw new Error(`Hevy ${res.status} ${path}`);
+  }
+}

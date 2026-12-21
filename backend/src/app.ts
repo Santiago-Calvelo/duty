@@ -4,6 +4,7 @@ import jwt from '@fastify/jwt';
 import { prisma } from './db';
 import { env } from './env';
 import { authRoutes } from './auth/routes';
+import { hevyRoutes } from './hevy/routes';
 
 export async function buildApp() {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
@@ -16,5 +17,6 @@ export async function buildApp() {
   });
 
   await app.register(authRoutes);
+  await app.register(hevyRoutes);
   return app;
 }

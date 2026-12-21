@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
+import { sessionUserId } from './session';
 import { env } from '../env';
 import { randomCode, sha256 } from './crypto';
 import { authorizeUrl, exchangeCode, saveTokens } from './hevy';
@@ -93,9 +94,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.get('/me', async (req, reply) => {
     try {
-      const { sub, typ } = await req.jwtVerify<{ sub: string; typ: string }>();
-      if (typ !== 'session') throw new Error();
-      const user = await prisma.user.findUniqueOrThrow({ where: { id: sub } });
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: await sessionUserId(req) } });
       return { id: user.id, username: user.username, profilePicUrl: user.profilePicUrl };
     } catch {
       return reply.code(401).send({ error: 'unauthorized' });
