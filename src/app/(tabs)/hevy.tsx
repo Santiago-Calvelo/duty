@@ -1,4 +1,4 @@
-import { HevyScreen } from '@/screens/pending';
+import { HevyScreen } from '@/screens/hevy';
 
 export default function Route() {
   return <HevyScreen />;

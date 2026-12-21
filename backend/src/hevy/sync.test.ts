@@ -15,14 +15,15 @@ const HEVY_USER = 'test-hevy-user-sync';
 const realFetch = globalThis.fetch;
 let userId: string;
 let calls: string[] = [];
+let isPro = true;
 let throttle = 0; // respuestas 429 pendientes antes de contestar bien
 let events: unknown[] = []; // /workouts/events (ediciones y bajas)
 let remote: ReturnType<typeof workout>[] = []; // /workouts y /workouts/count (cuenta real en Hevy)
 
-const workout = (id: string, updated: string, reps: number) => ({
+const workout = (id: string, updated: string, reps: number, start = '2026-01-10T10:00:00Z') => ({
   id,
   title: `Workout ${id}`,
-  start_time: '2026-01-10T10:00:00Z',
+  start_time: start,
   end_time: '2026-01-10T11:00:00Z',
   updated_at: updated,
   exercises: [
@@ -68,6 +69,7 @@ before(async () => {
         exercise_templates: [{ id: 'tpl-bench', title: 'Bench Press', type: 'weight_reps', primary_muscle_group: 'chest', is_custom: false }],
       });
     }
+    if (u.pathname === '/v1/user/info') return Response.json({ data: { id: 'x', is_pro: isPro } });
     if (u.pathname === '/v1/workouts/count') return Response.json({ workout_count: remote.length });
     const size = 10;
     const [key, rows] = u.pathname === '/v1/workouts' ? ['workouts', remote] : ['events', events];
@@ -133,6 +135,28 @@ test('una edición reemplaza ejercicios y sets; una baja purga el contenido (RN-
   assert.equal(w1.exercises.length, 0);
 });
 
+test('cuenta gratuita: solo importa los últimos 3 meses y deja de recorrer la lista al salir de la ventana', async () => {
+  const day = 86400_000;
+  const at = (daysAgo: number) => new Date(Date.now() - daysAgo * day).toISOString();
+  const saved = remote;
+  isPro = false;
+  // 12 recientes (más nuevo primero) y 25 antiguos: la lista es de 4 páginas, pero solo hacen falta 2.
+  remote = [
+    ...Array.from({ length: 12 }, (_, i) => workout(`f-new-${i}`, at(1), 5, at(5 + i))),
+    ...Array.from({ length: 25 }, (_, i) => workout(`f-old-${i}`, at(1), 5, at(200 + i))),
+  ];
+  events = [];
+  calls = [];
+  const state = await sync();
+  isPro = true;
+  assert.equal(state.status, 'idle');
+  assert.equal(await prisma.performedWorkout.count({ where: { userId, hevyWorkoutId: { startsWith: 'f-new-' } } }), 12);
+  assert.equal(await prisma.performedWorkout.count({ where: { userId, hevyWorkoutId: { startsWith: 'f-old-' } } }), 0);
+  assert.equal(calls.filter((c) => c.startsWith('/v1/workouts?')).length, 2);
+  await prisma.performedWorkout.deleteMany({ where: { userId, hevyWorkoutId: { startsWith: 'f-new-' } } });
+  remote = saved;
+});
+
 test('un 429 se reintenta y no marca la sync como fallida', async () => {
   events = [];
   throttle = 2; // 429 en la primera petición (catálogo)
@@ -165,9 +189,17 @@ test('/sync y /workouts exigen sesión y devuelven lo importado', async () => {
   assert.equal((await app.inject({ method: 'POST', url: '/sync' })).statusCode, 401);
   const token = app.jwt.sign({ sub: userId, typ: 'session' });
   const headers = { authorization: `Bearer ${token}` };
-  const list = (await app.inject({ url: '/workouts', headers })).json();
+  const list = (await app.inject({ url: '/workouts?pageSize=5', headers })).json();
   assert.equal(list.total, 11); // 12 importados menos 1 baja
+  assert.equal(list.workouts.length, 5);
+  assert.equal(list.pageCount, 3);
   assert.equal(list.workouts[0].exerciseCount, 1);
+  const last = (await app.inject({ url: '/workouts?pageSize=5&page=3', headers })).json();
+  assert.equal(last.workouts.length, 1);
+  const ids = new Set([...list.workouts, ...(await app.inject({ url: '/workouts?pageSize=5&page=2', headers })).json().workouts, ...last.workouts].map((w: { id: string }) => w.id));
+  assert.equal(ids.size, 11); // las páginas no se solapan
+  assert.equal((await app.inject({ url: '/workouts?pageSize=9999', headers })).json().pageSize, 50); // tope
+  assert.equal((await app.inject({ url: '/workouts' })).statusCode, 401);
   const status = (await app.inject({ url: '/sync/status', headers })).json();
   assert.equal(status.status, 'error'); // quedó el rate_limited del test anterior
   await app.close();

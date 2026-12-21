@@ -29,19 +29,3 @@ export function AnalysisScreen() {
     </Screen>
   );
 }
-
-/** Hevy: pendiente. No hay integración ni cuenta conectada; no se simula ninguna. */
-export function HevyScreen() {
-  return (
-    <Screen>
-      <AppText variant="screenTitle" accessibilityRole="header">
-        Hevy
-      </AppText>
-      <UnavailableState
-        icon="link"
-        title="Hevy connection not available"
-        message="Duty is not connected to Hevy yet. The data you see in the app is sample data and is not synced with any account."
-      />
-    </Screen>
-  );
-}
