@@ -5,9 +5,10 @@ export type ImageSet = readonly (readonly [width: number, source: ImageSourcePro
 
 // Metro exige require estático por variante.
 export const orcaProgramHero: ImageSet = [
-  [512, require('../../duty-assets/images/webp/orca-program-hero-512.webp')],
-  [1024, require('../../duty-assets/images/webp/orca-program-hero-1024.webp')],
-  [1536, require('../../duty-assets/images/webp/orca-program-hero-1536.webp')],
+  [450, require('../../duty-assets/images/webp/orca-card-450w.webp')],
+  [900, require('../../duty-assets/images/webp/orca-card-900w.webp')],
+  [1350, require('../../duty-assets/images/webp/orca-card-1350w.webp')],
+  [1665, require('../../duty-assets/images/webp/orca-card-1665w.webp')],
 ];
 
 /** Luz volumétrica difusa (rayos suaves, sin cáusticas): fondo de Inicio. */
