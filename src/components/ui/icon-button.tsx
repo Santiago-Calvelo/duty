@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons/icon';
-import { borderWidth, colors, minTouchTarget, radius } from '@/theme';
+import { borderWidth, colors, edgeColors, focusEdges, minTouchTarget, radius } from '@/theme';
 
 export interface IconButtonProps {
   icon: IconName;
@@ -43,12 +43,12 @@ const styles = StyleSheet.create({
     height: minTouchTarget,
     borderRadius: radius.pill,
     borderWidth: borderWidth.hairline,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    ...edgeColors('raised'),
+    backgroundColor: 'rgba(6, 35, 49, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  focused: { borderColor: colors.focusRing, borderWidth: borderWidth.focus },
+  focused: { ...focusEdges(colors.focusRing), borderWidth: borderWidth.focus },
   pressed: { opacity: 0.8, transform: [{ scale: 0.96 }] },
   disabled: { opacity: 0.45 },
 });

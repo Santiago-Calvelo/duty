@@ -26,8 +26,8 @@ export const textStyles = {
   secondary: { fontFamily: fontFamily.body, fontSize: 13, lineHeight: 18 },
   secondaryStrong: { fontFamily: fontFamily.bodyMedium, fontSize: 13, lineHeight: 18 },
   label: { fontFamily: fontFamily.bodyMedium, fontSize: 14, lineHeight: 20 },
-  metric: { fontFamily: fontFamily.mono, fontSize: 32, lineHeight: 38, ...tabular },
-  metricSmall: { fontFamily: fontFamily.mono, fontSize: 22, lineHeight: 28, ...tabular },
+  metric: { fontFamily: fontFamily.headingBold, fontSize: 36, lineHeight: 42, letterSpacing: -0.5, ...tabular },
+  metricSmall: { fontFamily: fontFamily.headingBold, fontSize: 24, lineHeight: 30, ...tabular },
   data: { fontFamily: fontFamily.monoRegular, fontSize: 13, lineHeight: 18, ...tabular },
   dataStrong: { fontFamily: fontFamily.mono, fontSize: 14, lineHeight: 20, ...tabular },
 } as const satisfies Record<string, TextStyle>;

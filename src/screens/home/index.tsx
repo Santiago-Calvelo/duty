@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+
 import { VolumeChart } from '@/components/charts/volume-chart';
 import { ProgramCard } from '@/components/program/program-card';
 import { SessionCard } from '@/components/program/session-card';
@@ -14,14 +15,13 @@ import { Surface } from '@/components/ui/surface';
 import { mockProgram } from '@/data/mock-program';
 import { formatSignedPercent, mesocycleLabel, weekAxisLabel } from '@/domain/format';
 import { getWeek, nextSession, weeklyVolumeChange } from '@/domain/metrics';
+import { useProgramHeroImage } from '@/hooks/use-program-hero-image';
 import { spacing } from '@/theme';
 
-/**
- * Inicio. Orden: marca, programa activo, próxima sesión, métricas, progresión de volumen.
- * (La próxima sesión sube respecto del mockup para que la acción siguiente sea visible sin scroll.)
- */
+/** Inicio. Orden del mockup: marca, programa activo, métricas, progresión de volumen, próxima sesión. */
 export function HomeScreen() {
   const router = useRouter();
+  const heroImage = useProgramHeroImage();
   const program = mockProgram;
   const week = getWeek(program, program.currentWeek);
   const volumeChange = weeklyVolumeChange(program, program.currentWeek);
@@ -32,25 +32,14 @@ export function HomeScreen() {
     router.push({ pathname: '/programs/[programId]', params: { programId: program.id, ...(section ? { section } : {}) } });
 
   return (
-    <Screen header={<AppHeader variant="brand" />}>
+    <Screen backdrop="rays" header={<AppHeader variant="brand" />}>
       <ProgramCard
         eyebrow="Programa activo"
         name={program.name}
         context={`${mesocycleLabel(program.mesocycleNumber)} · Semana ${program.currentWeek} de ${program.weeks.length}`}
+        image={heroImage}
         onPress={() => openProgram()}
       />
-
-      {next ? (
-        <Surface style={styles.next}>
-          <SectionHeader title="Próxima sesión" trailing={next.isToday ? <StatusIndicator status="today" /> : undefined} />
-          <SessionCard
-            session={next}
-            variant="featured"
-            onPress={() => openProgram('sesiones')}
-            accessibilityHint="Abre las sesiones del programa"
-          />
-        </Surface>
-      ) : null}
 
       {week ? (
         <View style={styles.metrics}>
@@ -84,6 +73,18 @@ export function HomeScreen() {
         <SectionHeader title="Progresión de volumen" />
         <VolumeChart program={program} />
       </Surface>
+
+      {next ? (
+        <Surface style={styles.next}>
+          <SectionHeader title="Próxima sesión" trailing={next.isToday ? <StatusIndicator status="today" /> : undefined} />
+          <SessionCard
+            session={next}
+            variant="featured"
+            onPress={() => openProgram('sesiones')}
+            accessibilityHint="Abre las sesiones del programa"
+          />
+        </Surface>
+      ) : null}
 
       <MockDataNotice />
     </Screen>

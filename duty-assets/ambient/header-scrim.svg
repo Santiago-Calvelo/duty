@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" role="img" aria-label="Atenuación vertical de encabezado">
+<title>Atenuación vertical de encabezado</title>
+<defs><linearGradient id="fade" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#03111C" stop-opacity=".03"/><stop offset=".50" stop-color="#03111C" stop-opacity=".23"/><stop offset="1" stop-color="#03111C"/></linearGradient></defs>
+<rect width="1000" height="480" fill="url(#fade)"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" role="img" aria-label="Overlay para legibilidad del hero">
+<title>Overlay para legibilidad del hero</title>
+<defs><linearGradient id="cover" x1="0%" y1="20%" x2="100%" y2="20%"><stop stop-color="#03111C" stop-opacity=".92"/><stop offset=".48" stop-color="#03111C" stop-opacity=".67"/><stop offset="1" stop-color="#03111C" stop-opacity=".08"/></linearGradient></defs>
+<rect width="1000" height="500" fill="url(#cover)"/>
+</svg>

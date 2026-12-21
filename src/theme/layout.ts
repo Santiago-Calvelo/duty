@@ -36,4 +36,3 @@ export const iconSize = {
 /** Ancho máximo del contenido: evita estirar la UI en pantallas anchas (web/tablet). */
 export const maxContentWidth = 560;
 
-export const iconStroke = 1.75;

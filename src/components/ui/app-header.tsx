@@ -1,7 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
 import { DutyLogo } from '@/components/brand/duty-logo';
-import { UnderwaterLight } from '@/components/brand/underwater-light';
 import { spacing } from '@/theme';
 
 import { AppText } from './app-text';
@@ -25,9 +24,6 @@ export function AppHeader(props: AppHeaderProps) {
   }
   return (
     <View style={styles.detail}>
-      <View style={styles.light} pointerEvents="none">
-        <UnderwaterLight />
-      </View>
       <IconButton icon="chevronLeft" accessibilityLabel="Volver" onPress={props.onBack} />
       <View style={styles.titles}>
         <AppText variant="screenTitle" accessibilityRole="header">
@@ -46,6 +42,5 @@ export function AppHeader(props: AppHeaderProps) {
 const styles = StyleSheet.create({
   brand: { minHeight: 48, justifyContent: 'center', paddingVertical: spacing.xs },
   detail: { gap: spacing.md, paddingBottom: spacing.xxs },
-  light: { position: 'absolute', top: -120, left: -spacing.md, right: -spacing.md, height: 260, opacity: 0.9 },
   titles: { gap: spacing.xxs, backgroundColor: 'transparent' },
 });

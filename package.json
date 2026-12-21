@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "export:web": "expo export --platform web",
     "test": "node --test src/domain/metrics.test.ts",
-    "brand:generate": "node scripts/generate-brand-assets.mjs"
+    "assets:build": "node scripts/build-asset-modules.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/geist": "^0.4.2",

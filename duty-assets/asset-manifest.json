@@ -1,0 +1,567 @@
+{
+  "kit": "Duty Asset Kit",
+  "version": "1.0",
+  "assets": [
+    {
+      "path": "ambient/depth-field.svg",
+      "bytes": 407,
+      "sha256": "a899e67481425ddcc0428af478e42afb40b4c7df39b5cc48791c412518e5a41f",
+      "format": "SVG",
+      "viewBox": "0 0 1000 1600"
+    },
+    {
+      "path": "ambient/header-scrim.svg",
+      "bytes": 469,
+      "sha256": "923b82b8fbb3e7fe106863ad4b4b5b1441850c818d551a8c6617dc07fb7b8b0f",
+      "format": "SVG",
+      "viewBox": "0 0 1000 480"
+    },
+    {
+      "path": "ambient/hero-scrim.svg",
+      "bytes": 490,
+      "sha256": "423753b5a937e0ffc33ce0d72d3a314ebc5ad60dcf6d688fa56de0b5fd728f4e",
+      "format": "SVG",
+      "viewBox": "0 0 1000 500"
+    },
+    {
+      "path": "ambient/light-rays.svg",
+      "bytes": 619,
+      "sha256": "4c71bc9a793d1875234068d4964b1dbbbbf3f7e7f9084b8b51638eb5333e3de0",
+      "format": "SVG",
+      "viewBox": "0 0 1000 600"
+    },
+    {
+      "path": "ambient/ocean-currents.svg",
+      "bytes": 994,
+      "sha256": "3f0907af25dddc9767674b6e9494cdead13351ea57489d1e5a070881417694e4",
+      "format": "SVG",
+      "viewBox": "0 0 1000 500"
+    },
+    {
+      "path": "ambient/orca-watermark.svg",
+      "bytes": 1006,
+      "sha256": "675a567e97a435ce676ad6598a005fc9df75cb5e693808586f443275c88764a5",
+      "format": "SVG",
+      "viewBox": "0 0 660 365"
+    },
+    {
+      "path": "app-icon/duty-adaptive-background-432.png",
+      "bytes": 121857,
+      "sha256": "b4c30f869ebeb7307a5d5b0fd7d1c36aba26981838889aad9a3289774dfeb4f9",
+      "format": "PNG",
+      "width": 432,
+      "height": 432
+    },
+    {
+      "path": "app-icon/duty-adaptive-background.svg",
+      "bytes": 427,
+      "sha256": "9c7121cd88d599cb5b8ddc96b91473502e88612382325267b4ee06cba57104fd",
+      "format": "SVG",
+      "viewBox": "0 0 1024 1024"
+    },
+    {
+      "path": "app-icon/duty-adaptive-foreground-432.png",
+      "bytes": 8255,
+      "sha256": "f48aa79fc8fbef44c6bcce46af0001fa860e90dc381866b4ace8a4e40061b249",
+      "format": "PNG",
+      "width": 432,
+      "height": 432
+    },
+    {
+      "path": "app-icon/duty-adaptive-foreground.svg",
+      "bytes": 1212,
+      "sha256": "15b2cd05337c0c24a17240c1791343b8bd4eec489084a6b62f43161eebedf58b",
+      "format": "SVG",
+      "viewBox": "0 0 1024 1024"
+    },
+    {
+      "path": "app-icon/duty-app-icon-1024.png",
+      "bytes": 634838,
+      "sha256": "349d67cfb88f4dcf1492fa4df4e474cf5e8171edfbec7bfeca36a0abbfe96222",
+      "format": "PNG",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "path": "app-icon/duty-app-icon-180.png",
+      "bytes": 25076,
+      "sha256": "499ed4d50e8af1e2319a3c666179bb0837dabd03bbdfc082748fc600f216c0d0",
+      "format": "PNG",
+      "width": 180,
+      "height": 180
+    },
+    {
+      "path": "app-icon/duty-app-icon-192.png",
+      "bytes": 28305,
+      "sha256": "dee8facf726de4843f751c8f65c61ec92c9243ace02222aadec67e66d79e58e8",
+      "format": "PNG",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "path": "app-icon/duty-app-icon-48.png",
+      "bytes": 2753,
+      "sha256": "a1fe5ec2cc2c9a868c4cf7faf32176b6273536478bf017c23c817c696675c2f0",
+      "format": "PNG",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "path": "app-icon/duty-app-icon-512.png",
+      "bytes": 172299,
+      "sha256": "2e7bf8a2b47dea2cc25fe26524b0464d59a950f32bcadf147d4299486fa6efbc",
+      "format": "PNG",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "path": "app-icon/duty-app-icon.svg",
+      "bytes": 1453,
+      "sha256": "46d7334569fef77eeb2ccc9aeed5147b0975855a0a4464e2d3edd078d700aa14",
+      "format": "SVG",
+      "viewBox": "0 0 1024 1024"
+    },
+    {
+      "path": "app-icon/duty-notification-96.png",
+      "bytes": 1880,
+      "sha256": "59a15da62da4c5a65548aba7b105441a5d231032e514e4e78f046a849c4a89a1",
+      "format": "PNG",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "path": "app-icon/duty-notification.svg",
+      "bytes": 1039,
+      "sha256": "fd3013a72436b15fb83af4c78d1f95424835ce42ae3b27da54e937a42c28f91b",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "brand/duty-logo-dark.svg",
+      "bytes": 1591,
+      "sha256": "6cbcf92b088a0792b32e49131cd281aad08bb9ebe1eab3f6b61302f5fd5da01d",
+      "format": "SVG",
+      "viewBox": "0 0 824 490"
+    },
+    {
+      "path": "brand/duty-logo-horizontal-dark.svg",
+      "bytes": 1675,
+      "sha256": "d90f47787ff1d14de83584cd3a77b4339f4a42eb00fc761d2ec4484b4c913efb",
+      "format": "SVG",
+      "viewBox": "0 0 486 126"
+    },
+    {
+      "path": "brand/duty-logo-horizontal-monochrome.svg",
+      "bytes": 1675,
+      "sha256": "493f55a6f14e6678c18bdfc722871cb84a386ed2b75f20ce0a20753ee63c3e82",
+      "format": "SVG",
+      "viewBox": "0 0 486 126"
+    },
+    {
+      "path": "brand/duty-logo-horizontal.svg",
+      "bytes": 1854,
+      "sha256": "8bca2fb83232504859767d5a9367af5c03843a1d4c38822aefd476092b61bbf6",
+      "format": "SVG",
+      "viewBox": "0 0 486 126"
+    },
+    {
+      "path": "brand/duty-logo-monochrome.svg",
+      "bytes": 1587,
+      "sha256": "114c60e9e35df648f622daaa3625d7e0b0a8eebb41ca4917e4da2fd6c361a8b7",
+      "format": "SVG",
+      "viewBox": "0 0 824 490"
+    },
+    {
+      "path": "brand/duty-logo-signature.svg",
+      "bytes": 5882,
+      "sha256": "041e02e84ecf87fbdf861d168ee30c70c43b3e01b15915b9ba008812496ed0d5",
+      "format": "SVG",
+      "viewBox": "0 0 824 552"
+    },
+    {
+      "path": "brand/duty-logo.svg",
+      "bytes": 1752,
+      "sha256": "753b8249537f4d215234f7ce19579bea019d6ffbc79fe69d40b1e6b6f0157939",
+      "format": "SVG",
+      "viewBox": "0 0 824 490"
+    },
+    {
+      "path": "brand/duty-symbol-dark.svg",
+      "bytes": 991,
+      "sha256": "62cd467cc1bb68cf27c40e5a7c1a00787d1b7c44bacfd35a1b18e06b197742de",
+      "format": "SVG",
+      "viewBox": "0 0 660 365"
+    },
+    {
+      "path": "brand/duty-symbol-monochrome.svg",
+      "bytes": 991,
+      "sha256": "471d1fc00324422a35ed9a0ecad95a1e5c6748883480b6534878e579afd01934",
+      "format": "SVG",
+      "viewBox": "0 0 660 365"
+    },
+    {
+      "path": "brand/duty-symbol.svg",
+      "bytes": 1172,
+      "sha256": "172c7c46a1f689b6a796a87de03d4f47d440fce1f95a339daa5d32795b63e768",
+      "format": "SVG",
+      "viewBox": "0 0 660 365"
+    },
+    {
+      "path": "brand/duty-wordmark-dark.svg",
+      "bytes": 788,
+      "sha256": "d21718e38865aa3d29d74ec1c21a469d506dae0917d1e44b1de2c63391710c86",
+      "format": "SVG",
+      "viewBox": "0 0 804 90"
+    },
+    {
+      "path": "brand/duty-wordmark.svg",
+      "bytes": 794,
+      "sha256": "911a7701485dac521cf604075e5f196f6ef9f16dc202c196aae6c1c5efd5fe1d",
+      "format": "SVG",
+      "viewBox": "0 0 804 90"
+    },
+    {
+      "path": "compat/duty-logo-horizontal-160.png",
+      "bytes": 2571,
+      "sha256": "090ce97872ea870d79dd948a211d47dd9cf21d9c036acb2c21850ef1c157eb3b",
+      "format": "PNG",
+      "width": 160,
+      "height": 41
+    },
+    {
+      "path": "compat/duty-logo-horizontal-320.png",
+      "bytes": 5162,
+      "sha256": "5c8f10d1d7a8ea99633ee6147628f6963a58db78b3c2a05ef7a92e617900bf34",
+      "format": "PNG",
+      "width": 320,
+      "height": 83
+    },
+    {
+      "path": "compat/duty-logo-horizontal-480.png",
+      "bytes": 8138,
+      "sha256": "bec8cea4369226c815a0cf41adc3091ffa129b3a52fbaa44eb8eb34ea79c05e3",
+      "format": "PNG",
+      "width": 480,
+      "height": 124
+    },
+    {
+      "path": "compat/duty-symbol-192.png",
+      "bytes": 5587,
+      "sha256": "fab764f6efaabd6540d2b8f4bcba6f409a71a5cd202d3655e0adac71c46bb67b",
+      "format": "PNG",
+      "width": 192,
+      "height": 106
+    },
+    {
+      "path": "compat/duty-symbol-288.png",
+      "bytes": 8721,
+      "sha256": "3c86e959ed0056666667e500a5a469264b1855f9549e239a88824cb242b0f422",
+      "format": "PNG",
+      "width": 288,
+      "height": 159
+    },
+    {
+      "path": "compat/duty-symbol-96.png",
+      "bytes": 2625,
+      "sha256": "028a2eda348531c2b19f42c7dbba09898d4ad603a6c48877e4c71053279fd06d",
+      "format": "PNG",
+      "width": 96,
+      "height": 53
+    },
+    {
+      "path": "icons/analysis.svg",
+      "bytes": 309,
+      "sha256": "59a410c9bc4070461b254ab79ec2ddef0d7da1b55585a5929eddece471b7c107",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/calendar-today.svg",
+      "bytes": 394,
+      "sha256": "57aaf81aa70aaef5f5593501be8014685c4fb94ba95fd4915bf8a53ffc4f2ee6",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/calendar.svg",
+      "bytes": 370,
+      "sha256": "624a9af5b41b7c5eeb8131f4f7f9cd0e9a1548b1aa5cf5416d5bed7dd91660c5",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/check-circle.svg",
+      "bytes": 316,
+      "sha256": "8c53dcc624f24a42c3def191fe9aff8a54e52e46b69482a5dd50b96c081d38db",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/check.svg",
+      "bytes": 271,
+      "sha256": "608673e4a195b005ad351628bc972aaa290f0b05a171d28109441c45b40d5a8e",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/chevron-down.svg",
+      "bytes": 282,
+      "sha256": "2525e205a48e3e634b4b2ce1c2f87c65c11eb73a8f9d7fe79b48fd96cc2a422e",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/chevron-left.svg",
+      "bytes": 283,
+      "sha256": "bae80b9e5096ef7552a82c46d08934853ae4f006f0c4001979f480544e629a44",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/chevron-right.svg",
+      "bytes": 284,
+      "sha256": "f9305ab8a955a91bb56a01fdb970f0064cfde101a13ddb48eae7ed2f38d46613",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/clock.svg",
+      "bytes": 298,
+      "sha256": "70b16fb2b759ac4d69101263d3e78d56f14bccdce0d995d222156274c7d16588",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/close.svg",
+      "bytes": 276,
+      "sha256": "ad29ddc5bdb99547f29e0cdcd5e614f424b40af14468a9f1b7d0dac27126828a",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/dumbbell.svg",
+      "bytes": 467,
+      "sha256": "deb15711258ef1b4cf6fbf4c668f80b6a22799c9c5a315148762f4452cacf07e",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/edit.svg",
+      "bytes": 295,
+      "sha256": "519a5a9aea23fefd354b39184bf383a0181ef6e301d92674c5eb2e3c422af3a7",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/filter.svg",
+      "bytes": 353,
+      "sha256": "f716e8a95e8e6b93cf6fc7337fdc5fc7e70bd77a03fe78bba48576daedd2e460",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/flame.svg",
+      "bytes": 341,
+      "sha256": "0da2e515e0bbe87c6f5926522241f0e1f4c768c48fe9c4aa8863f9267bc49df5",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/home-active.svg",
+      "bytes": 379,
+      "sha256": "51d8dc6bb92276036c46e2e80452f884fa6f9c3ad750037991b490332c8db47b",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/home.svg",
+      "bytes": 325,
+      "sha256": "6829f6894788ba32eb05f500f932712b31d1e8d525fb78e2915a053f75090f29",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/in-progress.svg",
+      "bytes": 353,
+      "sha256": "d932ca802d223496a7714a8f7025b847262b767e7fa68439a72fea3015677090",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/info.svg",
+      "bytes": 357,
+      "sha256": "cf30b57d4d4bfd01745cee92c598ddd71e19a06bc5200a299bd307a4be43ae24",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/layers.svg",
+      "bytes": 320,
+      "sha256": "bbc2b6369a11288ff1058e74110366864c501c5061a6cbb4a407cd924da37f9a",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/link.svg",
+      "bytes": 390,
+      "sha256": "b25b8c7b97928824df496583152bbfbcafdf45d4503948065f9364b1938305bc",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/more.svg",
+      "bytes": 381,
+      "sha256": "ec14eb90ed61207e953b713829d18f202be652a6103c3cc84db199637b60c174",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/planned.svg",
+      "bytes": 302,
+      "sha256": "8d42c81b8b8f1fb7c837d33a753fe71390a5e18da213f1746a274067a39fff1c",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/play.svg",
+      "bytes": 363,
+      "sha256": "f8c05d3de4628fb13cf60a6a589880649938b469a9ae832885c16c11f350c9e4",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/plus.svg",
+      "bytes": 270,
+      "sha256": "f5903e6cef64416a23b4ee3f4d7701adb8b023cdee8250c63f07653d560bda59",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/profile.svg",
+      "bytes": 328,
+      "sha256": "0ca69d66030eb1f9305e35f79a455ad81e6fa065987aa280b1c69ffb44c05551",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/search.svg",
+      "bytes": 305,
+      "sha256": "9f4bb674f89a4474168ef52c3918fbfefbecedf3d9b98e832b96c7ec926502e3",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/settings.svg",
+      "bytes": 459,
+      "sha256": "7095463068995a566dedc3e367969ac3a83eff0ea3ae68ec0fba11ffa69c047e",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/sync.svg",
+      "bytes": 336,
+      "sha256": "729a83bdb4d3dfb2cd78f6e917155a29d1e8d3378319022380403b5f6141bd08",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/target.svg",
+      "bytes": 372,
+      "sha256": "1c75accee6a9de6179b4529e95e1213886f1ec4ed5f1999d5c5190b1ff0bb047",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/trend-down.svg",
+      "bytes": 294,
+      "sha256": "0622b09f6e4db5eba523f54171653fee31b03cfa729256aa3e90aa37e2abe643",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/trend-up.svg",
+      "bytes": 289,
+      "sha256": "1edafbefeac8193744c585f9e8b5f9ba4d5a78d644b37a7800165826180bf257",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/volume.svg",
+      "bytes": 289,
+      "sha256": "31f5f887c4fe7195329636969998d44dc45e2488ea693ed97e06c7b912a43abc",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "icons/warning.svg",
+      "bytes": 402,
+      "sha256": "d3cb72cd49f35a66eeb440151ad43305bf01e5f3cb1323bf645f7af9d7b876ae",
+      "format": "SVG",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "path": "images/masters/ocean-header.png",
+      "bytes": 1416272,
+      "sha256": "73a8b0c5900d4e5c06ffba78e1606ed25654d6454905a7687216d26e93fd4dab",
+      "format": "PNG",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "path": "images/masters/orca-program-hero.png",
+      "bytes": 1783574,
+      "sha256": "25aedf36a7ae9eb6a1a617da7a9a451d9e0b16cb8dcb707b4772b80366fb07a5",
+      "format": "PNG",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "path": "images/webp/ocean-header-1024.webp",
+      "bytes": 27534,
+      "sha256": "72ec59130972114637d4a71582a45c6e1c581c739eb9218289704b377815747c",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 683
+    },
+    {
+      "path": "images/webp/ocean-header-1536.webp",
+      "bytes": 52092,
+      "sha256": "d8aa0fdb946926f3475058414a20c40988f350ed71f77c984be5815069ab745a",
+      "format": "WEBP",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "path": "images/webp/ocean-header-512.webp",
+      "bytes": 9032,
+      "sha256": "43f4a6f7cd459cf0b1c0ba3fb0497baa6bf4e62601408e26d33b565578b1321d",
+      "format": "WEBP",
+      "width": 512,
+      "height": 341
+    },
+    {
+      "path": "images/webp/orca-program-hero-1024.webp",
+      "bytes": 57374,
+      "sha256": "cbd0af9ea53031785d77869bf015d1b3897fd0dcff57b49b36a836be98600344",
+      "format": "WEBP",
+      "width": 1024,
+      "height": 683
+    },
+    {
+      "path": "images/webp/orca-program-hero-1536.webp",
+      "bytes": 122332,
+      "sha256": "efaa1950edf7689424a2154aee179a7b21a89c274a9b7e4efa85516916d899f0",
+      "format": "WEBP",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "path": "images/webp/orca-program-hero-512.webp",
+      "bytes": 15324,
+      "sha256": "3728a67209ff2419c7f0d38c09930a35ab8bdc6d3983864344a9cda2ebd8917b",
+      "format": "WEBP",
+      "width": 512,
+      "height": 341
+    }
+  ]
+}

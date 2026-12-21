@@ -51,23 +51,21 @@ export function MetricCard({ icon, label, value, unit, delta, layout = 'detailed
         <AppText variant="label">{label}</AppText>
       </View>
       <AppText variant="metric">{value}</AppText>
-      <View style={styles.foot}>
-        <AppText variant="secondary" color="textMuted" style={styles.unit}>
-          {unit}
-        </AppText>
-        {delta ? (
-          <View style={styles.delta}>
-            <Icon name={DELTA_ICON[delta.direction]} size={14} color={colors.primary} strokeWidth={2.25} />
-            <AppText variant="data" color="primary">
-              {delta.text}
+      <AppText variant="secondary" color="textMuted">
+        {unit}
+      </AppText>
+      {delta ? (
+        <View style={styles.delta}>
+          <Icon name={DELTA_ICON[delta.direction]} size={14} color={colors.primary} />
+          <AppText variant="secondaryStrong" color="primary">
+            {delta.text}
+          </AppText>
+          {delta.reference ? (
+            <AppText variant="secondary" color="textMuted">
+              {delta.reference}
             </AppText>
-          </View>
-        ) : null}
-      </View>
-      {delta?.reference ? (
-        <AppText variant="secondary" color="textMuted">
-          {delta.reference}
-        </AppText>
+          ) : null}
+        </View>
       ) : null}
     </Surface>
   );
@@ -77,8 +75,6 @@ const styles = StyleSheet.create({
   detailed: { flex: 1, gap: spacing.xxs },
   stacked: { flex: 1, alignItems: 'center', gap: spacing.xxs, paddingHorizontal: spacing.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.xxs },
-  unit: { flexShrink: 1 },
-  delta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  delta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xxs },
   center: { textAlign: 'center' },
 });

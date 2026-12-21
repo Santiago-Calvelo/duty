@@ -15,10 +15,10 @@ interface StatusSpec {
 
 /** Cada estado combina icono + texto + color: nunca depende solo del color. */
 const STATUS: Record<StatusKind, StatusSpec> = {
-  completed: { label: 'Completado', icon: 'check', color: 'success' },
-  'in-progress': { label: 'En curso', icon: 'ring', color: 'inProgress' },
-  planned: { label: 'Planificado', icon: 'calendar', color: 'planned' },
-  today: { label: 'Hoy', icon: 'calendar', color: 'highlight' },
+  completed: { label: 'Completado', icon: 'checkCircle', color: 'success' },
+  'in-progress': { label: 'En curso', icon: 'inProgress', color: 'inProgress' },
+  planned: { label: 'Planificado', icon: 'planned', color: 'planned' },
+  today: { label: 'Hoy', icon: 'calendarToday', color: 'highlight' },
 };
 
 export interface StatusIndicatorProps {
@@ -36,7 +36,7 @@ export function StatusIndicator({ status, appearance = 'inline', showIcon = true
     <View
       accessible
       accessibilityLabel={spec.label}
-      style={[styles.base, appearance === 'chip' && [styles.chip, { borderColor: tint, backgroundColor: colors.backgroundDeep }]]}
+      style={[styles.base, appearance === 'chip' && [styles.chip, { borderColor: 'rgba(140, 213, 223, 0.25)', backgroundColor: 'rgba(2, 9, 14, 0.55)' }]]}
     >
       {showIcon ? <Icon name={spec.icon} size={16} color={tint} /> : null}
       <AppText variant="secondaryStrong" style={{ color: tint }}>

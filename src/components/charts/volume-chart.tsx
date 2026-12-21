@@ -12,17 +12,51 @@ import { ChartColumns, ChartLegend, ChartReadout, LegendItem, useChartWidth, typ
 
 const INSET: ChartInset = { left: 34, right: 8 };
 const TOP = 12;
-const PLOT_HEIGHT = 128;
+const PLOT_HEIGHT = 112;
 const FOOTER_HEIGHT = 30;
 const TICK_STEP = 25;
+
+type Pt = { x: number; y: number };
+
+/** Curva cúbica monótona por los puntos (Fritsch–Carlson): sin sobreoscilaciones entre datos. */
+function smoothPath(p: Pt[]): string {
+  const n = p.length;
+  const f = (v: number) => v.toFixed(1);
+  if (n === 0) return '';
+  if (n === 1) return `M${f(p[0].x)} ${f(p[0].y)}`;
+  const dx = p.slice(1).map((q, i) => q.x - p[i].x);
+  const m = p.slice(1).map((q, i) => (q.y - p[i].y) / dx[i]);
+  const t = p.map((_, i) => (i === 0 ? m[0] : i === n - 1 ? m[n - 2] : m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2));
+  m.forEach((mi, i) => {
+    if (mi === 0) {
+      t[i] = 0;
+      t[i + 1] = 0;
+      return;
+    }
+    const a = t[i] / mi;
+    const b = t[i + 1] / mi;
+    const s = a * a + b * b;
+    if (s > 9) {
+      const k = 3 / Math.sqrt(s);
+      t[i] = k * a * mi;
+      t[i + 1] = k * b * mi;
+    }
+  });
+  let d = `M${f(p[0].x)} ${f(p[0].y)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C${f(p[i].x + h)} ${f(p[i].y + t[i] * h)} ${f(p[i + 1].x - h)} ${f(p[i + 1].y - t[i + 1] * h)} ${f(p[i + 1].x)} ${f(p[i + 1].y)}`;
+  }
+  return d;
+}
 
 export interface VolumeChartProps {
   program: Program;
 }
 
 /**
- * Progresión de volumen semanal (sets). Segmentos rectos entre puntos: no se interpola
- * ni se suaviza. Eje Y desde 0. Pulsa una semana para leer su dato.
+ * Progresión de volumen semanal (sets). La línea es una curva monótona (Fritsch–Carlson): suaviza
+ * entre puntos sin rebasar nunca los datos (no inventa picos ni valles). Eje Y desde 0.
  */
 export function VolumeChart({ program }: VolumeChartProps) {
   const { weeks, currentWeek } = program;
@@ -38,22 +72,23 @@ export function VolumeChart({ program }: VolumeChartProps) {
   const yAt = (v: number) => TOP + PLOT_HEIGHT * (1 - v / max);
 
   const planned = weeks.map((w, i) => ({ x: xAt(i), y: yAt(w.plannedSets) }));
-  const line = planned.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const line = smoothPath(planned);
   const area = `${line} L${planned[planned.length - 1].x.toFixed(1)} ${baseline} L${planned[0].x.toFixed(1)} ${baseline} Z`;
 
   // Serie ejecutada: tramos continuos solo entre datos presentes (los ausentes quedan como hueco).
   const showActual = hasActualSeries(weeks);
-  const actualSegments: string[] = [];
-  let open = '';
+  const runs: Pt[][] = [];
+  let open: Pt[] = [];
   weeks.forEach((w, i) => {
     if (w.actualSets == null) {
-      if (open) actualSegments.push(open);
-      open = '';
+      if (open.length) runs.push(open);
+      open = [];
       return;
     }
-    open += `${open ? 'L' : 'M'}${xAt(i).toFixed(1)} ${yAt(w.actualSets).toFixed(1)} `;
+    open.push({ x: xAt(i), y: yAt(w.actualSets) });
   });
-  if (open) actualSegments.push(open);
+  if (open.length) runs.push(open);
+  const actualSegments = runs.map(smoothPath);
 
   const ticks = Array.from({ length: max / TICK_STEP + 1 }, (_, k) => k * TICK_STEP);
   const selectedWeek = weeks[selectedIndex];
@@ -109,7 +144,7 @@ export function VolumeChart({ program }: VolumeChartProps) {
                 ),
               )
             : null}
-          <Circle cx={planned[selectedIndex].x} cy={planned[selectedIndex].y} r={7} fill={colors.surface} stroke={colors.textPrimary} strokeWidth={2.5} />
+          <Circle cx={planned[selectedIndex].x} cy={planned[selectedIndex].y} r={7} fill={colors.backgroundDeep} stroke={colors.textPrimary} strokeWidth={2.5} />
         </Svg>
         <ChartColumns
           count={weeks.length}
@@ -135,7 +170,7 @@ export function VolumeChart({ program }: VolumeChartProps) {
         </ChartLegend>
       ) : null}
       <AppText variant="secondary" color="textMuted" style={styles.caption}>
-        Sets planificados por semana · la marca bajo la semana indica la actual
+        Sets planificados · marca = semana actual
       </AppText>
     </View>
   );

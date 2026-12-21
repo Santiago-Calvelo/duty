@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { borderWidth, colors, fontFamily, minTouchTarget, radius, spacing } from '@/theme';
+import { borderWidth, colors, edgeColors, focusEdges, fontFamily, minTouchTarget, radius, spacing } from '@/theme';
 
 import { AppText } from './app-text';
+import { SurfaceFill } from './surface-fill';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -49,6 +50,7 @@ function Segment({ label, selected, onPress }: { label: string; selected: boolea
         pressed && !selected && styles.pressed,
       ]}
     >
+      {selected ? null : <SurfaceFill />}
       <AppText variant="label" color={selected ? 'textOnPrimary' : 'textPrimary'} style={selected && styles.selectedLabel}>
         {label}
       </AppText>
@@ -67,10 +69,18 @@ const styles = StyleSheet.create({
     borderWidth: borderWidth.hairline,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  idle: { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+  // Seleccionado: cian sólido con el filo superior más claro (la luz viene de arriba).
+  selected: {
+    backgroundColor: colors.primary,
+    borderTopColor: 'rgba(227, 245, 245, 0.55)',
+    borderRightColor: colors.primary,
+    borderBottomColor: 'rgba(2, 9, 14, 0.28)',
+    borderLeftColor: colors.primary,
+  },
+  idle: edgeColors('raised'),
   selectedLabel: { fontFamily: fontFamily.bodySemiBold },
-  focused: { borderColor: colors.focusRing, borderWidth: borderWidth.focus },
-  pressed: { backgroundColor: colors.surfaceInteractive },
+  focused: { ...focusEdges(colors.focusRing), borderWidth: borderWidth.focus },
+  pressed: { backgroundColor: 'rgba(18, 53, 74, 0.55)' },
 });

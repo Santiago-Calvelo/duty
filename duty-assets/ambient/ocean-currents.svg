@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" role="img" aria-label="Corrientes oceánicas">
+<title>Corrientes oceánicas</title>
+<defs><linearGradient id="current"><stop stop-color="#247E96" stop-opacity="0"/><stop offset=".55" stop-color="#247E96" stop-opacity=".55"/><stop offset=".82" stop-color="#8CD5DF" stop-opacity=".75"/><stop offset="1" stop-color="#247E96" stop-opacity="0"/></linearGradient></defs>
+<g fill="none" stroke="url(#current)" stroke-linecap="round" stroke-width="1.4"><path d="M-30 248 C138 190 218 282 385 205 S624 98 804 162 S952 115 1030 78" opacity="0.48"/><path d="M-15 290 C135 214 248 307 414 229 S650 142 823 194 S960 156 1030 112" opacity="0.42"/><path d="M-20 336 C132 267 260 342 421 274 S625 196 812 230 S955 201 1030 140" opacity="0.36"/><path d="M-20 400 C185 318 277 410 457 342 S720 247 867 284 S981 241 1040 198" opacity="0.30"/><path d="M-20 465 C167 396 310 461 490 403 S750 315 893 338 S1000 290 1050 246" opacity="0.24"/></g>
+</svg>

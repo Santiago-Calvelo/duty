@@ -1,35 +1,25 @@
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
-import { borderWidth, colors, radius, spacing } from '@/theme';
+import { borderWidth, edgeColors, radius, spacing, type SurfaceTone } from '@/theme';
 
-export type SurfaceTone = 'surface' | 'interactive' | 'raised';
+import { SurfaceFill } from './surface-fill';
 
 export interface SurfaceProps extends ViewProps {
   tone?: SurfaceTone;
-  /** Borde de énfasis (elemento seleccionado / acción actual). */
-  emphasized?: boolean;
   padded?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-const TONE_BG: Record<SurfaceTone, string> = {
-  surface: colors.surface,
-  interactive: colors.surfaceInteractive,
-  raised: colors.surfaceRaised,
-};
-
-/** Contenedor tonal con borde fino. La profundidad se logra con capas, no con sombras. */
-export function Surface({ tone = 'surface', emphasized = false, padded = true, style, ...rest }: SurfaceProps) {
+/**
+ * Contenedor tonal del entorno submarino. La profundidad sale del relleno con luz ambiental y de
+ * bordes que se intensifican hacia la luz; no usa sombras ni desenfoque.
+ */
+export function Surface({ tone = 'raised', padded = true, style, children, ...rest }: SurfaceProps) {
   return (
-    <View
-      {...rest}
-      style={[
-        styles.base,
-        { backgroundColor: TONE_BG[tone], borderColor: emphasized ? colors.primary : colors.border },
-        padded && styles.padded,
-        style,
-      ]}
-    />
+    <View {...rest} style={[styles.base, edgeColors(tone), padded && styles.padded, style]}>
+      <SurfaceFill tone={tone} />
+      {children}
+    </View>
   );
 }
 

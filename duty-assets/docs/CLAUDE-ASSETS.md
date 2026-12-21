@@ -1,0 +1,11 @@
+# Duty asset integration
+
+Use the existing `duty-design` skill for identity, behavior and composition, and this kit as the supplied asset source. These files supersede the skill's instruction to create SVGs from the raster logo reference for the assets already included here.
+
+- Inspect `README.md`, `preview.html`, and `asset-manifest.json`. Do not regenerate the logo, redraw these icons, or use the original mockup as a UI asset.
+- Preserve the vector master geometry, proportions, fills and negative space. Choose the horizontal brand lockup for the mobile top bar, the symbol alone for compact placements, and the stacked brand lockup for brand moments. Use the dark variant on light surfaces.
+- Use the generated orca photo only in the active program hero or similarly intentional brand moments. Keep the texture and photo separate from UI controls and texts. Choose the smallest suitable WebP variant based on the actual display dimensions and device density. Keep master PNGs as source assets, not as required runtime payloads.
+- Render program data, headings, charts, navigation and buttons as native components. Do not use an image to fake a screen. Use vector iconography with semantic accessible labels on interactive controls and non-color state cues. Render charts from typed data, not from canned assets.
+- Integrate according to the repository's existing stack and asset conventions. For React Native use an installed compatible SVG renderer or adapt the supplied SVG paths into vector components without changing geometry. For static icons with `currentColor`, explicitly set the color on the root or convert it to the semantic stroke/fill color. Preserve transparent backgrounds. If needed, use the compat PNG files.
+- Test cropped hero and title composition at narrow and wide mobile widths, dark theme, text scaling and relevant screen densities. Confirm real-device app icon safe areas, platform masks and notifications. Do not treat decorative backgrounds as a replacement for layout or accessibility.
+- Do not copy a preview screenshot into production, add new dependencies without the project's approval process, or introduce authentication, backend, or fake Hevy integration.

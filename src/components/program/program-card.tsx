@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop, SvgXml } from 'react-native-svg';
 
-import { UnderwaterLight } from '@/components/brand/underwater-light';
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
-import { borderWidth, colors, radius, spacing } from '@/theme';
+import { SVG } from '@/media/svg-sources';
+import { borderWidth, colors, edgeColors, radius, spacing } from '@/theme';
 
 export interface ProgramCardProps {
   /** Rótulo superior, p. ej. “Programa activo”. */
@@ -11,20 +12,48 @@ export interface ProgramCardProps {
   name: string;
   /** Contexto del ciclo, p. ej. “Mesociclo 02 · Semana 3 de 5”. */
   context: string;
+  /** Fotografía del programa (orca a la derecha); el texto va a la izquierda sobre el scrim. */
+  image: ImageSourcePropType;
   onPress: () => void;
 }
 
-/** Tarjeta principal del programa activo. Toda la tarjeta es el destino de navegación. */
-export function ProgramCard({ eyebrow, name, context, onPress }: ProgramCardProps) {
+/**
+ * Tarjeta del programa activo. La foto no es un recuadro: el scrim del kit protege el texto, una
+ * viñeta apaga los bordes hacia el tono del entorno y una caída inferior asienta el título.
+ * Toda la tarjeta navega.
+ */
+export function ProgramCard({ eyebrow, name, context, image, onPress }: ProgramCardProps) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${eyebrow}: ${name}. ${context}`}
       accessibilityHint="Abre el detalle del programa"
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, edgeColors('raised'), pressed && styles.pressed]}
     >
-      <UnderwaterLight />
+      <Image source={image} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors aria-hidden />
+      <SvgXml
+        xml={SVG['ambient/hero-scrim'].xml}
+        width="100%"
+        height="100%"
+        preserveAspectRatio="none"
+        style={StyleSheet.absoluteFill}
+        aria-hidden
+      />
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
+        <Defs>
+          <RadialGradient id="hero-vignette" cx="62%" cy="42%" rx="72%" ry="80%">
+            <Stop offset="0.55" stopColor="#02090E" stopOpacity={0} />
+            <Stop offset="1" stopColor="#02090E" stopOpacity={0.6} />
+          </RadialGradient>
+          <LinearGradient id="hero-floor" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0.5" stopColor="#02090E" stopOpacity={0} />
+            <Stop offset="1" stopColor="#02090E" stopOpacity={0.55} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#hero-vignette)" />
+        <Rect width="100%" height="100%" fill="url(#hero-floor)" />
+      </Svg>
       <View style={styles.texts}>
         <AppText variant="secondary" color="textMuted">
           {eyebrow}
@@ -43,7 +72,7 @@ export function ProgramCard({ eyebrow, name, context, onPress }: ProgramCardProp
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 148,
+    minHeight: 192,
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.sm,
@@ -51,11 +80,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderCurve: 'continuous',
     borderWidth: borderWidth.hairline,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.backgroundDeep,
     overflow: 'hidden',
   },
-  pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
+  // width/height explícitos: en web, sin ellos Image toma el tamaño intrínseco del bitmap.
+  image: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  pressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
   texts: { flex: 1, gap: 2 },
   chevron: {
     width: 40,
@@ -63,8 +93,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: 'rgba(6, 35, 49, 0.72)',
     borderWidth: borderWidth.hairline,
-    borderColor: colors.borderStrong,
+    ...edgeColors('active'),
   },
 });

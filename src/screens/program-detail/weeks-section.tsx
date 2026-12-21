@@ -5,10 +5,11 @@ import { AppText } from '@/components/ui/app-text';
 import { SectionHeader } from '@/components/ui/section-header';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import { Surface } from '@/components/ui/surface';
+import { SurfaceFill } from '@/components/ui/surface-fill';
 import { formatSignedPercent, weekAxisLabel } from '@/domain/format';
 import { weeklyVolumeChange } from '@/domain/metrics';
 import type { Program, WeekPlan } from '@/domain/types';
-import { borderWidth, colors, radius, spacing } from '@/theme';
+import { borderWidth, colors, edgeColors, radius, spacing } from '@/theme';
 
 export function WeeksSection({ program }: { program: Program }) {
   return (
@@ -31,7 +32,8 @@ function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
   const label = `Semana ${week.index}: ${week.plannedSets} sets planificados. ${actual}.${changeText ? ` ${changeText} respecto de la semana anterior.` : ''}`;
 
   return (
-    <View accessible accessibilityLabel={label} style={[styles.row, isCurrent && styles.current]}>
+    <View accessible accessibilityLabel={label} style={[styles.row, edgeColors(isCurrent ? 'active' : 'inset')]}>
+      <SurfaceFill tone={isCurrent ? 'active' : 'inset'} />
       <AppText variant="dataStrong" color={isCurrent ? 'highlight' : 'textMuted'} style={styles.weekLabel}>
         {weekAxisLabel(week.index)}
       </AppText>
@@ -45,7 +47,7 @@ function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
         <StatusIndicator status={week.status} />
         {changeText && change != null ? (
           <View style={styles.delta}>
-            <Icon name={change > 0 ? 'arrowUp' : change < 0 ? 'arrowDown' : 'minus'} size={14} color={colors.primary} strokeWidth={2.25} />
+            <Icon name={change > 0 ? 'arrowUp' : change < 0 ? 'arrowDown' : 'minus'} size={14} color={colors.primary} />
             <AppText variant="data" color="primary">
               {changeText}
             </AppText>
@@ -68,10 +70,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
     borderWidth: borderWidth.hairline,
-    borderColor: colors.border,
-    backgroundColor: colors.backgroundDeep,
+    overflow: 'hidden',
   },
-  current: { borderColor: colors.primary, backgroundColor: colors.surfaceInteractive },
   weekLabel: { width: 40 },
   main: { flex: 1, gap: 2 },
   aside: { alignItems: 'flex-end', gap: 2 },

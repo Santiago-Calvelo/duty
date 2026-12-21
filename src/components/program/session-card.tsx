@@ -3,14 +3,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { StatusIndicator, type StatusKind } from '@/components/ui/status-indicator';
+import { SurfaceFill } from '@/components/ui/surface-fill';
 import type { TrainingSession } from '@/domain/types';
-import { borderWidth, colors, minTouchTarget, radius, spacing } from '@/theme';
+import { borderWidth, colors, edgeColors, minTouchTarget, radius, spacing } from '@/theme';
 
 export interface SessionCardProps {
   session: Pick<TrainingSession, 'day' | 'title' | 'status' | 'isToday' | 'exerciseCount'>;
   /** `row`: fila de lista. `featured`: próxima sesión, con botón de reproducción. */
   variant?: 'row' | 'featured';
-  /** Solo si existe un destino real. Sin `onPress` la tarjeta es informativa (sin chevron). */
+  /** Con `onPress` es un enlace; sin él la tarjeta es informativa (el chevron es solo estilo, como en la referencia). */
   onPress?: () => void;
   accessibilityHint?: string;
 }
@@ -21,22 +22,28 @@ function statusKind(session: SessionCardProps['session']): StatusKind {
 }
 
 const LEADING: Record<StatusKind, { icon: IconName; color: string }> = {
-  completed: { icon: 'check', color: colors.success },
-  'in-progress': { icon: 'ring', color: colors.inProgress },
-  planned: { icon: 'ring', color: colors.planned },
+  completed: { icon: 'check', color: colors.primary },
+  'in-progress': { icon: 'inProgress', color: colors.inProgress },
+  planned: { icon: 'planned', color: colors.planned },
   today: { icon: 'play', color: colors.primary },
 };
+
+const STATUS_LABEL: Record<StatusKind, string> = { completed: 'Completado', 'in-progress': 'En curso', planned: 'Planificado', today: 'Hoy' };
 
 export function SessionCard({ session, variant = 'row', onPress, accessibilityHint }: SessionCardProps) {
   const kind = statusKind(session);
   const meta = `Día ${session.day} · ${session.exerciseCount} ejercicios`;
-  const a11yLabel = `${session.title}. ${meta}. ${kind === 'today' ? 'Hoy' : ''}`.trim();
+  const a11yLabel = `Día ${session.day}, ${session.title}. ${session.exerciseCount} ejercicios. ${kind === 'today' ? 'Hoy' : STATUS_LABEL[kind]}`.trim();
+
+  // Como la referencia: la sesión destacada es una fila oscura; solo «hoy» en la lista lleva el borde cian.
+  const tone = variant !== 'featured' && kind === 'today' ? 'active' : 'inset';
 
   const body =
     variant === 'featured' ? (
       <>
+        <SurfaceFill tone={tone} />
         <View style={styles.playCircle}>
-          <Icon name="play" size={22} color={colors.primary} filled />
+          <Icon name="play" size={22} color={colors.primary} />
         </View>
         <View style={styles.texts}>
           <AppText variant="section">{session.title}</AppText>
@@ -44,23 +51,21 @@ export function SessionCard({ session, variant = 'row', onPress, accessibilityHi
             {meta}
           </AppText>
         </View>
-        {onPress ? <Icon name="chevronRight" size={22} color={colors.textPrimary} /> : null}
+        <Icon name="chevronRight" size={22} color={colors.textPrimary} />
       </>
     ) : (
       <>
-        <Icon name={LEADING[kind].icon} size={20} color={LEADING[kind].color} filled={kind === 'today'} strokeWidth={2} />
+        <SurfaceFill tone={tone} />
+        <Icon name={LEADING[kind].icon} size={20} color={LEADING[kind].color} />
         <View style={styles.texts}>
           <AppText variant="bodyStrong">{`Día ${session.day} · ${session.title}`}</AppText>
-          <AppText variant="secondary" color="textMuted">
-            {`${session.exerciseCount} ejercicios`}
-          </AppText>
         </View>
         <StatusIndicator status={kind} appearance={kind === 'today' ? 'chip' : 'inline'} showIcon={false} />
-        {onPress ? <Icon name="chevronRight" size={20} color={colors.textMuted} /> : null}
+        <Icon name="chevronRight" size={20} color={colors.textPrimary} />
       </>
     );
 
-  const containerStyle = [styles.base, kind === 'today' && styles.today, variant === 'featured' && styles.featured];
+  const containerStyle = [styles.base, edgeColors(tone), variant === 'featured' && styles.featured];
 
   if (!onPress) {
     return (
@@ -93,11 +98,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderCurve: 'continuous',
     borderWidth: borderWidth.hairline,
-    borderColor: colors.border,
-    backgroundColor: colors.backgroundDeep,
+    overflow: 'hidden',
   },
-  today: { borderColor: colors.primary, backgroundColor: colors.surfaceInteractive },
-  featured: { minHeight: 72, backgroundColor: colors.surfaceInteractive, paddingHorizontal: spacing.sm },
+  featured: { minHeight: 72, paddingHorizontal: spacing.sm },
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   texts: { flex: 1, gap: 2 },
   playCircle: {
@@ -106,6 +109,8 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: 'rgba(36, 126, 150, 0.45)',
+    borderWidth: borderWidth.hairline,
+    borderColor: 'rgba(140, 213, 223, 0.35)',
   },
 });

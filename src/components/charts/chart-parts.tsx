@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-nativ
 
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
-import { colors, radius, spacing } from '@/theme';
+import { SurfaceFill } from '@/components/ui/surface-fill';
+import { borderWidth, colors, edgeColors, radius, spacing } from '@/theme';
 
 /** Márgenes internos del área de trazado (el eje Y vive en el margen izquierdo). */
 export interface ChartInset {
@@ -49,9 +50,14 @@ export function ChartColumns({ count, height, inset, selectedIndex, onSelect, ac
             accessibilityLabel={accessibilityLabelFor(i)}
             accessibilityState={{ selected }}
             onPress={() => onSelect(i)}
-            style={({ pressed }) => [styles.column, (selected || pressed) && styles.columnActive]}
+            style={({ pressed }) => [styles.column, (selected || pressed) && [styles.columnActive, edgeColors('well')]]}
           >
-            <View style={styles.footer}>{renderFooter(i, selected)}</View>
+            {({ pressed }) => (
+              <>
+                {selected || pressed ? <SurfaceFill tone="well" /> : null}
+                <View style={styles.footer}>{renderFooter(i, selected)}</View>
+              </>
+            )}
           </Pressable>
         );
       })}
@@ -68,37 +74,36 @@ export interface ChartReadoutProps {
   delta: { text: string; direction: 'up' | 'down' | 'flat'; reference: string } | null;
 }
 
-/** Lectura del dato seleccionado. Región viva: se anuncia al cambiar la selección. */
+/** Lectura del dato seleccionado en dos líneas. Región viva: se anuncia al cambiar la selección. */
 export function ChartReadout({ title, planned, actual, delta }: ChartReadoutProps) {
   return (
     <View style={styles.readout} accessibilityLiveRegion="polite">
-      <View style={styles.readoutMain}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        <AppText variant="dataStrong" color="highlight">
-          {planned}
+      <View style={styles.readoutTop}>
+        <AppText variant="bodyStrong" style={styles.readoutTitle}>
+          {title}
         </AppText>
-        <AppText variant="secondary" color="textMuted">
-          {actual}
-        </AppText>
-      </View>
-      {delta ? (
-        <View style={styles.delta}>
-          <Icon
-            name={delta.direction === 'up' ? 'arrowUp' : delta.direction === 'down' ? 'arrowDown' : 'minus'}
-            size={14}
-            color={colors.primary}
-            strokeWidth={2.25}
-          />
-          <View>
-            <AppText variant="dataStrong" color="primary">
+        {delta ? (
+          <View style={styles.delta}>
+            <Icon
+              name={delta.direction === 'up' ? 'arrowUp' : delta.direction === 'down' ? 'arrowDown' : 'minus'}
+              size={14}
+              color={colors.primary}
+            />
+            <AppText variant="secondaryStrong" color="primary">
               {delta.text}
             </AppText>
             <AppText variant="secondary" color="textMuted">
               {delta.reference}
             </AppText>
           </View>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
+      <AppText variant="secondary" color="textMuted">
+        <AppText variant="secondaryStrong" color="highlight">
+          {planned}
+        </AppText>
+        {`  ·  ${actual}`}
+      </AppText>
     </View>
   );
 }
@@ -121,12 +126,13 @@ export function LegendItem({ label, swatch }: { label: string; swatch: ReactNode
 
 const styles = StyleSheet.create({
   columns: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row' },
-  column: { flex: 1, borderRadius: radius.sm, justifyContent: 'flex-end' },
-  columnActive: { backgroundColor: 'rgba(140, 213, 223, 0.08)' },
+  column: { flex: 1, borderRadius: radius.sm, justifyContent: 'flex-end', borderWidth: borderWidth.hairline, borderColor: 'transparent', overflow: 'hidden' },
+  columnActive: {},
   footer: { alignItems: 'center', paddingBottom: spacing.xxs },
-  readout: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
-  readoutMain: { flex: 1, gap: 2 },
-  delta: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
+  readout: { gap: 2, marginBottom: spacing.sm },
+  readoutTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  readoutTitle: { flexShrink: 1 },
+  delta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

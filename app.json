@@ -5,21 +5,21 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "duty",
-    "icon": "./assets/images/icon.png",
+    "icon": "./duty-assets/app-icon/duty-app-icon-1024.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#03111C",
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#03111C",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundImage": "./duty-assets/app-icon/duty-adaptive-background-432.png",
+        "foregroundImage": "./duty-assets/app-icon/duty-adaptive-foreground-432.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "single",
       "bundler": "metro",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./duty-assets/app-icon/duty-app-icon-48.png"
     },
     "plugins": [
       "expo-router",
@@ -27,8 +27,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#03111C",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 160
+          "image": "./duty-assets/compat/duty-symbol-288.png",
+          "imageWidth": 180
         }
       ]
     ],

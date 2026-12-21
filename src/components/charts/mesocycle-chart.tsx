@@ -12,7 +12,7 @@ import { ChartColumns, ChartLegend, ChartReadout, LegendItem, useChartWidth, typ
 
 const INSET: ChartInset = { left: 8, right: 8 };
 const TOP = 8;
-const PLOT_HEIGHT = 124;
+const PLOT_HEIGHT = 112;
 const FOOTER_HEIGHT = 56;
 const BAR_RATIO = 0.62;
 
@@ -122,7 +122,7 @@ export function MesocycleChart({ program }: MesocycleChartProps) {
         </ChartLegend>
       ) : null}
       <AppText variant="secondary" color="textMuted" style={styles.caption}>
-        Volumen planificado (sets) · la marca bajo el valor indica la semana actual
+        Sets planificados · marca = semana actual
       </AppText>
     </View>
   );

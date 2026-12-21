@@ -26,12 +26,13 @@ export const palette = {
 } as const;
 
 export const colors = {
-  // Superficies (capas tonales, sin sombras)
+  // Primitivos tonales; las superficies con luz ambiental viven en `surfaces.ts`
   background: palette.abyss,
   backgroundDeep: palette.orcaBlack,
   surface: palette.deepOcean,
   surfaceInteractive: palette.interactive,
   surfaceRaised: palette.pelagicBlue,
+
 
   // Texto
   textPrimary: palette.orcaWhite,

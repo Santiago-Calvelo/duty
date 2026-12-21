@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" role="img" aria-label="Rayos submarinos transparentes">
+<title>Rayos submarinos transparentes</title>
+<defs><linearGradient id="ray" x1="0%" y1="0%" x2="45%" y2="100%"><stop stop-color="#8CD5DF" stop-opacity=".28"/><stop offset=".5" stop-color="#247E96" stop-opacity=".08"/><stop offset="1" stop-color="#247E96" stop-opacity="0"/></linearGradient></defs>
+<g fill="url(#ray)"><path d="M735 0h26L310 600H170Z"/><path d="M814 0h28L612 600H472Z"/><path d="M898 0h32L866 600H750Z"/><path d="M678 0h18L146 600H0Z"/><path d="M973 0h27L1000 460H932Z"/></g>
+</svg>
