@@ -1,43 +1,21 @@
 import { prisma } from '../db';
-import type { Prisma } from '../generated/prisma/client';
 import { hevyGet, HevyRateLimited } from './client';
 
-interface HevySet {
-  index: number;
-  type: string;
-  weight_kg: number | null;
-  reps: number | null;
-  distance_meters: number | null;
-  duration_seconds: number | null;
-  rpe: number | null;
-}
-interface HevyExercise {
-  index: number;
-  title: string;
-  exercise_template_id: string;
-  sets: HevySet[];
-}
-interface HevyWorkout {
+interface HevyRoutine {
   id: string;
   title: string;
-  start_time: string;
-  end_time: string | null;
+  folder_id: number | null;
   updated_at: string;
-  exercises: HevyExercise[];
+  exercises: unknown[];
 }
-type WorkoutEvent = { type: 'updated'; workout: HevyWorkout } | { type: 'deleted'; id: string; deleted_at: string };
 interface Paged {
   page: number;
   page_count: number;
 }
 
-const CURSOR = 'workout_events';
-// Solape con la sync anterior: cubre desfases de reloj. El upsert es idempotente, así que repetir es seguro.
-const OVERLAP_MS = 60_000;
-
-async function* pages<T>(userId: string, path: string, key: string, pageSize: number, query: Record<string, string> = {}) {
+async function* pages<T>(userId: string, path: string, key: string, pageSize: number) {
   for (let page = 1; ; page++) {
-    const res = await hevyGet<Paged & Record<string, T[]>>(userId, path, { ...query, page, pageSize });
+    const res = await hevyGet<Paged & Record<string, T[]>>(userId, path, { page, pageSize });
     yield res[key] ?? [];
     if (page >= res.page_count) return;
   }
@@ -65,127 +43,27 @@ export async function syncExerciseTemplates(userId: string): Promise<number> {
   return n;
 }
 
-async function templateId(userId: string, hevyId: string, title: string): Promise<string> {
-  // Si el catálogo aún no trae la plantilla, se crea una fila mínima; la próxima sync del catálogo la completa.
-  const t = await prisma.exerciseTemplate.upsert({
-    where: { userId_hevyId: { userId, hevyId } },
-    create: { userId, hevyId, title, raw: {} },
-    update: {},
-  });
-  return t.id;
-}
-
-async function saveWorkout(userId: string, w: HevyWorkout) {
-  const exercises: Omit<Prisma.PerformedExerciseUncheckedCreateInput, 'workoutId'>[] = [];
-  for (const e of w.exercises) {
-    exercises.push({
-      position: e.index,
-      exerciseTemplateId: await templateId(userId, e.exercise_template_id, e.title),
-      sets: {
-        create: e.sets.map((s) => ({
-          position: s.index,
-          setType: s.type,
-          reps: s.reps,
-          weightKg: s.weight_kg,
-          rpe: s.rpe,
-          durationSeconds: s.duration_seconds,
-          distanceMeters: s.distance_meters,
-        })),
-      },
-    });
-  }
-  const data = {
-    title: w.title,
-    startedAt: new Date(w.start_time),
-    endedAt: w.end_time ? new Date(w.end_time) : null,
-    hevyUpdatedAt: new Date(w.updated_at),
-    deletedAt: null,
-    raw: w as object,
-  };
-  await prisma.$transaction(async (tx) => {
-    const row = await tx.performedWorkout.upsert({
-      where: { userId_hevyWorkoutId: { userId, hevyWorkoutId: w.id } },
-      create: { userId, hevyWorkoutId: w.id, ...data },
-      update: data,
-    });
-    await tx.performedExercise.deleteMany({ where: { workoutId: row.id } });
-    for (const e of exercises) await tx.performedExercise.create({ data: { workoutId: row.id, ...e } });
-  });
-}
-
-// RN-57: una baja en Hevy conserva solo la fila (id, título, fechas) para no romper asociaciones
-// con sesiones planificadas; se purga el contenido (`raw`, ejercicios y sets).
-async function purgeWorkout(userId: string, hevyWorkoutId: string, deletedAt: string) {
-  const row = await prisma.performedWorkout.findUnique({ where: { userId_hevyWorkoutId: { userId, hevyWorkoutId } } });
-  if (!row) return;
-  await prisma.$transaction([
-    prisma.performedExercise.deleteMany({ where: { workoutId: row.id } }),
-    prisma.performedWorkout.update({ where: { id: row.id }, data: { deletedAt: new Date(deletedAt), raw: {} } }),
-  ]);
-}
-
-async function findWorkout(userId: string, hevyWorkoutId: string) {
-  return prisma.performedWorkout.findUnique({ where: { userId_hevyWorkoutId: { userId, hevyWorkoutId } } });
-}
-
-// Ediciones y bajas desde la última sync. Hevy ordena de más nuevo a más antiguo: un id borrado no se
-// reanima con un evento viejo, y una versión más vieja no pisa a una más nueva.
-async function applyEvents(userId: string, since: string): Promise<{ updated: number; deleted: number }> {
-  const deletedIds = new Set<string>();
-  let updated = 0;
-  let deleted = 0;
-  for await (const events of pages<WorkoutEvent>(userId, '/v1/workouts/events', 'events', 10, { since })) {
-    for (const ev of events) {
-      if (ev.type === 'deleted') {
-        deletedIds.add(ev.id);
-        await purgeWorkout(userId, ev.id, ev.deleted_at);
-        deleted++;
-        continue;
-      }
-      const w = ev.workout;
-      if (deletedIds.has(w.id)) continue;
-      const existing = await findWorkout(userId, w.id);
-      if (existing && existing.hevyUpdatedAt >= new Date(w.updated_at)) continue;
-      await saveWorkout(userId, w);
-      updated++;
+// Hevy no tiene eventos para rutinas: cada sync relee la lista completa (pocas rutinas, pageSize máx. 10).
+export async function syncRoutines(userId: string): Promise<number> {
+  const seen: string[] = [];
+  for await (const items of pages<HevyRoutine>(userId, '/v1/routines', 'routines', 10)) {
+    for (const r of items) {
+      seen.push(r.id);
+      const data = { title: r.title, folderId: r.folder_id, hevyUpdatedAt: new Date(r.updated_at), deletedAt: null, raw: r as object };
+      await prisma.hevyRoutine.upsert({
+        where: { userId_hevyId: { userId, hevyId: r.id } },
+        create: { userId, hevyId: r.id, ...data },
+        update: data,
+      });
     }
   }
-  return { updated, deleted };
-}
-
-// Altas: /workouts/events solo documenta ediciones y bajas (y con since=1970 no devuelve el historial), así que
-// los entrenamientos que faltan se detectan comparando el conteo remoto con el local y recorriendo la lista.
-// Se importa todo el historial; la limitación a 3 meses de las cuentas gratuitas aplica a las analíticas, no al import.
-async function importMissing(userId: string): Promise<number> {
-  const { workout_count } = await hevyGet<{ workout_count: number }>(userId, '/v1/workouts/count');
-  const local = await prisma.performedWorkout.count({ where: { userId, deletedAt: null } });
-  let missing = workout_count - local;
-  if (missing <= 0) return 0;
-  let imported = 0;
-  for await (const items of pages<HevyWorkout>(userId, '/v1/workouts', 'workouts', 10)) {
-    for (const w of items) {
-      if (await findWorkout(userId, w.id)) continue;
-      await saveWorkout(userId, w);
-      imported++;
-      if (--missing <= 0) return imported;
-    }
-  }
-  return imported;
-}
-
-export async function syncWorkouts(userId: string): Promise<{ updated: number; deleted: number }> {
-  const startedAt = Date.now();
-  const cursor = await prisma.syncCursor.findUnique({ where: { userId_resource: { userId, resource: CURSOR } } });
-  const changes = cursor ? await applyEvents(userId, cursor.cursor) : { updated: 0, deleted: 0 };
-  const imported = await importMissing(userId);
-
-  const next = new Date(startedAt - OVERLAP_MS).toISOString();
-  await prisma.syncCursor.upsert({
-    where: { userId_resource: { userId, resource: CURSOR } },
-    create: { userId, resource: CURSOR, cursor: next },
-    update: { cursor: next },
+  // Solo se llega aquí si la lista completa se leyó sin error. RN-57: una baja en Hevy deja la fila (para no
+  // romper referencias de Programs) y purga el contenido.
+  await prisma.hevyRoutine.updateMany({
+    where: { userId, deletedAt: null, hevyId: { notIn: seen } },
+    data: { deletedAt: new Date(), raw: {} },
   });
-  return { updated: changes.updated + imported, deleted: changes.deleted };
+  return seen.length;
 }
 
 export interface SyncState {
@@ -193,26 +71,33 @@ export interface SyncState {
   startedAt: string;
   finishedAt?: string;
   templates?: number;
-  updated?: number;
-  deleted?: number;
+  routines?: number;
   error?: 'rate_limited' | 'failed';
 }
+
+// El usuario no controla la sync (protege el límite de Hevy, compartido por todos): la app la lanza sola y el
+// servidor ignora las peticiones que lleguen antes de que pase el cooldown.
+export const cooldown = { ms: 5 * 60_000 };
 
 // shortcut: estado y candado en memoria (una sola instancia); con varias, usar un candado en Postgres.
 const states = new Map<string, SyncState>();
 
 export const syncState = (userId: string) => states.get(userId) ?? null;
 
-/** Lanza la sync en segundo plano; si ya hay una en curso para el usuario devuelve esa. */
+/** Lanza la sync en segundo plano. Si ya hay una en curso, o terminó hace menos del cooldown, devuelve ese estado. */
 export function startSync(userId: string): { state: SyncState; done: Promise<void> } {
   const current = states.get(userId);
   if (current?.status === 'running') return { state: current, done: Promise.resolve() };
+  if (current?.finishedAt && Date.now() - Date.parse(current.finishedAt) < cooldown.ms) {
+    return { state: current, done: Promise.resolve() };
+  }
   const state: SyncState = { status: 'running', startedAt: new Date().toISOString() };
   states.set(userId, state);
   const done = (async () => {
     try {
       state.templates = await syncExerciseTemplates(userId);
-      Object.assign(state, await syncWorkouts(userId), { status: 'idle' });
+      state.routines = await syncRoutines(userId);
+      state.status = 'idle';
     } catch (err) {
       state.status = 'error';
       state.error = err instanceof HevyRateLimited ? 'rate_limited' : 'failed';

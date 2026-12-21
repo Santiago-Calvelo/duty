@@ -3,6 +3,29 @@ import { prisma } from '../db';
 import { sessionUserId } from '../auth/session';
 import { startSync, syncState } from './sync';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Forma mínima de lo que Hevy devuelve en una rutina (solo lo que se lee).
+interface HevyRoutineRaw {
+  exercises?: {
+    index: number;
+    title: string;
+    rest_seconds?: number | null;
+    superset_id?: number | null;
+    pinned_notes?: { content: string }[];
+    sets?: {
+      index: number;
+      type: string;
+      reps?: number | null;
+      rep_range?: { start: number | null; end: number | null } | null;
+      weight_kg?: number | null;
+      duration_seconds?: number | null;
+      distance_meters?: number | null;
+      rpe?: number | null;
+    }[];
+  }[];
+}
+
 export async function hevyRoutes(app: FastifyInstance) {
   app.decorateRequest('userId', '');
   app.addHook('onRequest', async (req, reply) => {
@@ -17,19 +40,18 @@ export async function hevyRoutes(app: FastifyInstance) {
 
   app.get('/sync/status', async (req) => syncState(req.userId) ?? { status: 'never' });
 
-  // Paginado siempre: nunca se devuelve la lista completa (puede tener cientos de entrenamientos).
-  app.get<{ Querystring: { page?: string; pageSize?: string } }>('/workouts', async (req) => {
+  // Paginado siempre: nunca se devuelve la lista completa.
+  app.get<{ Querystring: { page?: string; pageSize?: string } }>('/routines', async (req) => {
     const pageSize = Math.min(Math.max(Math.trunc(Number(req.query.pageSize)) || 20, 1), 50);
     const page = Math.max(Math.trunc(Number(req.query.page)) || 1, 1);
     const where = { userId: req.userId, deletedAt: null };
     const [total, rows] = await Promise.all([
-      prisma.performedWorkout.count({ where }),
-      prisma.performedWorkout.findMany({
+      prisma.hevyRoutine.count({ where }),
+      prisma.hevyRoutine.findMany({
         where,
-        orderBy: [{ startedAt: 'desc' }, { id: 'asc' }],
+        orderBy: [{ title: 'asc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        select: { id: true, title: true, startedAt: true, endedAt: true, _count: { select: { exercises: true } } },
       }),
     ]);
     return {
@@ -37,7 +59,45 @@ export async function hevyRoutes(app: FastifyInstance) {
       pageSize,
       pageCount: Math.max(1, Math.ceil(total / pageSize)),
       total,
-      workouts: rows.map(({ _count, ...w }) => ({ ...w, exerciseCount: _count.exercises })),
+      routines: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        folderId: r.folderId,
+        updatedAt: r.hevyUpdatedAt,
+        exerciseCount: (r.raw as unknown as HevyRoutineRaw).exercises?.length ?? 0,
+      })),
+    };
+  });
+
+  // Detalle de una rutina (acotado: un puñado de ejercicios), con descansos y sets.
+  app.get<{ Params: { id: string } }>('/routines/:id', async (req, reply) => {
+    const row = UUID.test(req.params.id)
+      ? await prisma.hevyRoutine.findFirst({ where: { id: req.params.id, userId: req.userId, deletedAt: null } })
+      : null;
+    if (!row) return reply.code(404).send({ error: 'not_found' });
+    const raw = row.raw as unknown as HevyRoutineRaw;
+    return {
+      id: row.id,
+      title: row.title,
+      folderId: row.folderId,
+      updatedAt: row.hevyUpdatedAt,
+      exercises: (raw.exercises ?? []).map((e) => ({
+        index: e.index,
+        title: e.title,
+        restSeconds: e.rest_seconds ?? null,
+        supersetId: e.superset_id ?? null,
+        notes: (e.pinned_notes ?? []).map((n) => n.content),
+        sets: (e.sets ?? []).map((s) => ({
+          index: s.index,
+          type: s.type,
+          reps: s.reps ?? null,
+          repRange: s.rep_range?.start != null || s.rep_range?.end != null ? { start: s.rep_range.start ?? null, end: s.rep_range.end ?? null } : null,
+          weightKg: s.weight_kg ?? null,
+          durationSeconds: s.duration_seconds ?? null,
+          distanceMeters: s.distance_meters ?? null,
+          rpe: s.rpe ?? null,
+        })),
+      })),
     };
   });
 }

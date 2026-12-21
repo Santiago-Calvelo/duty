@@ -30,10 +30,9 @@ export function formatShortDate(iso: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** `1h 06m` o `45m`; `null` si el entrenamiento no tiene fin. */
-export function formatDuration(startIso: string, endIso: string | null): string | null {
-  if (!endIso) return null;
-  const minutes = Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60_000);
-  if (!(minutes > 0)) return null;
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${pad2(minutes % 60)}m` : `${minutes}m`;
+/** Descanso entre sets: 240 → `4m`, 90 → `1m 30s`, 45 → `45s`. */
+export function formatRest(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m === 0 ? `${s}s` : s === 0 ? `${m}m` : `${m}m ${s}s`;
 }

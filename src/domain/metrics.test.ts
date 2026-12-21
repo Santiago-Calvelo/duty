@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatDuration, formatSignedPercent } from './format.ts';
+import { formatRest, formatSignedPercent } from './format.ts';
 import { niceAxisMax, nextSession, relativeChange, totalPlannedSets, weeklyVolumeChange } from './metrics.ts';
 import type { Program } from './types.ts';
 
@@ -62,8 +62,8 @@ test('niceAxisMax parte de cero y redondea hacia arriba', () => {
   assert.equal(niceAxisMax([]), 25);
 });
 
-test('formatDuration: horas con minutos a dos dígitos, solo minutos, y null sin fin', () => {
-  assert.equal(formatDuration('2026-01-10T10:00:00Z', '2026-01-10T11:06:00Z'), '1h 06m');
-  assert.equal(formatDuration('2026-01-10T10:00:00Z', '2026-01-10T10:45:00Z'), '45m');
-  assert.equal(formatDuration('2026-01-10T10:00:00Z', null), null);
+test('formatRest: minutos, minutos con segundos y solo segundos', () => {
+  assert.equal(formatRest(240), '4m');
+  assert.equal(formatRest(90), '1m 30s');
+  assert.equal(formatRest(45), '45s');
 });

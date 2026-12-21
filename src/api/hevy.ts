@@ -1,31 +1,55 @@
 import { api } from './client';
 
 export interface SyncState {
-  /** `never`: el usuario aún no ha sincronizado desde que arrancó el servidor. */
+  /** `never`: el servidor aún no ha sincronizado a este usuario desde que arrancó. */
   status: 'never' | 'running' | 'idle' | 'error';
   startedAt?: string;
   finishedAt?: string;
-  updated?: number;
-  deleted?: number;
   error?: 'rate_limited' | 'failed';
 }
 
-export interface WorkoutSummary {
+export interface RoutineSummary {
   id: string;
   title: string;
-  startedAt: string;
-  endedAt: string | null;
   exerciseCount: number;
 }
 
-export interface WorkoutsPage {
+export interface RoutinesPage {
   page: number;
   pageSize: number;
   pageCount: number;
   total: number;
-  workouts: WorkoutSummary[];
+  routines: RoutineSummary[];
 }
 
-export const startSync = () => api<SyncState>('/sync', { method: 'POST' });
+export interface RoutineSet {
+  index: number;
+  type: 'normal' | 'warmup' | 'dropset' | 'failure' | string;
+  reps: number | null;
+  repRange: { start: number | null; end: number | null } | null;
+  weightKg: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  rpe: number | null;
+}
+
+export interface RoutineExercise {
+  index: number;
+  title: string;
+  restSeconds: number | null;
+  supersetId: number | null;
+  notes: string[];
+  sets: RoutineSet[];
+}
+
+export interface RoutineDetail {
+  id: string;
+  title: string;
+  exercises: RoutineExercise[];
+}
+
+// La sync no la controla el usuario: la app la pide sola y el servidor aplica su propio cooldown.
+export const requestSync = () => api<SyncState>('/sync', { method: 'POST' });
 export const getSyncStatus = () => api<SyncState>('/sync/status');
-export const getWorkouts = (page: number) => api<WorkoutsPage>(`/workouts?page=${page}&pageSize=20`);
+export const getRoutines = (page: number) => api<RoutinesPage>(`/routines?page=${page}&pageSize=20`);
+export const getRoutine = (id: string) => api<RoutineDetail>(`/routines/${encodeURIComponent(id)}`);

@@ -50,6 +50,14 @@ El refresh token de Hevy es de un solo uso: el refresh se serializa por usuario 
 |---|---|
 | `exercise_template` | `hevy_id` **UNIQUE por usuario**, `title`, `type`, `primary_muscle_group`, `is_custom`, `raw jsonb` (caché de Hevy) |
 
+### Rutinas de Hevy (solo lectura)
+
+| Tabla | Columnas relevantes |
+|---|---|
+| `hevy_routine` | `hevy_id` **UNIQUE por usuario**, `title`, `folder_id NULL`, `hevy_updated_at`, `deleted_at NULL`, `raw jsonb` (rutina completa de Hevy: ejercicios, descansos, sets) |
+
+Caché de las rutinas del usuario; Duty no las edita, Programs las usará como base. Hevy no tiene eventos de rutinas: cada sync relee la lista. Una baja en Hevy marca `deleted_at` y purga `raw` (RN-57). El historial de entrenamientos ya no se importa; las tablas `performed_*` quedan sin uso hasta la evaluación de Fase 2.
+
 ### Ejecución importada de Hevy (RN-51/52)
 
 | Tabla | Columnas relevantes |
@@ -89,7 +97,7 @@ El webhook responde 200 en menos de 5 s: solo inserta en `webhook_event` y proce
 
 | Fase | Tablas con lógica activa |
 |---|---|
-| 1 (Hevy Labs) | `user`, `hevy_credential`, planificación, `exercise_template`, `performed_*`, `publication`, `webhook_event`, `sync_cursor`, `session_link` |
+| 1 (Hevy Labs) | `user`, `hevy_credential`, planificación, `exercise_template`, `hevy_routine`, `publication`, `webhook_event`, `sync_cursor`, `session_link` |
 | 2 | `sync_outbox` completo, sync offline de escritura, `evaluation` |
 
 Las tablas de Fase 2 se crean desde el inicio para evitar migraciones costosas.

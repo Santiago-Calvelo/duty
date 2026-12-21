@@ -53,6 +53,7 @@ function RootNavigator() {
           <Stack.Protected guard={status === 'signedIn'}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="programs/[programId]" />
+            <Stack.Screen name="routines/[routineId]" />
             <Stack.Screen name="profile" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>

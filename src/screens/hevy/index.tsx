@@ -1,6 +1,7 @@
-import { View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable, View } from 'react-native';
 
-import type { SyncState, WorkoutSummary } from '@/api/hevy';
+import type { RoutineSummary, SyncState } from '@/api/hevy';
 import { useAuth } from '@/auth/auth-context';
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
@@ -10,44 +11,53 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Surface } from '@/components/ui/surface';
 import { UnavailableState } from '@/components/ui/unavailable-state';
-import { formatDuration, formatShortDate } from '@/domain/format';
+import { formatShortDate } from '@/domain/format';
 import { createStyles, spacing, useTheme } from '@/theme';
 
 import { useHevyData } from './use-hevy-data';
 
 function syncLine(sync: SyncState | null): string {
-  if (!sync || sync.status === 'never') return 'Not synced yet';
-  if (sync.status === 'running') return 'Syncing… the first time can take a minute';
-  if (sync.status === 'error') return sync.error === 'rate_limited' ? 'Hevy is limiting requests. Try again in a few minutes.' : 'The last sync failed. Try again.';
-  const when = sync.finishedAt ? `${formatShortDate(sync.finishedAt)}` : '';
-  return `Last synced ${when}`.trim();
+  if (!sync || sync.status === 'never') return 'Waiting to sync';
+  if (sync.status === 'running') return 'Syncing…';
+  if (sync.status === 'error') return sync.error === 'rate_limited' ? 'Hevy is limiting requests. Duty will try again later.' : 'The last sync failed. Duty will try again later.';
+  return sync.finishedAt ? `Last synced ${formatShortDate(sync.finishedAt)}` : 'Synced';
 }
 
-function WorkoutRow({ workout }: { workout: WorkoutSummary }) {
+function RoutineRow({ routine }: { routine: RoutineSummary }) {
   const styles = useStyles();
+  const router = useRouter();
   const { colors } = useTheme();
-  const meta = [formatShortDate(workout.startedAt), formatDuration(workout.startedAt, workout.endedAt), `${workout.exerciseCount} exercises`].filter(Boolean).join(' · ');
+  const meta = `${routine.exerciseCount} exercises`;
   return (
-    <Surface tone="inset" style={styles.row} accessible accessibilityLabel={`${workout.title}. ${meta}`}>
-      <Icon name="dumbbell" size={20} color={colors.highlight} />
-      <View style={styles.texts}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
-          {workout.title}
-        </AppText>
-        <AppText variant="secondary" color="textMuted">
-          {meta}
-        </AppText>
-      </View>
-    </Surface>
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${routine.title}. ${meta}`}
+      accessibilityHint="Opens the routine"
+      onPress={() => router.push({ pathname: '/routines/[routineId]', params: { routineId: routine.id } })}
+      style={({ pressed }) => pressed && { opacity: 0.85 }}
+    >
+      <Surface tone="inset" style={styles.row}>
+        <Icon name="dumbbell" size={20} color={colors.highlight} />
+        <View style={styles.texts}>
+          <AppText variant="bodyStrong" numberOfLines={1}>
+            {routine.title}
+          </AppText>
+          <AppText variant="secondary" color="textMuted">
+            {meta}
+          </AppText>
+        </View>
+        <Icon name="chevronRight" size={20} color={colors.textPrimary} />
+      </Surface>
+    </Pressable>
   );
 }
 
-/** Hevy: cuenta conectada, estado de la sincronización y los entrenamientos importados. */
+/** Hevy: cuenta conectada, estado de la sincronización (automática) y las rutinas del usuario, en solo lectura. */
 export function HevyScreen() {
   const { profile } = useAuth();
   const styles = useStyles();
-  const { sync, workouts, total, hasMore, loadingMore, failed, syncNow, loadMore } = useHevyData();
-  const running = sync?.status === 'running';
+  const { sync, routines, total, hasMore, loadingMore, failed, loadMore } = useHevyData();
+  const syncing = !sync || sync.status === 'running';
 
   return (
     <Screen>
@@ -72,21 +82,20 @@ export function HevyScreen() {
         <AppText variant="secondary" color={sync?.status === 'error' ? 'error' : 'textMuted'} accessibilityLiveRegion="polite">
           {syncLine(sync)}
         </AppText>
-        <Button label="Sync now" icon="link" variant="secondary" loading={running} onPress={syncNow} />
       </Surface>
 
       {failed ? (
-        <UnavailableState icon="info" title="Could not reach the server" message="Check your connection and try again." action={<Button label="Retry" variant="secondary" onPress={syncNow} />} />
-      ) : workouts.length === 0 && !running && sync && sync.status !== 'never' ? (
-        <UnavailableState icon="dumbbell" title="No workouts yet" message="Workouts you log in Hevy appear here after a sync." />
-      ) : workouts.length > 0 ? (
+        <UnavailableState icon="info" title="Could not reach the server" message="Check your connection. Duty will try again the next time you open the app." />
+      ) : routines.length > 0 ? (
         <View style={styles.list}>
-          <SectionHeader title="Recent workouts" subtitle={`${total} imported`} />
-          {workouts.map((w) => (
-            <WorkoutRow key={w.id} workout={w} />
+          <SectionHeader title="Routines" subtitle={`${total} in your Hevy account`} />
+          {routines.map((r) => (
+            <RoutineRow key={r.id} routine={r} />
           ))}
           {hasMore ? <Button label="Load more" variant="secondary" loading={loadingMore} onPress={loadMore} /> : null}
         </View>
+      ) : !syncing ? (
+        <UnavailableState icon="dumbbell" title="No routines yet" message="Routines you create in Hevy appear here automatically." />
       ) : null}
     </Screen>
   );

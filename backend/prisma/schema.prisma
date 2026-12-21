@@ -75,6 +75,7 @@ model User {
   plannedExercises   PlannedExercise[]
   plannedSets        PlannedSet[]
   exerciseTemplates  ExerciseTemplate[]
+  hevyRoutines       HevyRoutine[]
   performedWorkouts  PerformedWorkout[]
   publications       Publication[]
   outbox             SyncOutbox[]
@@ -291,6 +292,28 @@ model ExerciseTemplate {
 
   @@unique([userId, hevyId])
   @@map("exercise_template")
+}
+
+// ---------- Rutinas de Hevy (solo lectura) ----------
+
+// Caché de las rutinas del usuario en Hevy. Duty no las edita: Programs las usará como base de la planificación.
+// Una baja en Hevy marca `deletedAt` y purga `raw` (RN-57), para no romper referencias desde Programs.
+model HevyRoutine {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  hevyId        String
+  title         String
+  folderId      Int?
+  hevyUpdatedAt DateTime
+  deletedAt     DateTime?
+  raw           Json
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, hevyId])
+  @@index([userId, title])
+  @@map("hevy_routine")
 }
 
 // ---------- Ejecución importada de Hevy (RN-51/52) ----------

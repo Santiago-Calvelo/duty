@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Platform } from 'react-native';
 
 import { API_URL } from './config';
-import { startSync } from '@/api/hevy';
+import { requestSync } from '@/api/hevy';
 import { clearSession, loadProfile, loadToken, saveProfile, saveToken, type Profile } from './storage';
 
 /** `null`: sin conexión o error de red. `'unauthorized'`: la sesión ya no es válida. */
@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Con sesión iniciada se sincroniza con Hevy en segundo plano (una vez por apertura de la app o login).
   useEffect(() => {
-    if (status === 'signedIn') startSync().catch(() => {});
+    if (status === 'signedIn') requestSync().catch(() => {});
   }, [status]);
 
   const failLogin = useCallback((reason: string) => setError(reason === 'access_denied' ? 'denied' : 'failed'), []);
