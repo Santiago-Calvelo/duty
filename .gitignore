@@ -8,3 +8,6 @@ dist-web/
 dist-android/
 .playwright-mcp/
 dist-ios/
+graphify-out/
+backend/.env
+backend/src/generated/

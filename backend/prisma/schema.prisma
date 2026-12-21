@@ -1,0 +1,447 @@
+// Esquema derivado de docs/07-database-schema.md.
+// Tablas en snake_case (@@map); columnas en camelCase.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PlanStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ExecutionStatus {
+  PLANNED
+  PENDING
+  COMPLETED
+  PARTIAL
+  SKIPPED
+  CANCELLED
+}
+
+enum LoadKind {
+  ABSOLUTE
+  PERCENT_1RM
+}
+
+enum PublicationStatus {
+  LOCAL
+  PENDING
+  SYNCED
+  OUTDATED
+  CONFLICT
+  ERROR
+}
+
+enum OutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum LinkOrigin {
+  AUTO
+  MANUAL
+}
+
+enum EvaluationScope {
+  SESSION
+  WEEK
+  CYCLE
+}
+
+// ---------- Identidad ----------
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  hevyUserId   String   @unique
+  username     String
+  profilePicUrl String?
+  createdAt    DateTime @default(now())
+
+  credential         HevyCredential?
+  programs           Program[]
+  macrocycles        Macrocycle[]
+  mesocycles         Mesocycle[]
+  microcycles        Microcycle[]
+  routineTemplates   RoutineTemplate[]
+  plannedSessions    PlannedSession[]
+  plannedExercises   PlannedExercise[]
+  plannedSets        PlannedSet[]
+  exerciseTemplates  ExerciseTemplate[]
+  performedWorkouts  PerformedWorkout[]
+  publications       Publication[]
+  outbox             SyncOutbox[]
+  cursors            SyncCursor[]
+  sessionLinks       SessionLink[]
+  evaluations        Evaluation[]
+
+  @@map("user")
+}
+
+// Tokens de Hevy cifrados. El refresh token es de un solo uso: refrescar
+// serializado por usuario (refreshLockedUntil).
+model HevyCredential {
+  userId             String    @id @db.Uuid
+  accessTokenEnc     String
+  refreshTokenEnc    String
+  expiresAt          DateTime
+  scopes             String
+  refreshLockedUntil DateTime?
+  updatedAt          DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("hevy_credential")
+}
+
+// ---------- Planificación (Duty es la fuente de verdad) ----------
+
+model Program {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  name      String
+  objective String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  version   Int       @default(1)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  macrocycles Macrocycle[]
+
+  @@index([userId, updatedAt])
+  @@map("program")
+}
+
+model Macrocycle {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  programId String    @db.Uuid
+  objective String
+  startDate DateTime? @db.Date
+  weeks     Int
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  version   Int       @default(1)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program    Program     @relation(fields: [programId], references: [id], onDelete: Cascade)
+  mesocycles Mesocycle[]
+
+  @@index([userId, updatedAt])
+  @@map("macrocycle")
+}
+
+model Mesocycle {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  macrocycleId   String    @db.Uuid
+  ordinal        Int
+  phase          String
+  objective      String
+  weeks          Int
+  deloadOptional Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+  version        Int       @default(1)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  macrocycle  Macrocycle   @relation(fields: [macrocycleId], references: [id], onDelete: Cascade)
+  microcycles Microcycle[]
+
+  @@index([userId, updatedAt])
+  @@map("mesocycle")
+}
+
+model Microcycle {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @db.Uuid
+  mesocycleId String     @db.Uuid
+  weekIndex   Int
+  status      PlanStatus @default(PLANNED)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+  version     Int        @default(1)
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mesocycle Mesocycle        @relation(fields: [mesocycleId], references: [id], onDelete: Cascade)
+  sessions  PlannedSession[]
+
+  @@index([userId, updatedAt])
+  @@map("microcycle")
+}
+
+model RoutineTemplate {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  name      String
+  // shortcut: contenido de la plantilla como JSON, normalizar cuando se defina su edición.
+  content   Json?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  version   Int       @default(1)
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions PlannedSession[]
+
+  @@index([userId, updatedAt])
+  @@map("routine_template")
+}
+
+model PlannedSession {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @db.Uuid
+  microcycleId    String          @db.Uuid
+  templateId      String?         @db.Uuid
+  day             Int
+  title           String
+  scheduledDate   DateTime?       @db.Date
+  executionStatus ExecutionStatus @default(PLANNED)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  deletedAt       DateTime?
+  version         Int             @default(1)
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  microcycle   Microcycle        @relation(fields: [microcycleId], references: [id], onDelete: Cascade)
+  template     RoutineTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  exercises    PlannedExercise[]
+  publications Publication[]
+  links        SessionLink[]
+
+  @@index([userId, updatedAt])
+  @@map("planned_session")
+}
+
+model PlannedExercise {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @db.Uuid
+  sessionId          String    @db.Uuid
+  exerciseTemplateId String    @db.Uuid
+  position           Int
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  version            Int       @default(1)
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session          PlannedSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseTemplate ExerciseTemplate @relation(fields: [exerciseTemplateId], references: [id])
+  sets             PlannedSet[]
+
+  @@index([userId, updatedAt])
+  @@map("planned_exercise")
+}
+
+// Los valores ausentes son NULL, nunca 0 (RN-60).
+model PlannedSet {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  exerciseId  String    @db.Uuid
+  position    Int
+  setType     String
+  repsMin     Int?
+  repsMax     Int?
+  loadKind    LoadKind?
+  loadValue   Float?
+  rpe         Float?
+  rir         Float?
+  restSeconds Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  version     Int       @default(1)
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise PlannedExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@map("planned_set")
+}
+
+// ---------- Catálogo (caché de Hevy) ----------
+
+model ExerciseTemplate {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @db.Uuid
+  hevyId             String
+  title              String
+  type               String?
+  primaryMuscleGroup String?
+  isCustom           Boolean  @default(false)
+  raw                Json
+  updatedAt          DateTime @updatedAt
+
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plannedExercises  PlannedExercise[]
+  performedExercises PerformedExercise[]
+
+  @@unique([userId, hevyId])
+  @@map("exercise_template")
+}
+
+// ---------- Ejecución importada de Hevy (RN-51/52) ----------
+
+model PerformedWorkout {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  hevyWorkoutId  String
+  title          String
+  startedAt      DateTime
+  endedAt        DateTime?
+  hevyUpdatedAt  DateTime
+  deletedAt      DateTime?
+  raw            Json
+  createdAt      DateTime  @default(now())
+
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises PerformedExercise[]
+  links     SessionLink[]
+
+  @@unique([userId, hevyWorkoutId])
+  @@index([userId, startedAt])
+  @@map("performed_workout")
+}
+
+model PerformedExercise {
+  id                 String @id @default(uuid()) @db.Uuid
+  workoutId          String @db.Uuid
+  exerciseTemplateId String @db.Uuid
+  position           Int
+
+  workout          PerformedWorkout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exerciseTemplate ExerciseTemplate @relation(fields: [exerciseTemplateId], references: [id])
+  sets             PerformedSet[]
+
+  @@map("performed_exercise")
+}
+
+model PerformedSet {
+  id              String  @id @default(uuid()) @db.Uuid
+  exerciseId      String  @db.Uuid
+  position        Int
+  setType         String
+  reps            Int?
+  weightKg        Float?
+  rpe             Float?
+  durationSeconds Int?
+  distanceMeters  Float?
+
+  exercise PerformedExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@map("performed_set")
+}
+
+// ---------- Publicación hacia Hevy (RN-46/47/48) ----------
+
+model Publication {
+  id                  String            @id @default(uuid()) @db.Uuid
+  userId              String            @db.Uuid
+  sessionId           String            @db.Uuid
+  hevyRoutineId       String?
+  status              PublicationStatus @default(LOCAL)
+  payloadSnapshot     Json
+  idempotencyKey      String            @unique
+  lastError           String?
+  lastCheckedRemoteAt DateTime?
+  publishedAt         DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session PlannedSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("publication")
+}
+
+// ---------- Sincronización ----------
+
+model SyncOutbox {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @db.Uuid
+  entity         String
+  entityId       String       @db.Uuid
+  op             String
+  payload        Json
+  idempotencyKey String       @unique
+  status         OutboxStatus @default(PENDING)
+  attempts       Int          @default(0)
+  nextAttemptAt  DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@map("sync_outbox")
+}
+
+model SyncCursor {
+  userId    String   @db.Uuid
+  resource  String
+  cursor    String
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, resource])
+  @@map("sync_cursor")
+}
+
+// Deduplicación de webhooks: Hevy reintenta, el mismo workoutId puede llegar varias veces.
+model WebhookEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  type          String
+  hevyWorkoutId String
+  hevyUserId    String
+  receivedAt    DateTime  @default(now())
+  processedAt   DateTime?
+
+  @@unique([hevyWorkoutId, type])
+  @@map("webhook_event")
+}
+
+// ---------- Evaluación ----------
+
+model SessionLink {
+  id                 String     @id @default(uuid()) @db.Uuid
+  userId             String     @db.Uuid
+  sessionId          String     @db.Uuid
+  performedWorkoutId String     @db.Uuid
+  origin             LinkOrigin
+  evidence           Json?
+  createdAt          DateTime   @default(now())
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session          PlannedSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  performedWorkout PerformedWorkout @relation(fields: [performedWorkoutId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, performedWorkoutId])
+  @@map("session_link")
+}
+
+model Evaluation {
+  id         String          @id @default(uuid()) @db.Uuid
+  userId     String          @db.Uuid
+  scope      EvaluationScope
+  scopeId    String          @db.Uuid
+  metrics    Json
+  computedAt DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, scope, scopeId])
+  @@map("evaluation")
+}
