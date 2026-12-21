@@ -1,11 +1,5 @@
-import Fastify from 'fastify';
-import { prisma } from './db';
+import { buildApp } from './app';
+import { env } from './env';
 
-const app = Fastify({ logger: true });
-
-app.get('/health', async () => {
-  await prisma.$queryRaw`SELECT 1`;
-  return { status: 'ok' };
-});
-
-await app.listen({ port: Number(process.env.PORT ?? 3000), host: '127.0.0.1' });
+const app = await buildApp();
+await app.listen({ port: env.port, host: '127.0.0.1' });

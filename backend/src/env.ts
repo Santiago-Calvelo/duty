@@ -1,0 +1,19 @@
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Falta la variable de entorno ${name}`);
+  return value;
+}
+
+export const env = {
+  port: Number(process.env.PORT ?? 3011),
+  publicUrl: required('PUBLIC_URL'),
+  appRedirectUrl: process.env.APP_REDIRECT_URL ?? 'duty://auth',
+  // Opcionales al arrancar: sin ellos el login responde 503 en vez de impedir levantar el servidor.
+  hevyClientId: process.env.HEVY_CLIENT_ID ?? '',
+  hevyClientSecret: process.env.HEVY_CLIENT_SECRET ?? '',
+  // 32 bytes en hex (64 caracteres).
+  tokenEncKey: Buffer.from(required('TOKEN_ENC_KEY'), 'hex'),
+  jwtSecret: required('JWT_SECRET'),
+};
+
+if (env.tokenEncKey.length !== 32) throw new Error('TOKEN_ENC_KEY debe ser 32 bytes en hex');

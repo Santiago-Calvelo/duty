@@ -81,6 +81,7 @@ model User {
   cursors            SyncCursor[]
   sessionLinks       SessionLink[]
   evaluations        Evaluation[]
+  authCodes          AuthCode[]
 
   @@map("user")
 }
@@ -444,4 +445,21 @@ model Evaluation {
 
   @@index([userId, scope, scopeId])
   @@map("evaluation")
+}
+
+// ---------- Auth ----------
+
+// Código de un solo uso (60 s) que la app canjea por el JWT de Duty tras el login con Hevy.
+// Se guarda solo el hash: un volcado de la DB no permite canjear códigos.
+model AuthCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("auth_code")
 }
