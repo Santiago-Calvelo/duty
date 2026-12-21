@@ -8,6 +8,8 @@ export const env = {
   port: Number(process.env.PORT ?? 3011),
   publicUrl: required('PUBLIC_URL'),
   appRedirectUrl: process.env.APP_REDIRECT_URL ?? 'duty://auth',
+  // Destino del login iniciado desde la versión web (un deep link no se puede seguir en el navegador).
+  webRedirectUrl: process.env.WEB_REDIRECT_URL ?? 'http://localhost:3010/auth',
   // Opcionales al arrancar: sin ellos el login responde 503 en vez de impedir levantar el servidor.
   hevyClientId: process.env.HEVY_CLIENT_ID ?? '',
   hevyClientSecret: process.env.HEVY_CLIENT_SECRET ?? '',

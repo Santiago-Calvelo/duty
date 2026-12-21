@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     const startUrl = `${API_URL}/auth/hevy/start`;
     if (Platform.OS === 'web') {
-      window.location.assign(startUrl);
+      window.location.assign(`${startUrl}?client=web`);
       return;
     }
     setBusy(true);

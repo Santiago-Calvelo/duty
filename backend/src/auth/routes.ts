@@ -6,8 +6,8 @@ import { authorizeUrl, exchangeCode, saveTokens } from './hevy';
 
 const CODE_TTL_MS = 60_000;
 
-const toApp = (params: Record<string, string>) =>
-  `${env.appRedirectUrl}?${new URLSearchParams(params)}`;
+const toApp = (client: 'web' | undefined, params: Record<string, string>) =>
+  `${client === 'web' ? env.webRedirectUrl : env.appRedirectUrl}?${new URLSearchParams(params)}`;
 
 export async function authRoutes(app: FastifyInstance) {
   app.addHook('onRequest', async (req, reply) => {
@@ -17,8 +17,10 @@ export async function authRoutes(app: FastifyInstance) {
 
   // 1. La app abre esta URL en el navegador del sistema.
   // shortcut: el state firmado no se ata al navegador (sin cookie); migrar a cookie si se abre a más clientes.
-  app.get('/auth/hevy/start', async (_req, reply) => {
-    const state = app.jwt.sign({ sub: randomCode(), typ: 'oauth_state' }, { expiresIn: '10m' });
+  // ?client=web: al terminar, vuelve a la web en vez del deep link de la app.
+  app.get<{ Querystring: { client?: string } }>('/auth/hevy/start', async (req, reply) => {
+    const client = req.query.client === 'web' ? 'web' : undefined;
+    const state = app.jwt.sign({ sub: randomCode(), typ: 'oauth_state', client }, { expiresIn: '10m' });
     return reply.redirect(authorizeUrl(state));
   });
 
@@ -27,13 +29,15 @@ export async function authRoutes(app: FastifyInstance) {
     '/oauth/callback',
     async (req, reply) => {
       const { code, state, error } = req.query;
-      if (error) return reply.redirect(toApp({ error }));
-
+      let client: 'web' | undefined;
       try {
-        if (!state || app.jwt.verify<{ typ: string }>(state).typ !== 'oauth_state') throw new Error();
+        const s = state ? app.jwt.verify<{ typ: string; client?: 'web' }>(state) : undefined;
+        if (s?.typ !== 'oauth_state') throw new Error();
+        client = s.client;
       } catch {
         return reply.code(400).send({ error: 'invalid_state' });
       }
+      if (error) return reply.redirect(toApp(client, { error }));
       if (!code) return reply.code(400).send({ error: 'missing_code' });
 
       let tokens;
@@ -41,9 +45,9 @@ export async function authRoutes(app: FastifyInstance) {
         tokens = await exchangeCode(code);
       } catch (err) {
         req.log.error(err, 'Hevy token exchange failed');
-        return reply.redirect(toApp({ error: 'hevy_exchange_failed' }));
+        return reply.redirect(toApp(client, { error: 'hevy_exchange_failed' }));
       }
-      if (!tokens.user_id) return reply.redirect(toApp({ error: 'hevy_exchange_failed' }));
+      if (!tokens.user_id) return reply.redirect(toApp(client, { error: 'hevy_exchange_failed' }));
 
       const user = await prisma.user.upsert({
         where: { hevyUserId: tokens.user_id },
@@ -64,7 +68,7 @@ export async function authRoutes(app: FastifyInstance) {
           expiresAt: new Date(Date.now() + CODE_TTL_MS),
         },
       });
-      return reply.redirect(toApp({ code: authCode }));
+      return reply.redirect(toApp(client, { code: authCode }));
     },
   );
 

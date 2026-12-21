@@ -69,6 +69,15 @@ test('flujo OAuth completo: start, callback, exchange de un solo uso, /me', asyn
   assert.equal(me.json().username, 'tester');
   // Un token de state no vale como sesión.
   assert.equal((await app.inject({ url: '/me', headers: { authorization: `Bearer ${state}` } })).statusCode, 401);
+
+  // Desde la web, el retorno es una URL http (un deep link no se puede seguir en el navegador).
+  const webStart = await app.inject('/auth/hevy/start?client=web');
+  const webState = new URL(webStart.headers.location as string).searchParams.get('state')!;
+  const webCb = await app.inject(`/oauth/callback?code=hevy-code&state=${webState}`);
+  assert.equal(new URL(webCb.headers.location as string).origin, 'http://localhost:3010');
+  // Si Hevy devuelve error, también vuelve a la web.
+  const denied = await app.inject(`/oauth/callback?error=access_denied&state=${webState}`);
+  assert.match(denied.headers.location as string, /^http:\/\/localhost:3010\/auth\?error=access_denied/);
   await app.close();
 });
 
