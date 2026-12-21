@@ -10,13 +10,13 @@ import type { Program } from '@/domain/types';
  */
 export const mockProgram: Program = {
   id: 'hipertrofia-q1',
-  name: 'Hipertrofia Q1',
+  name: 'Hypertrophy Q1',
   mesocycleNumber: 2,
-  phase: 'Acumulación',
+  phase: 'Accumulation',
   currentWeek: 3,
   sessionsPerWeek: 3,
   currentIntensity: { value: 78, unit: '%1RM' },
-  objective: 'Aumentar el volumen de entrenamiento manteniendo una intensidad moderada-alta.',
+  objective: 'Increase training volume while keeping moderate-to-high intensity.',
   weeks: [
     { index: 1, status: 'completed', plannedSets: 60, actualSets: null },
     { index: 2, status: 'completed', plannedSets: 72, actualSets: null },

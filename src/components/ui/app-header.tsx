@@ -19,9 +19,9 @@ export type AppHeaderProps =
 /** Acceso al perfil: la foto de la cuenta de Hevy; mientras no se conozca el perfil, el icono genérico. */
 function ProfileButton({ onPress }: { onPress: () => void }) {
   const { profile } = useAuth();
-  if (!profile) return <IconButton icon="profile" accessibilityLabel="Perfil" onPress={onPress} />;
+  if (!profile) return <IconButton icon="profile" accessibilityLabel="Profile" onPress={onPress} />;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Perfil" onPress={onPress} hitSlop={4} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={onPress} hitSlop={4} style={({ pressed }) => pressed && { opacity: 0.85 }}>
       <Avatar username={profile.username} uri={profile.profilePicUrl} size={minTouchTarget} />
     </Pressable>
   );
@@ -38,7 +38,7 @@ export function AppHeader(props: AppHeaderProps) {
   }
   return (
     <View style={styles.detail}>
-      <IconButton icon="chevronLeft" accessibilityLabel="Volver" onPress={props.onBack} />
+      <IconButton icon="chevronLeft" accessibilityLabel="Back" onPress={props.onBack} />
       <View style={styles.titles}>
         <AppText variant="screenTitle" accessibilityRole="header">
           {props.title}

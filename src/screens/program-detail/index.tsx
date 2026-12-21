@@ -16,9 +16,9 @@ import { SessionsSection } from './sessions-section';
 import { WeeksSection } from './weeks-section';
 
 const SECTIONS: readonly SegmentOption<ProgramSection>[] = [
-  { value: 'resumen', label: 'Resumen' },
-  { value: 'semanas', label: 'Semanas' },
-  { value: 'sesiones', label: 'Sesiones' },
+  { value: 'overview', label: 'Overview' },
+  { value: 'weeks', label: 'Weeks' },
+  { value: 'sessions', label: 'Sessions' },
 ];
 
 const isSection = (v: string | undefined): v is ProgramSection => SECTIONS.some((s) => s.value === v);
@@ -31,7 +31,7 @@ export interface ProgramDetailScreenProps {
 
 export function ProgramDetailScreen({ program, initialSection }: ProgramDetailScreenProps) {
   const router = useRouter();
-  const [section, setSection] = useState<ProgramSection>(isSection(initialSection) ? initialSection : 'resumen');
+  const [section, setSection] = useState<ProgramSection>(isSection(initialSection) ? initialSection : 'overview');
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -40,9 +40,9 @@ export function ProgramDetailScreen({ program, initialSection }: ProgramDetailSc
       <Screen includeBottomInset>
         <UnavailableState
           icon="info"
-          title="Programa no encontrado"
-          message="El programa que intentas abrir no existe o ya no está disponible."
-          action={<Button label="Volver" onPress={goBack} />}
+          title="Program not found"
+          message="The program you are trying to open does not exist or is no longer available."
+          action={<Button label="Back" onPress={goBack} />}
         />
       </Screen>
     );
@@ -55,16 +55,16 @@ export function ProgramDetailScreen({ program, initialSection }: ProgramDetailSc
         <AppHeader
           variant="detail"
           title={program.name}
-          subtitle={`${mesocycleLabel(program.mesocycleNumber)} · Semana ${program.currentWeek} de ${program.weeks.length}`}
+          subtitle={`${mesocycleLabel(program.mesocycleNumber)} · Week ${program.currentWeek} of ${program.weeks.length}`}
           onBack={goBack}
         />
       }
     >
-      <SegmentedControl options={SECTIONS} value={section} onChange={setSection} accessibilityLabel="Sección del programa" />
+      <SegmentedControl options={SECTIONS} value={section} onChange={setSection} accessibilityLabel="Program section" />
       <FadeIn transitionKey={section}>
-        {section === 'resumen' ? <OverviewSection program={program} /> : null}
-        {section === 'semanas' ? <WeeksSection program={program} /> : null}
-        {section === 'sesiones' ? <SessionsSection program={program} /> : null}
+        {section === 'overview' ? <OverviewSection program={program} /> : null}
+        {section === 'weeks' ? <WeeksSection program={program} /> : null}
+        {section === 'sessions' ? <SessionsSection program={program} /> : null}
       </FadeIn>
       <MockDataNotice />
     </Screen>

@@ -119,12 +119,12 @@ export function MesocycleChart({ program }: MesocycleChartProps) {
       </View>
       {showActual ? (
         <ChartLegend>
-          <LegendItem label="Planificado" swatch={<View style={styles.swatchPlanned} />} />
-          <LegendItem label="Ejecutado" swatch={<View style={styles.swatchActual} />} />
+          <LegendItem label="Planned" swatch={<View style={styles.swatchPlanned} />} />
+          <LegendItem label="Performed" swatch={<View style={styles.swatchActual} />} />
         </ChartLegend>
       ) : null}
       <AppText variant="secondary" color="textMuted" style={styles.caption}>
-        Sets planificados · marca = semana actual
+        Planned sets · mark = current week
       </AppText>
     </View>
   );

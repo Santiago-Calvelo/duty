@@ -31,19 +31,19 @@ export function OverviewSection({ program }: { program: Program }) {
       </Surface>
 
       <View style={styles.metrics}>
-        <MetricCard layout="stacked" icon="calendar" label="Duración" value={String(program.weeks.length)} unit="semanas" />
-        <MetricCard layout="stacked" icon="layers" label="Frecuencia" value={String(program.sessionsPerWeek)} unit="sesiones / sem" />
-        <MetricCard layout="stacked" icon="dumbbell" label="Volumen total" value={String(totalPlannedSets(program))} unit="sets planificados" />
+        <MetricCard layout="stacked" icon="calendar" label="Duration" value={String(program.weeks.length)} unit="weeks" />
+        <MetricCard layout="stacked" icon="layers" label="Frequency" value={String(program.sessionsPerWeek)} unit="sessions / wk" />
+        <MetricCard layout="stacked" icon="dumbbell" label="Total volume" value={String(totalPlannedSets(program))} unit="planned sets" />
       </View>
 
       <Surface style={styles.card}>
-        <SectionHeader title="Progresión del mesociclo" />
+        <SectionHeader title="Mesocycle progression" />
         <MesocycleChart program={program} />
       </Surface>
 
       <Surface style={styles.card}>
         <SectionHeader
-          title="Semana actual"
+          title="Current week"
           subtitle={`${weekShortLabel(program.currentWeek)} · ${program.phase}`}
           leading={<Icon name="calendar" size={24} color={colors.highlight} />}
           trailing={<StatusIndicator status="in-progress" appearance="chip" />}

@@ -19,14 +19,14 @@ export function SessionsSection({ program }: { program: Program }) {
 
   return (
     <Surface style={styles.card}>
-      <SectionHeader title="Sesiones" subtitle={`Semana ${week}${week === program.currentWeek ? ' · actual' : ''}`} />
-      <SegmentedControl options={options} value={String(week)} onChange={(v) => setWeek(Number(v))} accessibilityLabel="Semana" />
+      <SectionHeader title="Sessions" subtitle={`Week ${week}${week === program.currentWeek ? ' · current' : ''}`} />
+      <SegmentedControl options={options} value={String(week)} onChange={(v) => setWeek(Number(v))} accessibilityLabel="Week" />
       <View style={styles.list}>
         {sessions.length > 0 ? (
           sessions.map((s) => <SessionCard key={s.id} session={s} />)
         ) : (
           <AppText variant="body" color="textMuted" accessibilityRole="summary">
-            {`Las sesiones de ${weekAxisLabel(week)} no están detalladas en los datos de ejemplo.`}
+            {`Sessions for ${weekAxisLabel(week)} are not detailed in the sample data.`}
           </AppText>
         )}
       </View>

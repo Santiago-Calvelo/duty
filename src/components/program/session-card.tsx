@@ -28,14 +28,14 @@ const leading = (colors: ColorSet): Record<StatusKind, { icon: IconName; color: 
   today: { icon: 'play', color: colors.primary },
 });
 
-const STATUS_LABEL: Record<StatusKind, string> = { completed: 'Completado', 'in-progress': 'En curso', planned: 'Planificado', today: 'Hoy' };
+const STATUS_LABEL: Record<StatusKind, string> = { completed: 'Completed', 'in-progress': 'In progress', planned: 'Planned', today: 'Today' };
 
 export function SessionCard({ session, variant = 'row', onPress, accessibilityHint }: SessionCardProps) {
   const styles = useStyles();
   const { colors, edge } = useTheme();
   const kind = statusKind(session);
-  const meta = `Día ${session.day} · ${session.exerciseCount} ejercicios`;
-  const a11yLabel = `Día ${session.day}, ${session.title}. ${session.exerciseCount} ejercicios. ${kind === 'today' ? 'Hoy' : STATUS_LABEL[kind]}`.trim();
+  const meta = `Day ${session.day} · ${session.exerciseCount} exercises`;
+  const a11yLabel = `Day ${session.day}, ${session.title}. ${session.exerciseCount} exercises. ${kind === 'today' ? 'Today' : STATUS_LABEL[kind]}`.trim();
 
   // Como la referencia: la sesión destacada es una fila oscura; solo «hoy» en la lista lleva el borde cian.
   const tone = variant !== 'featured' && kind === 'today' ? 'active' : 'inset';
@@ -60,7 +60,7 @@ export function SessionCard({ session, variant = 'row', onPress, accessibilityHi
         <SurfaceFill tone={tone} />
         <Icon name={leading(colors)[kind].icon} size={20} color={leading(colors)[kind].color} />
         <View style={styles.texts}>
-          <AppText variant="bodyStrong">{`Día ${session.day} · ${session.title}`}</AppText>
+          <AppText variant="bodyStrong">{`Day ${session.day} · ${session.title}`}</AppText>
         </View>
         <StatusIndicator status={kind} appearance={kind === 'today' ? 'chip' : 'inline'} showIcon={false} />
       </>

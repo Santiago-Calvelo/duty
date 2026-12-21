@@ -53,4 +53,4 @@ export interface Program {
   sessions: TrainingSession[];
 }
 
-export type ProgramSection = 'resumen' | 'semanas' | 'sesiones';
+export type ProgramSection = 'overview' | 'weeks' | 'sessions';

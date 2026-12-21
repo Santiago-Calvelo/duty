@@ -9,7 +9,7 @@ const program: Program = {
   id: 'p',
   name: 'P',
   mesocycleNumber: 2,
-  phase: 'Acumulación',
+  phase: 'Accumulation',
   currentWeek: 3,
   sessionsPerWeek: 3,
   currentIntensity: { value: 78, unit: '%1RM' },
@@ -27,10 +27,10 @@ const program: Program = {
   ],
 };
 
-test('el cambio de la semana 3 vs 2 es +16,7 % (no el +12 % decorativo del mockup)', () => {
+test('el cambio de la semana 3 vs 2 es +16.7% (no el +12 % decorativo del mockup)', () => {
   const change = weeklyVolumeChange(program, 3);
   assert.ok(change !== null);
-  assert.equal(formatSignedPercent(change), '+16,7 %');
+  assert.equal(formatSignedPercent(change), '+16.7%');
 });
 
 test('relativeChange devuelve null con base cero o ausente', () => {
@@ -44,8 +44,8 @@ test('la semana 1 no tiene variación (sin semana previa)', () => {
 });
 
 test('formatSignedPercent maneja negativos, cero y null', () => {
-  assert.equal(formatSignedPercent(-0.25), '−25,0 %');
-  assert.equal(formatSignedPercent(0), '0,0 %');
+  assert.equal(formatSignedPercent(-0.25), '−25.0%');
+  assert.equal(formatSignedPercent(0), '0.0%');
   assert.equal(formatSignedPercent(null), null);
 });
 

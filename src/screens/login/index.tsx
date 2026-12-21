@@ -15,8 +15,8 @@ import { oceanHomeDepthSurface, oceanHomeRays, oceanHomeRaysSurface, pickImage }
 import { createStyles, maxContentWidth, motion, screenInset, spacing, useTheme } from '@/theme';
 
 const ERRORS = {
-  denied: 'Cancelaste el acceso. Duty necesita conectarse con Hevy para sincronizar tus entrenamientos.',
-  failed: 'No pudimos completar la conexión con Hevy. Revisa tu conexión e inténtalo de nuevo.',
+  denied: 'You cancelled the access. Duty needs to connect with Hevy to sync your workouts.',
+  failed: 'We could not complete the connection with Hevy. Check your connection and try again.',
 } as const;
 
 /** Entrada por opacidad y un leve ascenso, escalonada. Con “reducir movimiento” aparece sin animar. */
@@ -65,7 +65,7 @@ export function LoginScreen() {
             </Rise>
             <Rise delay={80}>
               <AppText variant="body" color="textMuted" style={styles.tagline}>
-                Fuerza silenciosa. Profundidad oceánica.{"\n"}Precisión técnica.
+                Silent strength. Deep focus.{"\n"}Technical precision.
               </AppText>
             </Rise>
           </View>
@@ -73,10 +73,10 @@ export function LoginScreen() {
           <Rise delay={160}>
             <Surface style={styles.panel}>
               <AppText variant="section" accessibilityRole="header">
-                Conecta tu cuenta de Hevy
+                Connect your Hevy account
               </AppText>
               <AppText variant="body" color="textMuted">
-                Sincroniza tus entrenamientos y lleva tu planificación al siguiente nivel.
+                Sync your workouts and take your training to the next level.
               </AppText>
               {error ? (
                 <View style={styles.error} accessibilityRole="alert">
@@ -87,15 +87,15 @@ export function LoginScreen() {
                 </View>
               ) : null}
               <Button
-                label="Continuar con Hevy"
+                label="Continue with Hevy"
                 icon="link"
                 loading={busy}
                 onPress={signIn}
-                accessibilityHint="Abre Hevy para autorizar el acceso"
+                accessibilityHint="Opens Hevy to authorize access"
               />
             </Surface>
             <AppText variant="secondary" color="textMuted" style={styles.note}>
-              Se abrirá Hevy para que autorices el acceso. Duty nunca ve tu contraseña. Permisos: leer y crear entrenamientos y rutinas, leer ejercicios y tu perfil.
+              Hevy will open so you can authorize access. Duty never sees your password. Permissions: read and create workouts and routines, read exercises and your profile.
             </AppText>
           </Rise>
         </View>
@@ -107,9 +107,9 @@ export function LoginScreen() {
 const useStyles = createStyles((t) => ({
   root: { flex: 1, backgroundColor: t.colors.background },
   content: { flexGrow: 1, alignItems: 'center' },
-  // La marca ocupa el espacio libre (centrada, hacia el primer tercio) y el panel queda abajo.
-  column: { flex: 1, width: '100%', maxWidth: maxContentWidth, paddingHorizontal: screenInset, gap: spacing.xl },
-  brand: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingBottom: spacing.xl },
+  // Marca y panel forman un bloque centrado: el panel queda justo bajo el logo, sin separación grande.
+  column: { flex: 1, width: '100%', maxWidth: maxContentWidth, paddingHorizontal: screenInset, gap: spacing.xl, justifyContent: 'center' },
+  brand: { alignItems: 'center', gap: spacing.md },
   tagline: { textAlign: 'center' },
   panel: { gap: spacing.sm },
   note: { textAlign: 'center', marginTop: spacing.sm },

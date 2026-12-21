@@ -8,13 +8,13 @@ export default function NotFound() {
   const router = useRouter();
   return (
     <>
-      <Stack.Screen options={{ title: 'Pantalla no encontrada' }} />
+      <Stack.Screen options={{ title: 'Screen not found' }} />
       <Screen>
         <UnavailableState
           icon="info"
-          title="Pantalla no encontrada"
-          message="La dirección que abriste no existe en Duty."
-          action={<Button label="Ir al inicio" onPress={() => router.replace('/')} />}
+          title="Screen not found"
+          message="The address you opened does not exist in Duty."
+          action={<Button label="Go to Home" onPress={() => router.replace('/')} />}
         />
       </Screen>
     </>

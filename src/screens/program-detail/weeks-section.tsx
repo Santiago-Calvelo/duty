@@ -14,7 +14,7 @@ import { borderWidth, radius, spacing, useTheme } from '@/theme';
 export function WeeksSection({ program }: { program: Program }) {
   return (
     <Surface style={styles.card}>
-      <SectionHeader title="Semanas del mesociclo" subtitle="Volumen planificado en sets" />
+      <SectionHeader title="Mesocycle weeks" subtitle="Planned volume in sets" />
       <View style={styles.list}>
         {program.weeks.map((week) => (
           <WeekRow key={week.index} program={program} week={week} />
@@ -29,8 +29,8 @@ function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
   const change = weeklyVolumeChange(program, week.index);
   const changeText = formatSignedPercent(change);
   const isCurrent = week.index === program.currentWeek;
-  const actual = week.actualSets == null ? 'Ejecutado: sin datos' : `Ejecutado: ${week.actualSets} sets`;
-  const label = `Semana ${week.index}: ${week.plannedSets} sets planificados. ${actual}.${changeText ? ` ${changeText} respecto de la semana anterior.` : ''}`;
+  const actual = week.actualSets == null ? 'Performed: no data' : `Performed: ${week.actualSets} sets`;
+  const label = `Week ${week.index}: ${week.plannedSets} planned sets. ${actual}.${changeText ? ` ${changeText} compared with the previous week.` : ''}`;
 
   return (
     <View accessible accessibilityLabel={label} style={[styles.row, edge(isCurrent ? 'active' : 'inset')]}>

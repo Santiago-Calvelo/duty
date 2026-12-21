@@ -15,10 +15,10 @@ interface StatusSpec {
 
 /** Cada estado combina icono + texto + color: nunca depende solo del color. */
 const STATUS: Record<StatusKind, StatusSpec> = {
-  completed: { label: 'Completado', icon: 'checkCircle', color: 'success' },
-  'in-progress': { label: 'En curso', icon: 'inProgress', color: 'inProgress' },
-  planned: { label: 'Planificado', icon: 'planned', color: 'planned' },
-  today: { label: 'Hoy', icon: 'calendarToday', color: 'highlight' },
+  completed: { label: 'Completed', icon: 'checkCircle', color: 'success' },
+  'in-progress': { label: 'In progress', icon: 'inProgress', color: 'inProgress' },
+  planned: { label: 'Planned', icon: 'planned', color: 'planned' },
+  today: { label: 'Today', icon: 'calendarToday', color: 'highlight' },
 };
 
 export interface StatusIndicatorProps {

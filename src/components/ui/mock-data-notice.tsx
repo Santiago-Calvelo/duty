@@ -9,10 +9,10 @@ import { AppText } from './app-text';
 export function MockDataNotice() {
   const { colors } = useTheme();
   return (
-    <View style={styles.row} accessible accessibilityLabel="Datos de ejemplo. Sin sincronización con Hevy.">
+    <View style={styles.row} accessible accessibilityLabel="Sample data. Not synced with Hevy.">
       <Icon name="info" size={16} color={colors.textMuted} />
       <AppText variant="secondary" color="textMuted" style={styles.text}>
-        Datos de ejemplo · sin sincronización con Hevy
+        Sample data · not synced with Hevy
       </AppText>
     </View>
   );

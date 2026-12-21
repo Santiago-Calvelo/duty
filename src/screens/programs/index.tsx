@@ -15,20 +15,20 @@ export function ProgramsScreen() {
   return (
     <Screen>
       <AppText variant="screenTitle" accessibilityRole="header">
-        Programa
+        Programs
       </AppText>
       {mockPrograms.map((program) => (
         <ProgramCard
           key={program.id}
-          eyebrow="Programa activo"
+          eyebrow="Active program"
           name={program.name}
-          context={`${mesocycleLabel(program.mesocycleNumber)} · Semana ${program.currentWeek} de ${program.weeks.length}`}
+          context={`${mesocycleLabel(program.mesocycleNumber)} · Week ${program.currentWeek} of ${program.weeks.length}`}
           image={heroImage}
           onPress={() => router.push({ pathname: '/programs/[programId]', params: { programId: program.id } })}
         />
       ))}
       <AppText variant="secondary" color="textMuted">
-        Crear y editar programas todavía no está disponible.
+        Creating and editing programs is not available yet.
       </AppText>
       <MockDataNotice />
     </Screen>

@@ -13,9 +13,9 @@ import { useAuth } from '@/auth/auth-context';
 import { createStyles, spacing, useThemePreference, type ThemePreference } from '@/theme';
 
 const OPTIONS: readonly SegmentOption<ThemePreference>[] = [
-  { value: 'system', label: 'Sistema' },
-  { value: 'light', label: 'Claro' },
-  { value: 'dark', label: 'Oscuro' },
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ];
 
 /** Perfil: cuenta de Hevy conectada, apariencia (se guarda en el dispositivo) y cierre de sesión. */
@@ -25,9 +25,9 @@ export function ProfileScreen() {
   const { profile, signOut } = useAuth();
   const styles = useStyles();
   return (
-    <Screen header={<IconButton icon="chevronLeft" accessibilityLabel="Volver" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}>
+    <Screen header={<IconButton icon="chevronLeft" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}>
       <AppText variant="screenTitle" accessibilityRole="header">
-        Perfil
+        Profile
       </AppText>
       {profile ? (
         <Surface style={styles.account}>
@@ -37,19 +37,19 @@ export function ProfileScreen() {
               {profile.username}
             </AppText>
             <AppText variant="secondary" color="textMuted">
-              Cuenta de Hevy
+              Hevy account
             </AppText>
           </View>
         </Surface>
       ) : null}
       <Surface style={{ gap: spacing.sm }}>
-        <SectionHeader title="Apariencia" />
+        <SectionHeader title="Appearance" />
         <AppText variant="secondary" color="textMuted">
-          Sistema sigue el modo de tu dispositivo.
+          System follows your device mode.
         </AppText>
-        <SegmentedControl options={OPTIONS} value={preference} onChange={setPreference} accessibilityLabel="Tema de la aplicación" />
+        <SegmentedControl options={OPTIONS} value={preference} onChange={setPreference} accessibilityLabel="App theme" />
       </Surface>
-      <Button label="Cerrar sesión" variant="secondary" onPress={signOut} />
+      <Button label="Log out" variant="secondary" onPress={signOut} />
     </Screen>
   );
 }

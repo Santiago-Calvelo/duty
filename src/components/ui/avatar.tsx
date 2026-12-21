@@ -17,9 +17,9 @@ export function Avatar({ username, uri, size = 64 }: AvatarProps) {
   const [failed, setFailed] = useState(false);
   const box = { width: size, height: size, borderRadius: size / 2 };
   return uri && !failed ? (
-    <Image source={{ uri }} style={[styles.base, box]} onError={() => setFailed(true)} accessibilityLabel={`Foto de perfil de ${username}`} />
+    <Image source={{ uri }} style={[styles.base, box]} onError={() => setFailed(true)} accessibilityLabel={`Profile photo of ${username}`} />
   ) : (
-    <View style={[styles.base, styles.initial, box]} accessibilityLabel={`Perfil de ${username}`}>
+    <View style={[styles.base, styles.initial, box]} accessibilityLabel={`Profile of ${username}`}>
       <AppText variant="section" color="primary" aria-hidden>
         {username.charAt(0).toUpperCase()}
       </AppText>

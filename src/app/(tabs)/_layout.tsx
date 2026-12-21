@@ -14,9 +14,9 @@ export default function TabsLayout() {
       tabBar={(props) => <DutyTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
-      <Tabs.Screen name="programs" options={{ title: 'Programa' }} />
-      <Tabs.Screen name="analysis" options={{ title: 'Análisis' }} />
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="programs" options={{ title: 'Programs' }} />
+      <Tabs.Screen name="analysis" options={{ title: 'Analysis' }} />
       <Tabs.Screen name="hevy" options={{ title: 'Hevy' }} />
     </Tabs>
   );

@@ -8,7 +8,7 @@ export default function Route() {
   const program = getProgramById(programId);
   return (
     <>
-      <Stack.Screen options={{ title: program ? program.name : 'Programa no encontrado' }} />
+      <Stack.Screen options={{ title: program ? program.name : 'Program not found' }} />
       <ProgramDetailScreen program={program} initialSection={section} />
     </>
   );

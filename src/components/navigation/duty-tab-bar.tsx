@@ -4,9 +4,9 @@ import { BottomNavigation, type NavItem } from '@/components/ui/bottom-navigatio
 
 /** Destinos primarios, en orden. `key` coincide con el nombre de la ruta en `src/app/(tabs)`. */
 export const PRIMARY_DESTINATIONS: readonly NavItem[] = [
-  { key: 'index', label: 'Inicio', icon: 'home' },
-  { key: 'programs', label: 'Programa', icon: 'layers' },
-  { key: 'analysis', label: 'Análisis', icon: 'analytics' },
+  { key: 'index', label: 'Home', icon: 'home' },
+  { key: 'programs', label: 'Programs', icon: 'layers' },
+  { key: 'analysis', label: 'Analysis', icon: 'analytics' },
   { key: 'hevy', label: 'Hevy', icon: 'link' },
 ];
 

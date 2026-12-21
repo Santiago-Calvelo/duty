@@ -28,15 +28,15 @@ export function HomeScreen() {
   const volumeChangeText = formatSignedPercent(volumeChange);
   const next = nextSession(program);
 
-  const openProgram = (section?: 'sesiones') =>
+  const openProgram = (section?: 'sessions') =>
     router.push({ pathname: '/programs/[programId]', params: { programId: program.id, ...(section ? { section } : {}) } });
 
   return (
     <Screen backdrop="rays" header={<AppHeader variant="brand" onProfile={() => router.push('/profile')} />}>
       <ProgramCard
-        eyebrow="Programa activo"
+        eyebrow="Active program"
         name={program.name}
-        context={`${mesocycleLabel(program.mesocycleNumber)} · Semana ${program.currentWeek} de ${program.weeks.length}`}
+        context={`${mesocycleLabel(program.mesocycleNumber)} · Week ${program.currentWeek} of ${program.weeks.length}`}
         image={heroImage}
         onPress={() => openProgram()}
       />
@@ -45,9 +45,9 @@ export function HomeScreen() {
         <View style={styles.metrics}>
           <MetricCard
             icon="layers"
-            label="Volumen"
+            label="Volume"
             value={String(week.plannedSets)}
-            unit="sets / semana"
+            unit="sets / week"
             delta={
               volumeChange != null && volumeChangeText
                 ? {
@@ -61,27 +61,27 @@ export function HomeScreen() {
           {program.currentIntensity ? (
             <MetricCard
               icon="target"
-              label="Intensidad"
+              label="Intensity"
               value={`${program.currentIntensity.value}%`}
-              unit="1RM · planificada"
+              unit="1RM · planned"
             />
           ) : null}
         </View>
       ) : null}
 
       <Surface style={styles.chart}>
-        <SectionHeader title="Progresión de volumen" />
+        <SectionHeader title="Volume progression" />
         <VolumeChart program={program} />
       </Surface>
 
       {next ? (
         <Surface style={styles.next}>
-          <SectionHeader title="Próxima sesión" trailing={next.isToday ? <StatusIndicator status="today" /> : undefined} />
+          <SectionHeader title="Next session" trailing={next.isToday ? <StatusIndicator status="today" /> : undefined} />
           <SessionCard
             session={next}
             variant="featured"
-            onPress={() => openProgram('sesiones')}
-            accessibilityHint="Abre las sesiones del programa"
+            onPress={() => openProgram('sessions')}
+            accessibilityHint="Opens the program sessions"
           />
         </Surface>
       ) : null}

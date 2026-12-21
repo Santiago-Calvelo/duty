@@ -25,7 +25,7 @@ export function ProgramCard({ eyebrow, name, context, image, onPress }: ProgramC
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${eyebrow}: ${name}. ${context}`}
-      accessibilityHint="Abre el detalle del programa"
+      accessibilityHint="Opens the program details"
       onPress={onPress}
       style={({ pressed }) => [styles.card, edge('raised'), pressed && styles.pressed]}
     >

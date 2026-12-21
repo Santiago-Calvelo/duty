@@ -12,15 +12,15 @@ export function AnalysisScreen() {
   return (
     <Screen>
       <AppText variant="screenTitle" accessibilityRole="header">
-        Análisis
+        Analysis
       </AppText>
       <UnavailableState
         icon="analytics"
-        title="Análisis no disponible todavía"
-        message="Esta sección aún no se ha construido. La progresión de volumen planificado está en el detalle del programa."
+        title="Analysis not available yet"
+        message="This section has not been built yet. Planned volume progression is in the program details."
         action={
           <Button
-            label="Ver programa activo"
+            label="View active program"
             variant="secondary"
             onPress={() => router.push({ pathname: '/programs/[programId]', params: { programId: mockProgram.id } })}
           />
@@ -39,8 +39,8 @@ export function HevyScreen() {
       </AppText>
       <UnavailableState
         icon="link"
-        title="Conexión con Hevy no disponible"
-        message="Duty todavía no se conecta con Hevy. Los datos que ves en la app son de ejemplo y no se sincronizan con ninguna cuenta."
+        title="Hevy connection not available"
+        message="Duty is not connected to Hevy yet. The data you see in the app is sample data and is not synced with any account."
       />
     </Screen>
   );
