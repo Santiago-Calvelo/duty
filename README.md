@@ -1,47 +1,59 @@
-# DUTY — Documentación de producto
+# DUTY
 
-**Estado:** definición inicial de producto (v0.1) · 21 de diciembre de 2026.
+Planificador de ciclos de entrenamiento complementario a [Hevy](https://hevy.com). DUTY planifica y periodiza; Hevy conserva la ejecución y el registro de entrenamientos. Identidad: *Silent strength. Deep focus. Technical precision.*
 
-DUTY es un planificador de ciclos de entrenamiento complementario a Hevy. La planificación y periodización son responsabilidad de DUTY; Hevy conserva la ejecución y registro de entrenamientos.
+**Estado:** en desarrollo (21 de diciembre de 2026). Participa en Hevy Labs, por eso usa OAuth.
 
-## Documentos
+## Qué hay hoy
 
-| Documento | Contenido | Estado |
-|---|---|---|
-| [01 — Investigación](01-hevy-research.md) | API, autenticación, límites, integración y referencias de mercado | Investigación documental; validación práctica pendiente |
-| [02 — Producto](02-product-definition.md) | Problema, público, propuesta y principios | Propuesta funcional |
-| [03 — MVP](03-mvp-scope.md) | Alcance, prioridades, exclusiones y criterios de aceptación | Propuesta funcional |
-| [04 — Dominio](04-domain-model.md) | Conceptos, relaciones, estados y ejemplos | Modelo conceptual inicial |
-| [05 — Reglas de negocio](05-business-rules.md) | 62 reglas de planificación, periodización, sincronización y seguimiento | Propuesta a validar |
-| [06 — Validaciones](06-hevy-validation.md) | Pruebas y decisiones abiertas antes de arquitectura | Pendiente |
-| [Frontend mobile v1](docs/frontend-mobile-v1.md) | Primera versión de la interfaz: decisiones, desviaciones, verificación y limitaciones | Implementado con datos de ejemplo |
+| Área | Estado |
+|---|---|
+| Login con Hevy (OAuth) y sesión propia | Implementado |
+| Pestaña Hevy: cuenta conectada y rutinas del usuario, con detalle (ejercicios, descansos, sets), solo lectura | Implementado, datos reales |
+| Sincronización con Hevy: automática, con límite de peticiones y cooldown; el usuario no la controla | Implementado |
+| Home, Programs, Analysis | Interfaz con datos de ejemplo (aún sin backend) |
+| Planificación sobre las rutinas de Hevy, publicación a Hevy, uso offline con cola de escritura | Pendiente |
 
-## Dirección acordada
+## Arquitectura
 
-- Planificar el ciclo completo, con la semana como unidad de trabajo del MVP.
-- Conectar una cuenta de Hevy; evitar construir registro y contraseñas propios.
-- Mantener rutinas y prescripciones independientes de Hevy y publicar cuando sea necesario.
-- Importar entrenamientos y comparar lo previsto con lo ejecutado.
-- Diseñar una experiencia mobile-first. Stack del frontend aprobado el 21 de diciembre de 2026: Expo + React Native + Expo Router (TypeScript). Almacenamiento, backend y arquitectura de datos siguen sin decidirse.
-- Respetar los límites, permisos y condiciones de Hevy.
+- **App** (`src/`): Expo + React Native + Expo Router, TypeScript. Web, iOS y Android; temas Abyss (oscuro) y Surface (claro).
+- **Backend** (`backend/`): Fastify + Prisma + PostgreSQL. OAuth con Hevy, tokens de Hevy cifrados (AES-256-GCM), sesión con JWT. Todos los endpoints de datos exigen sesión; solo `/health` y el flujo OAuth son públicos. Los listados siempre son paginados.
+- **Hevy**: las rutinas y el catálogo de ejercicios se cachean en Postgres. El cliente respeta el límite de Hevy (1000 peticiones cada 5 min por IP, compartido) con un limitador propio y reintentos ante 429.
 
-## Convenciones
+## Ejecutar en desarrollo
 
-- **Documentado:** aparece en una fuente oficial; no implica que haya sido probado usando credenciales.
-- **Pendiente:** requiere investigación adicional, ensayo real o confirmación de Hevy.
-- **Propuesto:** decisión funcional de esta especificación que todavía puede revisarse.
-- **P0:** imprescindible para completar el flujo del MVP. **P1:** deseable, no bloqueante.
-- Los ejemplos de entrenamiento son ilustrativos, no recomendaciones personalizadas.
+Requisitos: Node 24, Docker y una app OAuth de Hevy (panel de developers).
 
-Los documentos no son especificaciones de implementación ni un contrato de datos definitivo. Las decisiones técnicas se tomarán después de las validaciones.
-
-## Ejecutar la app (frontend mobile v1)
-
-```
+```powershell
 npm install
-npm run web      # navegador
-npm start        # Expo (Expo Go / emuladores)
-npm run typecheck && npm run lint && npm test
+npm --prefix backend install
+copy backend\.env.example backend\.env   # completar credenciales de Hevy y claves
+npm --prefix backend run db:up           # Postgres en Docker (127.0.0.1:5433)
+npm --prefix backend run db:migrate
+npm --prefix backend run dev             # API en :3011, con recarga
+npx expo start --web --port 3010         # app web en :3010, con recarga
 ```
 
-Solo interfaz con datos de ejemplo: sin autenticación, backend ni integración con Hevy. Ver [docs/frontend-mobile-v1.md](docs/frontend-mobile-v1.md).
+El secreto de la app de Hevy vive solo en `backend/.env` (fuera de git); nunca va en la app.
+
+Comprobaciones:
+
+```powershell
+npm run typecheck; npm run lint; npm test
+npm --prefix backend run typecheck; npm --prefix backend test
+```
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [01 — Investigación](docs/01-hevy-research.md) | API, autenticación, límites y referencias de mercado |
+| [02 — Producto](docs/02-product-definition.md) | Problema, público, propuesta y principios |
+| [03 — MVP](docs/03-mvp-scope.md) | Alcance, prioridades y criterios de aceptación |
+| [04 — Dominio](docs/04-domain-model.md) | Conceptos, relaciones y estados |
+| [05 — Reglas de negocio](docs/05-business-rules.md) | Reglas de planificación, periodización, sincronización y seguimiento |
+| [06 — Validaciones](docs/06-hevy-validation.md) | Pruebas y decisiones abiertas sobre Hevy |
+| [07 — Esquema de base de datos](docs/07-database-schema.md) | Tablas, decisiones y alcance por fase |
+| [Frontend mobile v1](docs/frontend-mobile-v1.md) | Decisiones de interfaz, desviaciones y limitaciones |
+
+Convenciones: *Documentado* = en fuente oficial de Hevy, no necesariamente probado; *Pendiente* = requiere ensayo o confirmación; *Propuesto* = decisión funcional revisable. Los documentos de producto no son un contrato de datos definitivo. Reglas de trabajo para agentes de IA: [AGENTS.md](AGENTS.md).
