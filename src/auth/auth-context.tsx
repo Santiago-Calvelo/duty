@@ -4,7 +4,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Platform } from 'react-native';
 
 import { API_URL } from './config';
-import { clearToken, loadToken, saveToken } from './storage';
+import { clearSession, loadProfile, loadToken, saveProfile, saveToken, type Profile } from './storage';
+
+/** `null`: sin conexión o error de red. `'unauthorized'`: la sesión ya no es válida. */
+async function fetchProfile(token: string): Promise<Profile | 'unauthorized' | null> {
+  try {
+    const res = await fetch(`${API_URL}/me`, { headers: { authorization: `Bearer ${token}` } });
+    if (res.status === 401) return 'unauthorized';
+    if (!res.ok) return null;
+    const { username, profilePicUrl } = await res.json();
+    return { username, profilePicUrl };
+  } catch {
+    return null;
+  }
+}
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 export type AuthError = 'denied' | 'failed';
@@ -14,6 +27,8 @@ interface AuthValue {
   /** El login está en curso (navegador abierto o canje del código). */
   busy: boolean;
   error: AuthError | null;
+  /** Cuenta de Hevy conectada (guardada en el dispositivo); `null` si aún no se conoce. */
+  profile: Profile | null;
   /** Abre Hevy para autorizar. En web redirige la pestaña; vuelve por la ruta `/auth`. */
   signIn: () => Promise<void>;
   /** Canjea el código de un solo uso que el backend entrega al volver de Hevy. */
@@ -33,10 +48,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AuthError | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
-  useEffect(() => {
-    loadToken().then((token) => setStatus(token ? 'signedIn' : 'signedOut'), () => setStatus('signedOut'));
+  const signOut = useCallback(async () => {
+    await clearSession();
+    setProfile(null);
+    setStatus('signedOut');
   }, []);
+
+  // Con sesión guardada se muestra el perfil en caché y se refresca en segundo plano si hay red.
+  useEffect(() => {
+    (async () => {
+      const token = await loadToken().catch(() => null);
+      if (!token) return setStatus('signedOut');
+      setProfile(await loadProfile());
+      setStatus('signedIn');
+      const fresh = await fetchProfile(token);
+      if (fresh === 'unauthorized') return signOut();
+      if (fresh) {
+        setProfile(fresh);
+        saveProfile(fresh).catch(() => {});
+      }
+    })();
+  }, [signOut]);
 
   const failLogin = useCallback((reason: string) => setError(reason === 'access_denied' ? 'denied' : 'failed'), []);
 
@@ -51,7 +85,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ code }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      await saveToken((await res.json()).token);
+      const { token } = await res.json();
+      await saveToken(token);
+      // El perfil es accesorio: si falla se muestra al reabrir con red.
+      const fresh = await fetchProfile(token);
+      if (fresh && fresh !== 'unauthorized') {
+        setProfile(fresh);
+        saveProfile(fresh).catch(() => {});
+      }
       setError(null);
       setStatus('signedIn');
       return true;
@@ -86,14 +127,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [completeLogin, failLogin]);
 
-  const signOut = useCallback(async () => {
-    await clearToken();
-    setStatus('signedOut');
-  }, []);
-
   const value = useMemo(
-    () => ({ status, busy, error, signIn, completeLogin, failLogin, signOut }),
-    [status, busy, error, signIn, completeLogin, failLogin, signOut],
+    () => ({ status, busy, error, profile, signIn, completeLogin, failLogin, signOut }),
+    [status, busy, error, profile, signIn, completeLogin, failLogin, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
