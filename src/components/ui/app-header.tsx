@@ -1,9 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useAuth } from '@/auth/auth-context';
 import { DutyLogo } from '@/components/brand/duty-logo';
-import { spacing } from '@/theme';
+import { minTouchTarget, spacing } from '@/theme';
 
 import { AppText } from './app-text';
+import { Avatar } from './avatar';
 import { IconButton } from './icon-button';
 
 export type AppHeaderProps =
@@ -14,12 +16,23 @@ export type AppHeaderProps =
  * `brand`: logotipo horizontal y, si hay `onProfile`, acceso al perfil (Inicio).
  * `detail`: botón atrás, título y contexto del ciclo (pantallas de detalle apiladas).
  */
+/** Acceso al perfil: la foto de la cuenta de Hevy; mientras no se conozca el perfil, el icono genérico. */
+function ProfileButton({ onPress }: { onPress: () => void }) {
+  const { profile } = useAuth();
+  if (!profile) return <IconButton icon="profile" accessibilityLabel="Perfil" onPress={onPress} />;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Perfil" onPress={onPress} hitSlop={4} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+      <Avatar username={profile.username} uri={profile.profilePicUrl} size={minTouchTarget} />
+    </Pressable>
+  );
+}
+
 export function AppHeader(props: AppHeaderProps) {
   if (props.variant === 'brand') {
     return (
       <View style={styles.brand} accessibilityRole="header">
         <DutyLogo layout="horizontal" width={150} />
-        {props.onProfile ? <IconButton icon="profile" accessibilityLabel="Perfil" onPress={props.onProfile} /> : null}
+        {props.onProfile ? <ProfileButton onPress={props.onProfile} /> : null}
       </View>
     );
   }

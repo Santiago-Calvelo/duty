@@ -10,11 +10,11 @@ const KEYS = {
   symbol: 'brand/duty-symbol',
 } as const;
 
-/** Tema Surface (fondo claro): logos propios del kit. La firma no tiene variante y usa la estándar. */
+/** Tema Surface (fondo claro): logos propios del kit. */
 const SURFACE = {
   horizontal: 'brand/duty-logo-horizontal-surface',
   stacked: 'brand/duty-logo-surface',
-  signature: 'brand/duty-logo-signature',
+  signature: 'brand/duty-logo-signature-surface',
   symbol: 'brand/duty-symbol-surface',
 } as const;
 
