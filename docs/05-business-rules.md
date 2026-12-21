@@ -1,0 +1,178 @@
+# 05 — Reglas de negocio
+
+**Estado:** especificación propuesta, sujeta a validación.  
+Los identificadores se mantienen estables para facilitar trazabilidad con pruebas, decisiones y requisitos futuros.
+
+## 1. Planificación y temporalidad
+
+| ID | Regla |
+|---|---|
+| RN-01 | Un usuario puede mantener múltiples programas. |
+| RN-02 | Para simplificar el MVP, se propone un solo programa activo simultáneamente. |
+| RN-03 | Cada mesociclo tiene objetivo y duración. |
+| RN-04 | Los mesociclos de un mismo macrociclo no se superponen. |
+| RN-05 | Un microciclo tiene siete días en el MVP. |
+| RN-06 | Una semana contiene días de entrenamiento y descanso. |
+| RN-07 | Las semanas pueden duplicarse y editarse independientemente. |
+| RN-08 | Una sesión puede reprogramarse sin perder su identidad. |
+| RN-09 | Las sesiones completadas conservan su prescripción histórica. |
+| RN-10 | Modificar una plantilla no altera retroactivamente sesiones ejecutadas. |
+| RN-11 | Las sesiones futuras pueden modificarse; si estaban publicadas, debe reflejarse la divergencia. |
+| RN-12 | La duración de un ciclo puede extenderse o reducirse sin borrar su historial. |
+
+## 2. Volumen
+
+### Métricas
+
+| Métrica | Definición |
+|---|---|
+| Volumen por ejercicio | Número de series de trabajo del ejercicio. |
+| Volumen muscular directo | Series de ejercicios donde el músculo es principal. |
+| Volumen muscular indirecto | Series de ejercicios donde el músculo participa como secundario. |
+| Volumen semanal | Total de series de trabajo de la semana. |
+| Tonelaje | Suma de carga por repeticiones; solo con datos compatibles. |
+| Frecuencia muscular | Número de días distintos con trabajo muscular; directo e indirecto diferenciables. |
+| Variación semanal | Diferencia absoluta o relativa respecto a la semana anterior; si la base es cero, no calcular porcentaje. |
+
+Una serie con múltiples grupos musculares no se duplica en el volumen total de sesión. No usar equivalencias arbitrarias entre series directas e indirectas. El volumen cuantifica trabajo, no mide por sí solo calidad de estímulo ni recuperación.
+
+| ID | Regla |
+|---|---|
+| RN-13 | Las series de calentamiento no cuentan como series de trabajo. |
+| RN-14 | Volumen directo e indirecto se contabilizan por separado. |
+| RN-15 | El volumen se calcula automáticamente desde las sesiones. |
+| RN-16 | El usuario puede establecer objetivos de volumen por grupo muscular. |
+| RN-17 | Se muestran desviaciones respecto de los objetivos. |
+| RN-18 | No se impone un volumen universal considerado óptimo. |
+| RN-19 | Se distingue volumen planificado y ejecutado. |
+| RN-20 | Se calcula tonelaje solo cuando hay carga y repeticiones compatibles. |
+
+Ejemplo ilustrativo de series directas semanales, no prescripción:
+
+| Grupo | S1 | S2 | S3 | S4 | S5 | S6 |
+|---|---:|---:|---:|---:|---:|---:|
+| Pecho | 10 | 12 | 14 | 16 | 16 | 6 |
+| Espalda | 12 | 14 | 16 | 18 | 18 | 8 |
+| Cuádriceps | 8 | 10 | 12 | 14 | 14 | 6 |
+| Bíceps | 6 | 8 | 8 | 10 | 10 | 4 |
+
+## 3. Intensidad y esfuerzo
+
+| Variable | Representación |
+|---|---|
+| Carga absoluta | kg o lb |
+| Carga relativa | % de 1RM de referencia |
+| Esfuerzo percibido | RPE |
+| Repeticiones en reserva | RIR |
+| Repeticiones | Fijas o rango |
+| Descanso | Segundos |
+
+| ID | Regla |
+|---|---|
+| RN-21 | Cada serie puede tener objetivos individuales. |
+| RN-22 | La prescripción puede usar rangos de repeticiones. |
+| RN-23 | RIR y RPE representan esfuerzo, no intensidad de carga. |
+| RN-24 | No se admiten objetivos RIR y RPE contradictorios; si se convierten, usar una escala explícita y aproximada. |
+| RN-25 | La carga puede quedar sin definir durante planificación inicial. |
+| RN-26 | El esfuerzo observado puede diferir del planificado. |
+| RN-27 | Las variables no soportadas por Hevy permanecen en DUTY. |
+
+No confundir carga nula, desconocida o no aplicable (por ejemplo, ejercicios basados en duración). Normalizar unidades antes de comparar.
+
+## 4. Progresión
+
+| Método | Comportamiento |
+|---|---|
+| Manual | El usuario ajusta prescripciones semana a semana. |
+| Lineal | Propone incrementar carga con un valor configurado. |
+| Doble progresión | Propone aumentar repeticiones y luego carga cuando se alcanza el criterio configurado. |
+| De volumen | Propone aumentar series según regla configurada. |
+
+Ejemplo matemático: carga inicial de 60 kg e incremento de 2,5 kg semanal genera 60; 62,5; 65; 67,5; 70 kg para cinco semanas. No constituye recomendación de carga ni garantía de que sea apropiada.
+
+| ID | Regla |
+|---|---|
+| RN-28 | Las reglas son configurables. |
+| RN-29 | Una regla puede aplicarse a un ejercicio durante un mesociclo. |
+| RN-30 | Las reglas generan propuestas para sesiones futuras. |
+| RN-31 | El usuario puede aceptar o modificar propuestas. |
+| RN-32 | La progresión puede depender del rendimiento anterior. |
+| RN-33 | Si falta información suficiente, no se aplica progresión dependiente de rendimiento. |
+| RN-34 | Una regla nunca modifica entrenamientos históricos. |
+| RN-35 | La descarga permite reducir carga, volumen o ambos. |
+| RN-36 | La descarga es opcional en cada mesociclo. |
+
+## 5. Sincronización con Hevy
+
+| ID | Regla |
+|---|---|
+| RN-37 | La planificación local es fuente de verdad de sesiones futuras. |
+| RN-38 | Hevy es fuente de verdad de entrenamientos registrados allí. |
+| RN-39 | Una rutina local puede existir sin rutina remota. |
+| RN-40 | Publicar una sesión no elimina ni modifica su planificación original. |
+| RN-41 | Una rutina remota puede reutilizarse para sesiones autorizadas únicamente si Hevy lo permite. |
+| RN-42 | No se sobrescriben rutinas personales sin consentimiento explícito. |
+| RN-43 | Antes de actualizar una rutina se comprueba el estado remoto. |
+| RN-44 | Ante modificaciones externas, se informa el conflicto. |
+| RN-45 | Un fallo de sincronización no implica pérdida de planificación. |
+| RN-46 | Reintentar publicación no debe crear duplicados innecesarios; ante resultado incierto, comprobar antes de repetir. |
+| RN-47 | Cada publicación conserva la prescripción enviada y el contexto necesario para reconstruirla; sujeto a los términos de retención. |
+| RN-48 | Una modificación local no se publica automáticamente. |
+| RN-49 | Se respetan los límites de rutina, permisos y condiciones de la cuenta. |
+| RN-50 | Si una publicación semanal falla parcialmente, se informan las sesiones sincronizadas y las fallidas. |
+
+### Comportamientos de referencia
+
+- **Crear:** el usuario elige publicar una sesión, se verifica el estado de cuenta y se crea solo si existe capacidad autorizada.
+- **Actualizar:** el usuario elige destino, el sistema verifica estado remoto y muestra cambios/conflictos. Una vez autorizados, envía la actualización; conserva la versión publicada.
+- **Error:** no perder los datos locales; mostrar el motivo, posibilidad de reintento y estado real o incierto.
+- **Campos incompatibles:** mantenerlos en DUTY e informar qué parte de la prescripción no se representa en Hevy.
+- **Rotación:** sujeta a aprobación/condiciones; no realizar sustituciones automáticas.
+
+## 6. Evaluación y seguimiento
+
+| ID | Regla |
+|---|---|
+| RN-51 | Cada entrenamiento importado conserva ID de Hevy. |
+| RN-52 | Importaciones repetidas no generan duplicados. |
+| RN-53 | Un entrenamiento puede asociarse a una sesión planificada. |
+| RN-54 | La asociación automática exige evidencia suficiente; un ID de rutina reutilizable puede no bastar. |
+| RN-55 | El usuario puede corregir manualmente una asociación. |
+| RN-56 | Un entrenamiento no planificado forma parte del historial accesible. |
+| RN-57 | Se reflejan las modificaciones y bajas de Hevy; manejar eliminaciones de datos conforme a términos y privacidad. |
+| RN-58 | Se conserva diferencia entre objetivos y resultados. |
+| RN-59 | Una sesión omitida no equivale a una sesión incompleta. |
+| RN-60 | Datos faltantes no se interpretan como cero. |
+| RN-61 | La evaluación puede hacerse por sesión, semana o ciclo. |
+| RN-62 | Los resultados históricos orientan la planificación del siguiente ciclo. |
+
+### Cálculos de referencia
+
+- Adherencia de sesiones = sesiones completadas / sesiones planificadas elegibles.
+- Comparación de series = series ejecutadas / series previstas para el conjunto comparable.
+- Comparación de tonelaje = tonelaje ejecutado / tonelaje planificado comparable.
+- Diferenciar retrasadas, parciales, omitidas, canceladas y no asociadas; no confundir no sincronizado con no entrenado.
+- Si no hay denominador válido, mostrar «no aplicable» o «sin datos».
+- Los porcentajes de series o tonelaje pueden superar 100 %; esto no equivale automáticamente a mejor rendimiento.
+
+Ejemplo coherente de evaluación semanal (ilustrativo): 3 sesiones completadas de 4 planificadas = 75 %; 54 series ejecutadas de 68 previstas ≈ 79 %. Tonelaje comparable: 92 %.
+
+| Grupo | Series previstas | Series realizadas |
+|---|---:|---:|
+| Pecho | 14 | 14 |
+| Espalda | 16 | 14 |
+| Cuádriceps | 12 | 8 |
+| Isquiotibiales | 10 | 6 |
+| Bíceps | 8 | 6 |
+| Tríceps | 8 | 6 |
+
+Para este ejemplo los grupos se consideran disjuntos en el cálculo; en datos reales evitar doble conteo de una misma serie. Estos resultados cuantifican adherencia, no calidad fisiológica.
+
+## 7. Decisiones propuestas y pendientes
+
+- Un único programa activo (RN-02).
+- Microciclo fijo de siete días (RN-05).
+- Progresión asistida mediante propuestas aceptadas por usuario.
+- Publicación manual bajo autorización y sin modificación de entrenamientos históricos desde DUTY.
+- Validar tratamiento exacto de cancelaciones, sesiones parciales, tipos de series especiales, cardio, intervalos, ausencias y cambios de unidad antes de implementar métricas definitivas.
+- Validar condiciones de asociación de sesiones y entrenamiento dividido o combinado.

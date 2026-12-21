@@ -1,0 +1,10 @@
+.claude/
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+*.log
+dist-web/
+dist-android/
+.playwright-mcp/
+dist-ios/
