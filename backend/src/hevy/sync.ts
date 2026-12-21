@@ -32,9 +32,6 @@ interface Paged {
 }
 
 const CURSOR = 'workout_events';
-// Hevy muestra 3 meses de historial a las cuentas gratuitas (dato del producto, no cubierto por la documentación
-// de la API): para no traer más de lo que la cuenta ve en Hevy, el import se limita a esa ventana.
-const FREE_WINDOW_MONTHS = 3;
 // Solape con la sync anterior: cubre desfases de reloj. El upsert es idempotente, así que repetir es seguro.
 const OVERLAP_MS = 60_000;
 
@@ -133,7 +130,7 @@ async function findWorkout(userId: string, hevyWorkoutId: string) {
 
 // Ediciones y bajas desde la última sync. Hevy ordena de más nuevo a más antiguo: un id borrado no se
 // reanima con un evento viejo, y una versión más vieja no pisa a una más nueva.
-async function applyEvents(userId: string, since: string, cutoff: Date | null): Promise<{ updated: number; deleted: number }> {
+async function applyEvents(userId: string, since: string): Promise<{ updated: number; deleted: number }> {
   const deletedIds = new Set<string>();
   let updated = 0;
   let deleted = 0;
@@ -149,7 +146,6 @@ async function applyEvents(userId: string, since: string, cutoff: Date | null): 
       if (deletedIds.has(w.id)) continue;
       const existing = await findWorkout(userId, w.id);
       if (existing && existing.hevyUpdatedAt >= new Date(w.updated_at)) continue;
-      if (!existing && cutoff && new Date(w.start_time) < cutoff) continue; // fuera de la ventana de la cuenta
       await saveWorkout(userId, w);
       updated++;
     }
@@ -157,21 +153,17 @@ async function applyEvents(userId: string, since: string, cutoff: Date | null): 
   return { updated, deleted };
 }
 
-// Altas: /workouts/events solo documenta ediciones y bajas (y con since=1970 no devuelve el historial).
-// Cuenta Pro (sin ventana): se compara el conteo remoto con el local y, si faltan, se recorre la lista.
-// Cuenta gratuita: la lista viene de más nuevo a más antiguo por start_time, así que se recorre hasta salir de la ventana.
-async function importMissing(userId: string, cutoff: Date | null): Promise<number> {
-  let missing = Infinity;
-  if (!cutoff) {
-    const { workout_count } = await hevyGet<{ workout_count: number }>(userId, '/v1/workouts/count');
-    const local = await prisma.performedWorkout.count({ where: { userId, deletedAt: null } });
-    missing = workout_count - local;
-    if (missing <= 0) return 0;
-  }
+// Altas: /workouts/events solo documenta ediciones y bajas (y con since=1970 no devuelve el historial), así que
+// los entrenamientos que faltan se detectan comparando el conteo remoto con el local y recorriendo la lista.
+// Se importa todo el historial; la limitación a 3 meses de las cuentas gratuitas aplica a las analíticas, no al import.
+async function importMissing(userId: string): Promise<number> {
+  const { workout_count } = await hevyGet<{ workout_count: number }>(userId, '/v1/workouts/count');
+  const local = await prisma.performedWorkout.count({ where: { userId, deletedAt: null } });
+  let missing = workout_count - local;
+  if (missing <= 0) return 0;
   let imported = 0;
   for await (const items of pages<HevyWorkout>(userId, '/v1/workouts', 'workouts', 10)) {
     for (const w of items) {
-      if (cutoff && new Date(w.start_time) < cutoff) return imported;
       if (await findWorkout(userId, w.id)) continue;
       await saveWorkout(userId, w);
       imported++;
@@ -181,20 +173,11 @@ async function importMissing(userId: string, cutoff: Date | null): Promise<numbe
   return imported;
 }
 
-async function importCutoff(userId: string): Promise<Date | null> {
-  const { data } = await hevyGet<{ data: { is_pro: boolean } }>(userId, '/v1/user/info');
-  if (data.is_pro) return null;
-  const d = new Date();
-  d.setMonth(d.getMonth() - FREE_WINDOW_MONTHS);
-  return d;
-}
-
-export async function syncWorkouts(userId: string): Promise<{ updated: number; deleted: number; windowMonths: number | null }> {
+export async function syncWorkouts(userId: string): Promise<{ updated: number; deleted: number }> {
   const startedAt = Date.now();
   const cursor = await prisma.syncCursor.findUnique({ where: { userId_resource: { userId, resource: CURSOR } } });
-  const cutoff = await importCutoff(userId);
-  const changes = cursor ? await applyEvents(userId, cursor.cursor, cutoff) : { updated: 0, deleted: 0 };
-  const imported = await importMissing(userId, cutoff);
+  const changes = cursor ? await applyEvents(userId, cursor.cursor) : { updated: 0, deleted: 0 };
+  const imported = await importMissing(userId);
 
   const next = new Date(startedAt - OVERLAP_MS).toISOString();
   await prisma.syncCursor.upsert({
@@ -202,7 +185,7 @@ export async function syncWorkouts(userId: string): Promise<{ updated: number; d
     create: { userId, resource: CURSOR, cursor: next },
     update: { cursor: next },
   });
-  return { updated: changes.updated + imported, deleted: changes.deleted, windowMonths: cutoff ? FREE_WINDOW_MONTHS : null };
+  return { updated: changes.updated + imported, deleted: changes.deleted };
 }
 
 export interface SyncState {
@@ -212,8 +195,6 @@ export interface SyncState {
   templates?: number;
   updated?: number;
   deleted?: number;
-  /** Meses de historial que importa la cuenta (gratuita); `null` = historial completo (Pro). */
-  windowMonths?: number | null;
   error?: 'rate_limited' | 'failed';
 }
 

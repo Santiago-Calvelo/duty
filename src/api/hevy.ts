@@ -7,8 +7,6 @@ export interface SyncState {
   finishedAt?: string;
   updated?: number;
   deleted?: number;
-  /** Meses de historial que importa la cuenta; `null` = historial completo (Pro). */
-  windowMonths?: number | null;
   error?: 'rate_limited' | 'failed';
 }
 

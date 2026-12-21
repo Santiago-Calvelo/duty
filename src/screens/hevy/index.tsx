@@ -72,11 +72,6 @@ export function HevyScreen() {
         <AppText variant="secondary" color={sync?.status === 'error' ? 'error' : 'textMuted'} accessibilityLiveRegion="polite">
           {syncLine(sync)}
         </AppText>
-        {sync?.windowMonths ? (
-          <AppText variant="secondary" color="textMuted">
-            {`Free Hevy accounts show the last ${sync.windowMonths} months, so that is what Duty imports.`}
-          </AppText>
-        ) : null}
         <Button label="Sync now" icon="link" variant="secondary" loading={running} onPress={syncNow} />
       </Surface>
 
