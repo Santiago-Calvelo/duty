@@ -24,6 +24,27 @@ export const oceanHeader: ImageSet = [
   [1536, require('../../duty-assets/images/webp/ocean-header-1536.webp')],
 ];
 
+/** Tema Surface: luz difusa sobre agua clara (banda superior de Inicio). */
+export const oceanHomeRaysSurface: ImageSet = [
+  [512, require('../../duty-assets/images/webp/ocean-home-rays-surface-512.webp')],
+  [1024, require('../../duty-assets/images/webp/ocean-home-rays-surface-1024.webp')],
+  [1536, require('../../duty-assets/images/webp/ocean-home-rays-surface-1536.webp')],
+];
+
+/** Tema Surface: fondo de profundidad 9:16 que se fusiona sobre la banda en todas las pantallas. Anchos 480/720/941. */
+export const oceanHomeDepthSurface: ImageSet = [
+  [480, require('../../duty-assets/images/webp/ocean-home-depth-surface-480.webp')],
+  [720, require('../../duty-assets/images/webp/ocean-home-depth-surface-720.webp')],
+  [941, require('../../duty-assets/images/webp/ocean-home-depth-surface-941.webp')],
+];
+
+/** Tema Surface: cáusticas sobre agua clara (fondo de detalle y resto). */
+export const oceanHeaderSurface: ImageSet = [
+  [512, require('../../duty-assets/images/webp/ocean-header-surface-512.webp')],
+  [1024, require('../../duty-assets/images/webp/ocean-header-surface-1024.webp')],
+  [1536, require('../../duty-assets/images/webp/ocean-header-surface-1536.webp')],
+];
+
 /** La variante más pequeña que cubre el ancho lógico × densidad; nunca amplía más allá de la mayor. */
 export function pickImage(set: ImageSet, logicalWidth: number): ImageSourcePropType {
   const needed = logicalWidth * PixelRatio.get();

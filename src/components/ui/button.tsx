@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons/icon';
-import { borderWidth, colors, edgeColors, focusEdges, minTouchTarget, radius, spacing } from '@/theme';
+import { borderWidth, createStyles, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 import { AppText } from './app-text';
 
@@ -34,6 +34,8 @@ export function Button({
   style,
 }: ButtonProps) {
   const [focused, setFocused] = useState(false);
+  const styles = useStyles();
+  const { colors } = useTheme();
   const inactive = disabled || loading;
   const isPrimary = variant === 'primary';
   const fg = isPrimary ? colors.textOnPrimary : colors.primary;
@@ -67,7 +69,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   base: {
     minHeight: minTouchTarget,
     paddingHorizontal: spacing.lg,
@@ -77,16 +79,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: {
-    backgroundColor: colors.primary,
-    borderTopColor: 'rgba(227, 245, 245, 0.55)',
-    borderRightColor: colors.primary,
-    borderBottomColor: 'rgba(2, 9, 14, 0.28)',
-    borderLeftColor: colors.primary,
-  },
-  secondary: { backgroundColor: 'rgba(6, 35, 49, 0.5)', ...edgeColors('active') },
-  focused: { ...focusEdges(colors.focusRing), borderWidth: borderWidth.focus },
+  primary: { backgroundColor: t.colors.primary, ...t.edge('selected') },
+  secondary: { backgroundColor: t.colors.controlFill, ...t.edge('active') },
+  focused: { ...t.focus, borderWidth: borderWidth.focus },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.45 },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-});
+}));

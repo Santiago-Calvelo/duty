@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "scheme": "duty",
     "icon": "./duty-assets/app-icon/duty-app-icon-1024.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#03111C",
     "android": {
       "adaptiveIcon": {

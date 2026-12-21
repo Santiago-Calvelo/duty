@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons/icon';
-import { colors, radius, spacing, type ColorToken } from '@/theme';
+import { radius, spacing, useTheme, type ColorToken } from '@/theme';
 
 import { AppText } from './app-text';
 
@@ -30,13 +30,14 @@ export interface StatusIndicatorProps {
 }
 
 export function StatusIndicator({ status, appearance = 'inline', showIcon = true }: StatusIndicatorProps) {
+  const { colors } = useTheme();
   const spec = STATUS[status];
   const tint = colors[spec.color];
   return (
     <View
       accessible
       accessibilityLabel={spec.label}
-      style={[styles.base, appearance === 'chip' && [styles.chip, { borderColor: 'rgba(140, 213, 223, 0.25)', backgroundColor: 'rgba(2, 9, 14, 0.55)' }]]}
+      style={[styles.base, appearance === 'chip' && [styles.chip, { borderColor: colors.chipBorder, backgroundColor: colors.chipFill }]]}
     >
       {showIcon ? <Icon name={spec.icon} size={16} color={tint} /> : null}
       <AppText variant="secondaryStrong" style={{ color: tint }}>

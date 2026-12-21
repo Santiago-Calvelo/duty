@@ -1,17 +1,17 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { StatusIndicator, type StatusKind } from '@/components/ui/status-indicator';
 import { SurfaceFill } from '@/components/ui/surface-fill';
 import type { TrainingSession } from '@/domain/types';
-import { borderWidth, colors, edgeColors, minTouchTarget, radius, spacing } from '@/theme';
+import { borderWidth, createStyles, minTouchTarget, radius, spacing, useTheme, type ColorSet } from '@/theme';
 
 export interface SessionCardProps {
   session: Pick<TrainingSession, 'day' | 'title' | 'status' | 'isToday' | 'exerciseCount'>;
   /** `row`: fila de lista. `featured`: próxima sesión, con botón de reproducción. */
   variant?: 'row' | 'featured';
-  /** Con `onPress` es un enlace; sin él la tarjeta es informativa (el chevron es solo estilo, como en la referencia). */
+  /** Con `onPress` es un enlace (y muestra chevron en la tarjeta destacada); sin él es informativa. */
   onPress?: () => void;
   accessibilityHint?: string;
 }
@@ -21,16 +21,18 @@ function statusKind(session: SessionCardProps['session']): StatusKind {
   return session.status;
 }
 
-const LEADING: Record<StatusKind, { icon: IconName; color: string }> = {
+const leading = (colors: ColorSet): Record<StatusKind, { icon: IconName; color: string }> => ({
   completed: { icon: 'check', color: colors.primary },
   'in-progress': { icon: 'inProgress', color: colors.inProgress },
   planned: { icon: 'planned', color: colors.planned },
   today: { icon: 'play', color: colors.primary },
-};
+});
 
 const STATUS_LABEL: Record<StatusKind, string> = { completed: 'Completado', 'in-progress': 'En curso', planned: 'Planificado', today: 'Hoy' };
 
 export function SessionCard({ session, variant = 'row', onPress, accessibilityHint }: SessionCardProps) {
+  const styles = useStyles();
+  const { colors, edge } = useTheme();
   const kind = statusKind(session);
   const meta = `Día ${session.day} · ${session.exerciseCount} ejercicios`;
   const a11yLabel = `Día ${session.day}, ${session.title}. ${session.exerciseCount} ejercicios. ${kind === 'today' ? 'Hoy' : STATUS_LABEL[kind]}`.trim();
@@ -43,7 +45,7 @@ export function SessionCard({ session, variant = 'row', onPress, accessibilityHi
       <>
         <SurfaceFill tone={tone} />
         <View style={styles.playCircle}>
-          <Icon name="play" size={22} color={colors.primary} />
+          <Icon name="play" size={22} color={colors.playIcon} />
         </View>
         <View style={styles.texts}>
           <AppText variant="section">{session.title}</AppText>
@@ -51,21 +53,20 @@ export function SessionCard({ session, variant = 'row', onPress, accessibilityHi
             {meta}
           </AppText>
         </View>
-        <Icon name="chevronRight" size={22} color={colors.textPrimary} />
+        {onPress ? <Icon name="chevronRight" size={22} color={colors.textPrimary} /> : null}
       </>
     ) : (
       <>
         <SurfaceFill tone={tone} />
-        <Icon name={LEADING[kind].icon} size={20} color={LEADING[kind].color} />
+        <Icon name={leading(colors)[kind].icon} size={20} color={leading(colors)[kind].color} />
         <View style={styles.texts}>
           <AppText variant="bodyStrong">{`Día ${session.day} · ${session.title}`}</AppText>
         </View>
         <StatusIndicator status={kind} appearance={kind === 'today' ? 'chip' : 'inline'} showIcon={false} />
-        <Icon name="chevronRight" size={20} color={colors.textPrimary} />
       </>
     );
 
-  const containerStyle = [styles.base, edgeColors(tone), variant === 'featured' && styles.featured];
+  const containerStyle = [styles.base, edge(tone), variant === 'featured' && styles.featured];
 
   if (!onPress) {
     return (
@@ -87,7 +88,7 @@ export function SessionCard({ session, variant = 'row', onPress, accessibilityHi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   base: {
     minHeight: minTouchTarget + 8,
     flexDirection: 'row',
@@ -109,8 +110,8 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(36, 126, 150, 0.45)',
+    backgroundColor: t.colors.playFill,
     borderWidth: borderWidth.hairline,
-    borderColor: 'rgba(140, 213, 223, 0.35)',
+    borderColor: t.colors.playEdge,
   },
-});
+}));

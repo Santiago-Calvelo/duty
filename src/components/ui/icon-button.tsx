@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons/icon';
-import { borderWidth, colors, edgeColors, focusEdges, minTouchTarget, radius } from '@/theme';
+import { borderWidth, createStyles, minTouchTarget, radius, useTheme } from '@/theme';
 
 export interface IconButtonProps {
   icon: IconName;
@@ -15,6 +15,8 @@ export interface IconButtonProps {
 /** Botón circular de 48 dp con icono. Estados: default, pressed, focused, disabled. */
 export function IconButton({ icon, accessibilityLabel, onPress, disabled = false }: IconButtonProps) {
   const [focused, setFocused] = useState(false);
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -37,18 +39,18 @@ export function IconButton({ icon, accessibilityLabel, onPress, disabled = false
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   base: {
     width: minTouchTarget,
     height: minTouchTarget,
     borderRadius: radius.pill,
     borderWidth: borderWidth.hairline,
-    ...edgeColors('raised'),
-    backgroundColor: 'rgba(6, 35, 49, 0.72)',
+    ...t.edge('control'),
+    backgroundColor: t.colors.controlFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  focused: { ...focusEdges(colors.focusRing), borderWidth: borderWidth.focus },
+  focused: { ...t.focus, borderWidth: borderWidth.focus },
   pressed: { opacity: 0.8, transform: [{ scale: 0.96 }] },
   disabled: { opacity: 0.45 },
-});
+}));

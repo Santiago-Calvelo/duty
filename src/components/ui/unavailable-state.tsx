@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons/icon';
-import { colors, spacing } from '@/theme';
+import { createStyles, spacing, useTheme } from '@/theme';
 
 import { AppText } from './app-text';
 import { Surface } from './surface';
@@ -18,6 +18,8 @@ export interface UnavailableStateProps {
 
 /** Estado explícito para funcionalidades pendientes: sin falsos destinos ni acciones muertas. */
 export function UnavailableState({ icon, title, message, action }: UnavailableStateProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Surface style={styles.card} accessibilityRole="summary">
       <View style={styles.iconWrap}>
@@ -34,7 +36,7 @@ export function UnavailableState({ icon, title, message, action }: UnavailableSt
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   card: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
   iconWrap: {
     width: 56,
@@ -42,9 +44,9 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceInteractive,
+    backgroundColor: t.colors.surfaceInteractive,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: t.colors.border,
   },
   center: { textAlign: 'center' },
-});
+}));

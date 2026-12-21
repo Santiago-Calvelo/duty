@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-nativ
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { SurfaceFill } from '@/components/ui/surface-fill';
-import { borderWidth, colors, edgeColors, radius, spacing } from '@/theme';
+import { borderWidth, radius, spacing, useTheme } from '@/theme';
 
 /** Márgenes internos del área de trazado (el eje Y vive en el margen izquierdo). */
 export interface ChartInset {
@@ -39,6 +39,7 @@ export interface ChartColumnsProps {
  * y etiqueta accesible por dato. La selección se indica con relleno tonal y peso tipográfico.
  */
 export function ChartColumns({ count, height, inset, selectedIndex, onSelect, accessibilityLabelFor, renderFooter }: ChartColumnsProps) {
+  const { edge } = useTheme();
   return (
     <View style={[styles.columns, { height, paddingLeft: inset.left, paddingRight: inset.right }]}>
       {Array.from({ length: count }, (_, i) => {
@@ -50,7 +51,7 @@ export function ChartColumns({ count, height, inset, selectedIndex, onSelect, ac
             accessibilityLabel={accessibilityLabelFor(i)}
             accessibilityState={{ selected }}
             onPress={() => onSelect(i)}
-            style={({ pressed }) => [styles.column, (selected || pressed) && [styles.columnActive, edgeColors('well')]]}
+            style={({ pressed }) => [styles.column, (selected || pressed) && [styles.columnActive, edge('well')]]}
           >
             {({ pressed }) => (
               <>
@@ -76,6 +77,7 @@ export interface ChartReadoutProps {
 
 /** Lectura del dato seleccionado en dos líneas. Región viva: se anuncia al cambiar la selección. */
 export function ChartReadout({ title, planned, actual, delta }: ChartReadoutProps) {
+  const { colors } = useTheme();
   return (
     <View style={styles.readout} accessibilityLiveRegion="polite">
       <View style={styles.readoutTop}>

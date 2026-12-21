@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { oceanHeader, oceanHomeRays, pickImage } from '@/media/images';
+import { oceanHeader, oceanHeaderSurface, oceanHomeDepthSurface, oceanHomeRays, oceanHomeRaysSurface, pickImage } from '@/media/images';
 import { AmbientBackground } from '@/components/brand/ambient-background';
-import { colors, maxContentWidth, screenInset, spacing } from '@/theme';
+import { createStyles, maxContentWidth, screenInset, spacing, useTheme } from '@/theme';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -13,7 +13,7 @@ export interface ScreenProps {
   header?: ReactNode;
   /** Si la barra inferior no ocupa el borde (pantallas de detalle), añade el inset inferior. */
   includeBottomInset?: boolean;
-  /** `rays`: luz difusa (Inicio). `caustics`: textura de agua (detalle y resto). */
+  /** `rays`: luz difusa (Inicio). `caustics`: cáusticas (detalle y resto). Cada tema tiene su par de fotos. */
   backdrop?: 'rays' | 'caustics';
 }
 
@@ -24,11 +24,14 @@ export interface ScreenProps {
  */
 export function Screen({ children, header, includeBottomInset = false, backdrop = 'caustics' }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
+  const surface = useTheme().scheme === 'surface';
+  const photos = backdrop === 'rays' ? (surface ? oceanHomeRaysSurface : oceanHomeRays) : surface ? oceanHeaderSurface : oceanHeader;
   const { width } = useWindowDimensions();
   const [scrollY] = useState(() => new Animated.Value(0));
   return (
     <View style={styles.root}>
-      <AmbientBackground photo={pickImage(backdrop === 'rays' ? oceanHomeRays : oceanHeader, width)} scrollY={scrollY} />
+      <AmbientBackground photo={pickImage(photos, width)} scrollY={scrollY} overlay={surface ? pickImage(oceanHomeDepthSurface, width) : undefined} />
       <Animated.ScrollView
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}
@@ -48,8 +51,8 @@ export function Screen({ children, header, includeBottomInset = false, backdrop 
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.backgroundDeep },
+const useStyles = createStyles((t) => ({
+  root: { flex: 1, backgroundColor: t.colors.background },
   content: { alignItems: 'center' },
   column: { width: '100%', maxWidth: maxContentWidth, paddingHorizontal: screenInset, gap: spacing.md },
-});
+}));

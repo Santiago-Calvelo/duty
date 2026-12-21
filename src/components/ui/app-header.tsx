@@ -7,11 +7,11 @@ import { AppText } from './app-text';
 import { IconButton } from './icon-button';
 
 export type AppHeaderProps =
-  | { variant: 'brand' }
+  | { variant: 'brand'; onProfile?: () => void }
   | { variant: 'detail'; title: string; subtitle?: string; onBack: () => void };
 
 /**
- * `brand`: logotipo horizontal (pantallas raíz).
+ * `brand`: logotipo horizontal y, si hay `onProfile`, acceso al perfil (Inicio).
  * `detail`: botón atrás, título y contexto del ciclo (pantallas de detalle apiladas).
  */
 export function AppHeader(props: AppHeaderProps) {
@@ -19,6 +19,7 @@ export function AppHeader(props: AppHeaderProps) {
     return (
       <View style={styles.brand} accessibilityRole="header">
         <DutyLogo layout="horizontal" width={150} />
+        {props.onProfile ? <IconButton icon="profile" accessibilityLabel="Perfil" onPress={props.onProfile} /> : null}
       </View>
     );
   }
@@ -40,7 +41,7 @@ export function AppHeader(props: AppHeaderProps) {
 }
 
 const styles = StyleSheet.create({
-  brand: { minHeight: 48, justifyContent: 'center', paddingVertical: spacing.xs },
+  brand: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs },
   detail: { gap: spacing.md, paddingBottom: spacing.xxs },
   titles: { gap: spacing.xxs, backgroundColor: 'transparent' },
 });

@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgT
 import { AppText } from '@/components/ui/app-text';
 import { weekAxisLabel } from '@/domain/format';
 import type { Program } from '@/domain/types';
-import { colors, fontFamily } from '@/theme';
+import { createStyles, fontFamily, useTheme } from '@/theme';
 
 import { buildReadout, chartAxisMax, hasActualSeries, weekA11yLabel } from './chart-model';
 import { ChartColumns, ChartLegend, ChartReadout, LegendItem, useChartWidth, type ChartInset } from './chart-parts';
@@ -59,6 +59,8 @@ export interface VolumeChartProps {
  * entre puntos sin rebasar nunca los datos (no inventa picos ni valles). Eje Y desde 0.
  */
 export function VolumeChart({ program }: VolumeChartProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { weeks, currentWeek } = program;
   const [selectedIndex, setSelectedIndex] = useState(Math.max(0, weeks.findIndex((w) => w.index === currentWeek)));
   const [width, onLayout] = useChartWidth();
@@ -144,7 +146,7 @@ export function VolumeChart({ program }: VolumeChartProps) {
                 ),
               )
             : null}
-          <Circle cx={planned[selectedIndex].x} cy={planned[selectedIndex].y} r={7} fill={colors.backgroundDeep} stroke={colors.textPrimary} strokeWidth={2.5} />
+          <Circle cx={planned[selectedIndex].x} cy={planned[selectedIndex].y} r={7} fill={colors.pointFill} stroke={colors.textPrimary} strokeWidth={2.5} />
         </Svg>
         <ChartColumns
           count={weeks.length}
@@ -176,11 +178,11 @@ export function VolumeChart({ program }: VolumeChartProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   footer: { alignItems: 'center', gap: 4 },
   currentMark: { width: 14, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
-  currentMarkOn: { backgroundColor: colors.primary },
-  swatchPlanned: { width: 18, height: 3, borderRadius: 2, backgroundColor: colors.primary },
-  swatchActual: { width: 18, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.textPrimary },
+  currentMarkOn: { backgroundColor: t.colors.primary },
+  swatchPlanned: { width: 18, height: 3, borderRadius: 2, backgroundColor: t.colors.primary },
+  swatchActual: { width: 18, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: t.colors.textPrimary },
   caption: { marginTop: 4 },
-});
+}));

@@ -9,7 +9,7 @@ import { SurfaceFill } from '@/components/ui/surface-fill';
 import { formatSignedPercent, weekAxisLabel } from '@/domain/format';
 import { weeklyVolumeChange } from '@/domain/metrics';
 import type { Program, WeekPlan } from '@/domain/types';
-import { borderWidth, colors, edgeColors, radius, spacing } from '@/theme';
+import { borderWidth, radius, spacing, useTheme } from '@/theme';
 
 export function WeeksSection({ program }: { program: Program }) {
   return (
@@ -25,6 +25,7 @@ export function WeeksSection({ program }: { program: Program }) {
 }
 
 function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
+  const { colors, edge } = useTheme();
   const change = weeklyVolumeChange(program, week.index);
   const changeText = formatSignedPercent(change);
   const isCurrent = week.index === program.currentWeek;
@@ -32,7 +33,7 @@ function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
   const label = `Semana ${week.index}: ${week.plannedSets} sets planificados. ${actual}.${changeText ? ` ${changeText} respecto de la semana anterior.` : ''}`;
 
   return (
-    <View accessible accessibilityLabel={label} style={[styles.row, edgeColors(isCurrent ? 'active' : 'inset')]}>
+    <View accessible accessibilityLabel={label} style={[styles.row, edge(isCurrent ? 'active' : 'inset')]}>
       <SurfaceFill tone={isCurrent ? 'active' : 'inset'} />
       <AppText variant="dataStrong" color={isCurrent ? 'highlight' : 'textMuted'} style={styles.weekLabel}>
         {weekAxisLabel(week.index)}

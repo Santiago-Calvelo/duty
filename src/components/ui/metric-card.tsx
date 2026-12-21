@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons/icon';
-import { colors, spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 import { AppText } from './app-text';
 import { Surface } from './surface';
@@ -28,6 +28,7 @@ export interface MetricCardProps {
 const DELTA_ICON = { up: 'arrowUp', down: 'arrowDown', flat: 'minus' } as const;
 
 export function MetricCard({ icon, label, value, unit, delta, layout = 'detailed' }: MetricCardProps) {
+  const { colors } = useTheme();
   const a11y = [`${label}: ${value} ${unit}`, delta ? `${delta.text}${delta.reference ? ` ${delta.reference}` : ''}` : null]
     .filter(Boolean)
     .join(', ');

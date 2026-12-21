@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 406 252" role="img" aria-label="DUTY — Surface">
+<title>DUTY — Surface</title>
+<defs>
+<linearGradient id="body" x1="18%" y1="10%" x2="80%" y2="87%">
+  <stop offset="0" stop-color="#1F9AA4"/>
+  <stop offset=".31" stop-color="#087184"/>
+  <stop offset=".53" stop-color="#074250"/>
+  <stop offset="1" stop-color="#052631"/>
+</linearGradient>
+<linearGradient id="fin" x1="0%" y1="60%" x2="100%" y2="15%">
+  <stop stop-color="#2098A1"/>
+  <stop offset=".38" stop-color="#066474"/>
+  <stop offset=".8" stop-color="#06303D"/>
+  <stop offset="1" stop-color="#042632"/>
+</linearGradient>
+<linearGradient id="highlight" x1="7%" y1="90%" x2="80%" y2="0%">
+  <stop stop-color="#0B7886" stop-opacity=".8"/>
+  <stop offset=".53" stop-color="#32A6AB" stop-opacity=".78"/>
+  <stop offset="1" stop-color="#18818B" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="saddle" x1="22%" y1="12%" x2="65%" y2="90%">
+  <stop stop-color="#F4FCFB"/>
+  <stop offset=".6" stop-color="#E2F5F5"/>
+  <stop offset="1" stop-color="#B7E4E7"/>
+</linearGradient>
+<linearGradient id="jaw" x1="60%" y1="0%" x2="42%" y2="100%">
+  <stop stop-color="#F5FFFF"/>
+  <stop offset=".28" stop-color="#E2F9F9"/>
+  <stop offset=".6" stop-color="#85CFD5"/>
+  <stop offset="1" stop-color="#248B9B"/>
+</linearGradient></defs>
+
+<!-- Complete body silhouette. The pale patches are positive fills, not inverted holes. -->
+<path fill="url(#body)" d="M13 240 C42 184 95 137 155 118 C166 114 176 111 182 103 C190 80 181 43 158 19 C197 23 224 52 253 92 C314 87 374 108 393 143 C391 160 363 180 326 193 C288 208 248 215 216 213 C169 211 136 204 92 213 C66 219 36 232 13 240Z"/>
+<!-- Dorsal fin: distinct petroleum shading without changing the silhouette. -->
+<path fill="url(#fin)" d="M158 19 C196 23 225 53 253 92 C227 96 203 110 178 110 C191 80 180 43 158 19Z"/>
+<!-- Soft reflected light on the curved back. -->
+<path fill="url(#highlight)" d="M13 240 C45 182 99 137 152 119 C184 108 222 99 263 95 C287 94 304 96 324 101 C273 96 225 109 192 124 C158 126 118 142 84 163 C54 183 29 215 13 240Z"/>
+<!-- The large swept white flank marking. -->
+<path fill="url(#saddle)" d="M28 227 C54 189 108 155 155 149 C187 145 212 153 222 169 C232 183 223 194 215 200 C213 191 204 183 191 181 C151 173 115 188 89 209 C66 215 47 221 28 227Z"/>
+<!-- Eye patch. -->
+<path fill="#EAFBFA" d="M281 127 C300 116 329 113 350 128 C336 131 324 140 308 139 C296 138 287 134 281 127Z"/>
+<!-- White jaw and ventral curve with a restrained glacial-cyan underside. -->
+<path fill="url(#jaw)" d="M224 212 C252 203 273 185 296 167 C324 146 356 141 391 146 C374 164 351 181 324 192 C283 208 253 213 224 212Z"/>
+</svg>

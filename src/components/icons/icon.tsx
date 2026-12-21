@@ -1,7 +1,7 @@
 import { SvgXml } from 'react-native-svg';
 
 import { SVG, type SvgKey } from '@/media/svg-sources';
-import { colors } from '@/theme';
+import { useTheme } from '@/theme';
 
 /** Nombre semántico de la app → icono suministrado (retícula 24, trazo 1.7, extremos redondeados). */
 const FILE = {
@@ -23,6 +23,7 @@ const FILE = {
   arrowUp: 'trend-up',
   arrowDown: 'trend-down',
   info: 'info',
+  profile: 'profile',
 } as const satisfies Record<string, string>;
 
 /** Único icono que el kit no incluye (variación nula); mismo estilo que el kit. */
@@ -41,8 +42,9 @@ export interface IconProps {
 }
 
 /** Decorativo por defecto: la etiqueta accesible la lleva el control o el texto contiguo. */
-export function Icon({ name, size = 24, color = colors.textPrimary, filled = false }: IconProps) {
+export function Icon({ name, size = 24, color, filled = false }: IconProps) {
+  const theme = useTheme();
   const xml = name === 'minus' ? MINUS_XML : SVG[`icons/${filled && name === 'home' ? 'home-active' : FILE[name]}` as SvgKey].xml;
   // position relative: en web los rellenos absolutos de las superficies se pintarían encima del icono.
-  return <SvgXml xml={xml} width={size} height={size} color={color} style={{ position: 'relative' }} aria-hidden />;
+  return <SvgXml xml={xml} width={size} height={size} color={color ?? theme.colors.textPrimary} style={{ position: 'relative' }} aria-hidden />;
 }

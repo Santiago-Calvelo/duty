@@ -1,16 +1,20 @@
+import { useId } from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { surfaceTones, type SurfaceTone } from '@/theme';
+import { useTheme, type SurfaceTone } from '@/theme';
 
 /**
  * Relleno tonal de una superficie: degradado vertical (la luz cae desde arriba) y, si el tono lo pide,
  * un resplandor ambiental suave centrado en el borde superior.
- * Es translúcido: deja pasar el entorno de fondo. Los ids son fijos por tono (definición idéntica).
+ * Es translúcido: deja pasar el entorno de fondo. Los ids son únicos por instancia.
  */
 export function SurfaceFill({ tone = 'raised' }: { tone?: SurfaceTone }) {
-  const { fill, glow } = surfaceTones[tone];
-  const id = `sf-${tone}`;
+  const { tones, scheme } = useTheme();
+  const { fill, glow, glowColor } = tones[tone];
+  // Id único por instancia: con ids repetidos, el navegador usa el primero del documento, y si está en una
+  // pantalla oculta (Inicio se queda montada al navegar) el degradado no se pinta y la tarjeta queda transparente.
+  const id = `sf-${scheme}-${tone}-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
       <Defs>
@@ -19,8 +23,8 @@ export function SurfaceFill({ tone = 'raised' }: { tone?: SurfaceTone }) {
           <Stop offset="1" stopColor={fill[1]} />
         </LinearGradient>
         <RadialGradient id={`${id}-glow`} cx="50%" cy="0%" rx="75%" ry="85%">
-          <Stop offset="0" stopColor="#8CD5DF" stopOpacity={glow} />
-          <Stop offset="1" stopColor="#8CD5DF" stopOpacity={0} />
+          <Stop offset="0" stopColor={glowColor} stopOpacity={glow} />
+          <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id}-fill)`} />

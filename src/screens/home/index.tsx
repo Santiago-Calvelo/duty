@@ -32,7 +32,7 @@ export function HomeScreen() {
     router.push({ pathname: '/programs/[programId]', params: { programId: program.id, ...(section ? { section } : {}) } });
 
   return (
-    <Screen backdrop="rays" header={<AppHeader variant="brand" />}>
+    <Screen backdrop="rays" header={<AppHeader variant="brand" onProfile={() => router.push('/profile')} />}>
       <ProgramCard
         eyebrow="Programa activo"
         name={program.name}

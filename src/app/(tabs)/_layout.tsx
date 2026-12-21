@@ -1,13 +1,14 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { DutyTabBar } from '@/components/navigation/duty-tab-bar';
-import { colors } from '@/theme';
+import { useTheme } from '@/theme';
 
 /**
  * Destinos primarios con navegación inferior propia (iconos SVG de la marca).
  * Se usa Tabs de JS en lugar de NativeTabs a propósito: ver docs/frontend-mobile-v1.md.
  */
 export default function TabsLayout() {
+  const { colors } = useTheme();
   return (
     <Tabs
       tabBar={(props) => <DutyTabBar {...props} />}

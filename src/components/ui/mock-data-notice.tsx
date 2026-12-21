@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icons/icon';
-import { colors, spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 import { AppText } from './app-text';
 
 /** Aviso permanente: los datos mostrados son de ejemplo y no provienen de Hevy ni de un servidor. */
 export function MockDataNotice() {
+  const { colors } = useTheme();
   return (
     <View style={styles.row} accessible accessibilityLabel="Datos de ejemplo. Sin sincronización con Hevy.">
       <Icon name="info" size={16} color={colors.textMuted} />

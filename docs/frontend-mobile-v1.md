@@ -75,12 +75,26 @@ Retirado por reemplazo: logo trazado con *potrace*, `brand-paths.ts`, `scripts/g
 
 - **Fondo continuo** (`AmbientBackground`, capa fija tras el scroll): la foto del kit como `Image` nativa y, encima, una capa del color de base (`backgroundDeep`) que pasa de transparente a opaca en 7 pasos suavizados; al terminar opaca no hay borde. (Se probó antes una máscara SVG sobre la imagen y no cargaba bien en algunos navegadores: se retiró.) Parallax suave (0,4×; desactivado con «reducir movimiento»). Inicio usa `ocean-home-rays` (luz difusa); el resto usa `ocean-header` (cáusticas). Se elige con `Screen backdrop="rays" | "caustics"`.
 - **Superficies** (`src/theme/surfaces.ts` + `SurfaceFill`): tonos `raised`, `inset`, `active` y `well`. Relleno vertical (la luz cae desde arriba) con un resplandor ambiental centrado en el borde superior; **bordes por lado** (el superior es el más intenso, los laterales a media luz, el inferior apagado; el tono `inset` invierte la luz). Sin sombras ni blur. Lo comparten tarjetas, filas de semana/sesión, navegación inferior, segmentos, botones, botón de icono y la columna seleccionada de los gráficos.
-- **Hero**: scrim del kit + viñeta radial y caída inferior propias, para que la foto se funda con la tarjeta.
+- **Hero**: la foto va sin filtro propio; solo el scrim del kit al 50 % protege el texto de la izquierda, así se conserva la iluminación de la imagen.
 - **Gráfico de volumen**: línea curva monótona (Fritsch–Carlson), que suaviza sin rebasar los datos.
-- **Filas de sesión** como la referencia: una línea («Día 1 · Upper Body»), estado a la derecha y chevron; «hoy» con borde cian. Desviaciones: el chevron es solo estilo (no hay detalle de sesión), y el recuento de ejercicios de las filas pasó a la etiqueta accesible (la tarjeta destacada de Inicio lo sigue mostrando).
+- **Filas de sesión** como la referencia: una línea («Día 1 · Upper Body»), estado a la derecha y chevron; «hoy» con borde cian. Sin chevron en las filas (no hay detalle de sesión); el recuento de ejercicios de las filas pasó a la etiqueta accesible (la tarjeta destacada de Inicio lo sigue mostrando, con chevron porque navega).
 - **Navegación inferior**: sin barra indicadora; el activo se marca con icono y etiqueta en cian. El anillo de foco solo aparece con teclado.
 - **Densidad**: la lectura del gráfico pasa de 4–5 líneas a 2 (título + variación; plan · ejecutado) y los pies de gráfico caben en una línea.
 - Decisión no aprobada: tokens `glass*` e `inset` retirados de `colors.ts` (reemplazados por `surfaces.ts`); `check-contrast.mjs` mide ahora el peor caso de `raised` y `active` sobre ≈ #2A5A66.
+
+## Temas: Abyss (oscuro) y Surface (claro)
+
+- **Abyss** es la identidad aprobada. **Surface** es la variante clara pedida por el usuario: `duty-design` solo definía lo oscuro, así que sus valores son **provisionales** (no son cambios de marca aprobados). La skill se actualizó: `.claude/skills/duty-design/references/themes.md` (más referencias en `SKILL.md`, tokens, identidad, iconografía y revisión visual).
+- **Tema en contexto** (`src/theme/theme.tsx`): `DutyThemeProvider` sigue la preferencia del sistema (claro → Surface, oscuro → Abyss; `userInterfaceStyle: automatic`). `useTheme()` da colores, tonos de superficie y bordes; `createStyles((t) => ...)` crea estilos dependientes del tema. Los componentes no importan colores estáticos. `colors.ts`: `abyssColors` / `surfaceColors`; `surfaces.ts`: `abyssTones` / `surfaceTones`.
+- **Assets de Surface del kit**: fotos `ocean-home-rays-surface` (Inicio) y `ocean-header-surface` (detalle y resto), y logos `*-surface` (horizontal, apilado y símbolo). El entorno es el mismo mecanismo en ambos temas: foto + capa del color de base (`ambientBase`) que se apaga hasta quedar opaca, sin corte. Se retiró el fondo claro hecho con SVG (los SVG de rayos y corrientes ya no se usan en el tema claro).
+- **La tarjeta del programa sigue oscura** en ambos temas (es fotografía): usa los tokens `photo*`.
+- **Superficies Surface**: paneles casi blancos con borde de tinta turquesa; la luz cae desde arriba (borde superior blanco, inferior más marcado). Segmento seleccionado y botón primario en turquesa profundo, con el contraste que exige el texto blanco.
+- **Interruptor de tema**: icono de perfil en Inicio → pantalla Perfil → Apariencia (Sistema / Claro / Oscuro). La elección se guarda solo en el dispositivo (`@react-native-async-storage/async-storage`; `localStorage` en web). La dependencia se añadió porque el usuario pidió guardarla localmente. Sin cuenta ni backend; Perfil no tiene más contenido.
+- **Correcciones de la revisión del usuario**: círculo de reproducción turquesa con icono blanco (Surface); filas «Hoy» y hundidas en aguamarina claro con borde turquesa brillante; tarjeta de la orca sin scrim ni filtro (la foto se ve con su luz natural); segmento seleccionado con degradado y borde de un solo color, en forma de píldora; botones sin seleccionar (segmentos, volver, secundario) opacos en ambos temas mediante el tono `control`.
+- **Fondo de Surface**: en todas las pantallas, la banda superior (rayos en Inicio, cáusticas en el resto) que se apaga hacia la base, con `ocean-home-depth-surface` (9:16, pantalla completa, fija) fusionado encima al 45 % (valor pedido por el usuario, a ajustar). En pantallas anchas (≈816 px) el recorte `cover` pierde parte de los rayos del borde superior (no se probó en dispositivo). Abyss no usa este fondo.
+- **Opacidad de tarjetas**: un único estándar (`raised`, Surface 0,38→0,30) en todas las pantallas; controles sin seleccionar algo más densos (≈0,5; Abyss ≈0,75). Causa de la transparencia «en todos lados menos en Inicio»: ids de degradado SVG repetidos (el primero vivía en Inicio, oculta al navegar); ahora son únicos por instancia.
+- **Deviación conocida (aceptada por el usuario)**: el segmento seleccionado de Surface usa el turquesa de la referencia (`#1FB2BE`→`#0A8E9C`); el texto blanco llega a ~3,2:1 en el punto medio, por debajo de AA 4,5. `check-contrast.mjs` lo marca con umbral 3.
+- `check-contrast.mjs` evalúa Abyss y Surface (peor caso de cada superficie translúcida sobre la zona más saturada de la foto).
 
 ## Verificación realizada
 
@@ -91,7 +105,7 @@ Retirado por reemplazo: logo trazado con *potrace*, `brand-paths.ts`, `scripts/g
 | `npm test` (cálculos de dominio: +16,7 %, base cero, totales, próxima sesión, eje desde 0) | 7/7 |
 | `npx expo export` web / android / ios (compilación con Metro) | Pasan |
 | `npx expo-doctor` | 20/20 |
-| `node scripts/check-contrast.mjs` (27 pares, incluido el peor caso de las superficies elevada y activa sobre la parte más clara de la foto) | Todos cumplen |
+| `node scripts/check-contrast.mjs` (todos los pares de texto y no texto en modo oscuro y claro, con el peor caso de cada superficie translúcida) | Todos cumplen |
 | Ejecución en navegador (Expo Web, 390×844 y 320×640): navegación entre pestañas, abrir detalle, Volver, 3 segmentos, selector de semana + estado vacío, selección en ambos gráficos | Correcta, sin errores en consola, sin desbordamiento horizontal |
 | Capturas | `docs/screenshots/` (01–09, 11), regeneradas con los assets del kit; `12-inicio-ancho-816.png` es nueva |
 
@@ -105,7 +119,7 @@ Comparación con `mobile-mockup.png` y `brand-board.png` (inspección visual): j
 - La serie “ejecutado” está implementada en ambos gráficos (barra interior/línea discontinua + leyenda) pero el fixture no tiene datos de ejecución (`actualSets: null`), por lo que hoy solo se ve “Ejecutado: sin datos”.
 - En web, el anillo de foco aparece también tras un clic con ratón en la navegación inferior.
 - Las fuentes se cargan con tope de 2,5 s; si fallan, se usa la del sistema (la composición puede variar ligeramente).
-- Rendimiento no medido en dispositivos de gama baja (WebP de hasta 1536 px en el hero y 3:2 en cada cabecera). Sin modo claro (la skill solo define identidad oscura).
+- Rendimiento no medido en dispositivos de gama baja (WebP de hasta 1536 px en el hero y 3:2 en cada cabecera). Surface es un único esquema derivado de la referencia clara del usuario; sin validación de marca.
 - Hero: con el recorte actual la cola de la orca queda bajo el scrim; aleta y cabeza se ven completas a 320, 390 y 816 px. Texto grande del sistema sin probar sobre la foto.
 - `npm audit` informa 6 avisos moderados en dependencias transitivas de la plantilla; no se aplicó `--force`.
 

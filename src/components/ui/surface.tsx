@@ -1,6 +1,6 @@
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
-import { borderWidth, edgeColors, radius, spacing, type SurfaceTone } from '@/theme';
+import { borderWidth, radius, spacing, useTheme, type SurfaceTone } from '@/theme';
 
 import { SurfaceFill } from './surface-fill';
 
@@ -15,8 +15,9 @@ export interface SurfaceProps extends ViewProps {
  * bordes que se intensifican hacia la luz; no usa sombras ni desenfoque.
  */
 export function Surface({ tone = 'raised', padded = true, style, children, ...rest }: SurfaceProps) {
+  const { edge } = useTheme();
   return (
-    <View {...rest} style={[styles.base, edgeColors(tone), padded && styles.padded, style]}>
+    <View {...rest} style={[styles.base, edge(tone), padded && styles.padded, style]}>
       <SurfaceFill tone={tone} />
       {children}
     </View>

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icons/icon';
-import { borderWidth, colors, edgeColors, focusEdges, maxContentWidth, minTouchTarget, radius, spacing } from '@/theme';
+import { borderWidth, createStyles, maxContentWidth, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 import { AppText } from './app-text';
 import { SurfaceFill } from './surface-fill';
@@ -28,8 +28,10 @@ export interface BottomNavigationProps {
  */
 export function BottomNavigation({ items, activeKey, onNavigate }: BottomNavigationProps) {
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
+  const { edge } = useTheme();
   return (
-    <View style={[styles.bar, edgeColors('raised'), { paddingBottom: Math.max(insets.bottom, spacing.xs) }]}>
+    <View style={[styles.bar, edge('raised'), { paddingBottom: Math.max(insets.bottom, spacing.xs) }]}>
       <SurfaceFill />
       <View accessibilityRole="tablist" style={styles.row}>
         {items.map((item) => (
@@ -42,6 +44,8 @@ export function BottomNavigation({ items, activeKey, onNavigate }: BottomNavigat
 
 function NavButton({ item, active, onPress }: { item: NavItem; active: boolean; onPress: () => void }) {
   const [focused, setFocused] = useState(false);
+  const styles = useStyles();
+  const { colors } = useTheme();
   const tint = active ? colors.primary : colors.textMuted;
   return (
     <Pressable
@@ -62,9 +66,9 @@ function NavButton({ item, active, onPress }: { item: NavItem; active: boolean; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   bar: {
-    backgroundColor: 'rgba(3, 17, 28, 0.94)',
+    backgroundColor: t.colors.navFill,
     borderTopWidth: borderWidth.hairline,
     borderLeftWidth: borderWidth.hairline,
     borderRightWidth: borderWidth.hairline,
@@ -85,6 +89,6 @@ const styles = StyleSheet.create({
     borderWidth: borderWidth.hairline,
     borderColor: 'transparent',
   },
-  focused: focusEdges(colors.focusRing),
-  pressed: { backgroundColor: colors.surfaceInteractive },
-});
+  focused: t.focus,
+  pressed: { backgroundColor: t.colors.surfaceInteractive },
+}));

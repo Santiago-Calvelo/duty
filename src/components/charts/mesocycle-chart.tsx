@@ -5,7 +5,7 @@ import Svg, { Defs, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { AppText } from '@/components/ui/app-text';
 import { weekAxisLabel } from '@/domain/format';
 import type { Program } from '@/domain/types';
-import { colors } from '@/theme';
+import { createStyles, useTheme } from '@/theme';
 
 import { buildReadout, chartAxisMax, hasActualSeries, weekA11yLabel } from './chart-model';
 import { ChartColumns, ChartLegend, ChartReadout, LegendItem, useChartWidth, type ChartInset } from './chart-parts';
@@ -25,6 +25,8 @@ export interface MesocycleChartProps {
  * El valor se rotula bajo cada barra. Planificado = barra completa; ejecutado = barra interior clara.
  */
 export function MesocycleChart({ program }: MesocycleChartProps) {
+  const styles = useStyles();
+  const { colors, scheme } = useTheme();
   const { weeks, currentWeek } = program;
   const [selectedIndex, setSelectedIndex] = useState(Math.max(0, weeks.findIndex((w) => w.index === currentWeek)));
   const [width, onLayout] = useChartWidth();
@@ -52,7 +54,7 @@ export function MesocycleChart({ program }: MesocycleChartProps) {
             </LinearGradient>
             <LinearGradient id={idSel} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={colors.chartPlannedActive} stopOpacity={1} />
-              <Stop offset="1" stopColor={colors.chartPlannedActive} stopOpacity={0.45} />
+              <Stop offset="1" stopColor={colors.chartPlannedActive} stopOpacity={scheme === 'surface' ? 0.7 : 0.45} />
             </LinearGradient>
           </Defs>
           {weeks.map((w, i) => {
@@ -128,12 +130,12 @@ export function MesocycleChart({ program }: MesocycleChartProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   footer: { alignItems: 'center', gap: 2 },
   value: { fontSize: 18, lineHeight: 22 },
   currentMark: { width: 14, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
-  currentMarkOn: { backgroundColor: colors.primary },
-  swatchPlanned: { width: 14, height: 14, borderRadius: 3, backgroundColor: colors.chartPlanned },
-  swatchActual: { width: 8, height: 14, borderRadius: 2, backgroundColor: colors.textPrimary },
+  currentMarkOn: { backgroundColor: t.colors.primary },
+  swatchPlanned: { width: 14, height: 14, borderRadius: 3, backgroundColor: t.colors.chartPlanned },
+  swatchActual: { width: 8, height: 14, borderRadius: 2, backgroundColor: t.colors.textPrimary },
   caption: { marginTop: 4, textAlign: 'center' },
-});
+}));

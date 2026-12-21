@@ -1,61 +1,77 @@
-/** Verifica contraste WCAG de los pares de color usados. Uso: node scripts/check-contrast.mjs */
-import { colors } from '../src/theme/colors.ts';
-import { surfaceTones } from '../src/theme/surfaces.ts';
+/** Verifica contraste WCAG de los pares de color usados, en modo oscuro y claro. Uso: node scripts/check-contrast.mjs */
+import { abyssColors, surfaceColors } from '../src/theme/colors.ts';
+import { abyssTones, surfaceTones } from '../src/theme/surfaces.ts';
 
-const lum = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const hex = (v) => '#' + v.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+const lum = (h) => {
+  const [r, g, b] = rgb(h).map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const ratio = (a, b) => {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
-
-// Peor caso de las superficies translúcidas: el extremo más claro de cada relleno sobre una zona
-// clara del fondo fotográfico (≈ #2A5A66, con margen; el texto de las tarjetas queda más abajo, donde la foto ya se disolvió).
+/** Compone un rgba() sobre un hex opaco. */
 const over = (rgba, base) => {
-  const [r, g, b, a] = rgba.match(/[\d.]+/g).map(Number);
-  const mix = (c, i) => Math.round(a * c + (1 - a) * parseInt(base.slice(1 + i * 2, 3 + i * 2), 16));
-  return '#' + [mix(r, 0), mix(g, 1), mix(b, 2)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  const [r, g, b, a = 1] = rgba.match(/[\d.]+/g).map(Number);
+  const [br, bg, bb] = rgb(base);
+  return hex([a * r + (1 - a) * br, a * g + (1 - a) * bg, a * b + (1 - a) * bb]);
 };
-colors.raisedWorst = over(surfaceTones.raised.fill[0], '#2A5A66');
-colors.activeWorst = over(surfaceTones.active.fill[0], '#2A5A66');
 
-// [primer plano, fondo, mínimo, descripción]
-const pairs = [
-  ['textPrimary', 'background', 4.5, 'texto principal / lienzo'],
-  ['textPrimary', 'surface', 4.5, 'texto principal / superficie'],
-  ['textPrimary', 'surfaceInteractive', 4.5, 'texto principal / interactiva'],
-  ['textPrimary', 'surfaceRaised', 4.5, 'texto principal / elevada'],
-  ['textMuted', 'background', 4.5, 'texto atenuado / lienzo'],
-  ['textMuted', 'surface', 4.5, 'texto atenuado / superficie'],
-  ['textMuted', 'surfaceInteractive', 4.5, 'texto atenuado / interactiva'],
-  ['textMuted', 'backgroundDeep', 4.5, 'texto atenuado / fila profunda'],
-  ['primary', 'surface', 4.5, 'primario (texto) / superficie'],
-  ['primary', 'backgroundDeep', 4.5, 'primario (texto) / fila profunda'],
-  ['textOnPrimary', 'primary', 4.5, 'texto sobre botón primario'],
-  ['highlight', 'surface', 4.5, 'glacial cyan / superficie'],
-  ['success', 'backgroundDeep', 4.5, 'éxito (texto) / fila profunda'],
-  ['inProgress', 'surface', 4.5, 'en curso / superficie'],
-  ['planned', 'backgroundDeep', 4.5, 'planificado / fila profunda'],
-  ['warning', 'surface', 4.5, 'advertencia / superficie'],
-  ['error', 'surface', 4.5, 'error / superficie'],
-  ['textPrimary', 'raisedWorst', 4.5, 'texto principal / superficie elevada sobre la zona más clara'],
-  ['textMuted', 'raisedWorst', 4.5, 'texto atenuado / superficie elevada sobre la zona más clara'],
-  ['primary', 'raisedWorst', 4.5, 'primario (texto) / superficie elevada sobre la zona más clara'],
-  ['textPrimary', 'activeWorst', 4.5, 'texto principal / superficie activa sobre la zona más clara'],
-  ['textMuted', 'activeWorst', 4.5, 'texto atenuado / superficie activa sobre la zona más clara'],
-  ['border', 'surface', 1.2, 'borde decorativo / superficie (no esencial)'],
-  ['borderStrong', 'surface', 3, 'borde de control / superficie (no texto)'],
-  ['chartPlanned', 'surface', 3, 'barra planificada / superficie (no texto)'],
-  ['primary', 'background', 3, 'indicador activo / lienzo (no texto)'],
-  ['textMuted', 'surface', 3, 'icono atenuado / superficie (no texto)'],
+// Peor caso del fondo bajo las superficies translúcidas: zona clara de la foto (Abyss) /
+// zona más saturada de la foto bajo las primeras tarjetas (Surface).
+const SCHEMES = [
+  { name: 'Abyss', c: abyssColors, tones: abyssTones, worstBase: '#2A5A66' },
+  { name: 'Surface', c: surfaceColors, tones: surfaceTones, worstBase: '#6FC9D5' },
 ];
+
 let fail = 0;
-for (const [fg, bg, min, label] of pairs) {
-  const r = ratio(colors[fg], colors[bg]);
+const check = (scheme, fg, bg, min, label) => {
+  const r = ratio(fg, bg);
   const ok = r >= min;
   if (!ok) fail++;
-  console.log(`${ok ? 'OK  ' : 'FALLA'} ${r.toFixed(2).padStart(5)}:1 (mín ${min})  ${label}`);
+  console.log(`${ok ? 'OK  ' : 'FALLA'} [${scheme}] ${r.toFixed(2).padStart(5)}:1 (mín ${min})  ${label}`);
+};
+
+for (const { name, c, tones, worstBase } of SCHEMES) {
+  // Fondos de texto: planos del tema + ambos extremos de cada tono sobre el peor caso.
+  const raised = tones.raised.fill.map((f) => over(f, worstBase));
+  const active = tones.active.fill.map((f) => over(f, worstBase));
+  const control = tones.control.fill.map((f) => over(f, worstBase));
+  const inset = tones.inset.fill.flatMap((f) => raised.map((r) => over(f, r)));
+  const backgrounds = [
+    ['lienzo', c.background],
+    ['superficie', c.surface],
+    ['interactiva', c.surfaceInteractive],
+    ['elevada (peor caso)', ...raised],
+    ['activa (peor caso)', ...active],
+    ['control (peor caso)', ...control],
+    ['hundida (peor caso)', ...inset],
+  ];
+  const text = ['textPrimary', 'textMuted', 'primary', 'success', 'inProgress', 'planned'];
+  for (const [bgName, ...list] of backgrounds) {
+    for (const fg of text) for (const bg of list) check(name, c[fg], bg, 4.5, `${fg} / ${bgName}`);
+  }
+  for (const fg of ['warning', 'error']) check(name, c[fg], c.surface, 4.5, `${fg} / superficie`);
+  check(name, c.textOnPrimary, c.primary, 4.5, 'texto sobre botón primario');
+  // Segmento seleccionado: el texto ocupa el tramo central del degradado; se evalúa el punto medio.
+  const sel = tones.selected.fill.map((f) => rgb(over(f, worstBase)));
+  check(name, c.textOnPrimary, hex(sel[0].map((v, i) => (v + sel[1][i]) / 2)), name === 'Surface' ? 3 : 4.5, 'texto sobre segmento seleccionado (punto medio)' + (name === 'Surface' ? ' [turquesa de la referencia, decisión del usuario; bajo AA 4,5]' : ''));
+  check(name, c.playIcon, c.playFill.startsWith('#') ? c.playFill : over(c.playFill, c.surface), 3, 'icono play / círculo (no texto)');
+  // No texto (iconos, controles, series): 3:1
+  for (const [fg, bg, label] of [
+    ['highlight', 'surface', 'icono destacado / superficie'],
+    ['textMuted', 'surface', 'icono atenuado / superficie'],
+    ['borderStrong', 'surface', 'borde de control / superficie'],
+    ['chartPlanned', 'surface', 'barra planificada / superficie'],
+    ['primary', 'background', 'indicador activo / lienzo'],
+  ]) check(name, c[fg], c[bg], 3, `${label} (no texto)`);
+  check(name, c.border, c.surface, 1.2, 'borde decorativo / superficie (no esencial)');
 }
+
+// Texto sobre la fotografía de la tarjeta del programa (zona izquierda, sin ningún filtro encima).
+check('ambos', abyssColors.photoText, '#12495A', 4.5, 'texto sobre foto (zona del texto)');
+check('ambos', abyssColors.photoTextMuted, '#12495A', 4.5, 'texto atenuado sobre foto (zona del texto)');
+
 process.exitCode = fail ? 1 : 0;

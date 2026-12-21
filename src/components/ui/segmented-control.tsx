@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { borderWidth, colors, edgeColors, focusEdges, fontFamily, minTouchTarget, radius, spacing } from '@/theme';
+import { borderWidth, createStyles, fontFamily, minTouchTarget, radius, spacing } from '@/theme';
 
 import { AppText } from './app-text';
 import { SurfaceFill } from './surface-fill';
@@ -24,6 +24,7 @@ export interface SegmentedControlProps<T extends string> {
  * peso tipográfico y estado `selected` — no solo por color.
  */
 export function SegmentedControl<T extends string>({ options, value, onChange, accessibilityLabel }: SegmentedControlProps<T>) {
+  const styles = useStyles();
   return (
     <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={styles.row}>
       {options.map((option) => (
@@ -35,6 +36,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
 
 function Segment({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const [focused, setFocused] = useState(false);
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="tab"
@@ -50,7 +52,7 @@ function Segment({ label, selected, onPress }: { label: string; selected: boolea
         pressed && !selected && styles.pressed,
       ]}
     >
-      {selected ? null : <SurfaceFill />}
+      <SurfaceFill tone={selected ? 'selected' : 'control'} />
       <AppText variant="label" color={selected ? 'textOnPrimary' : 'textPrimary'} style={selected && styles.selectedLabel}>
         {label}
       </AppText>
@@ -58,29 +60,22 @@ function Segment({ label, selected, onPress }: { label: string; selected: boolea
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((t) => ({
   row: { flexDirection: 'row', gap: spacing.xs },
   segment: {
     flex: 1,
     minHeight: minTouchTarget,
     paddingHorizontal: spacing.xs,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderCurve: 'continuous',
     borderWidth: borderWidth.hairline,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  // Seleccionado: cian sólido con el filo superior más claro (la luz viene de arriba).
-  selected: {
-    backgroundColor: colors.primary,
-    borderTopColor: 'rgba(227, 245, 245, 0.55)',
-    borderRightColor: colors.primary,
-    borderBottomColor: 'rgba(2, 9, 14, 0.28)',
-    borderLeftColor: colors.primary,
-  },
-  idle: edgeColors('raised'),
+  selected: t.edge('selected'),
+  idle: t.edge('control'),
   selectedLabel: { fontFamily: fontFamily.bodySemiBold },
-  focused: { ...focusEdges(colors.focusRing), borderWidth: borderWidth.focus },
-  pressed: { backgroundColor: 'rgba(18, 53, 74, 0.55)' },
-});
+  focused: { ...t.focus, borderWidth: borderWidth.focus },
+  pressed: { backgroundColor: t.colors.controlPressed },
+}));

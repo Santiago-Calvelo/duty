@@ -11,9 +11,10 @@ import { Surface } from '@/components/ui/surface';
 import { weekShortLabel } from '@/domain/format';
 import { sessionsForWeek, totalPlannedSets } from '@/domain/metrics';
 import type { Program } from '@/domain/types';
-import { colors, spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 export function OverviewSection({ program }: { program: Program }) {
+  const { colors } = useTheme();
   const currentSessions = sessionsForWeek(program, program.currentWeek);
   return (
     <View style={styles.stack}>
