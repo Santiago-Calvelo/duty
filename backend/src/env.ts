@@ -15,6 +15,8 @@ export const env = {
   hevyClientSecret: process.env.HEVY_CLIENT_SECRET ?? '',
   // 32 bytes en hex (64 caracteres).
   tokenEncKey: Buffer.from(required('TOKEN_ENC_KEY'), 'hex'),
+  // Orígenes web autorizados a llamar a la API (separados por coma). La app nativa no usa CORS.
+  corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:3010').split(',').map((o) => o.trim()),
   jwtSecret: required('JWT_SECRET'),
 };
 

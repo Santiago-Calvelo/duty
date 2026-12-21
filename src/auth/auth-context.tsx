@@ -17,7 +17,8 @@ interface AuthValue {
   /** Abre Hevy para autorizar. En web redirige la pestaña; vuelve por la ruta `/auth`. */
   signIn: () => Promise<void>;
   /** Canjea el código de un solo uso que el backend entrega al volver de Hevy. */
-  completeLogin: (code: string) => Promise<void>;
+  /** `false` si el canje falló; `true` si se completó o el código ya se está procesando. */
+  completeLogin: (code: string) => Promise<boolean>;
   /** Registra que Hevy devolvió un error (p. ej. `access_denied`). */
   failLogin: (error: string) => void;
   signOut: () => Promise<void>;
@@ -40,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const failLogin = useCallback((reason: string) => setError(reason === 'access_denied' ? 'denied' : 'failed'), []);
 
   const completeLogin = useCallback(async (code: string) => {
-    if (handledCodes.has(code)) return;
+    if (handledCodes.has(code)) return true;
     handledCodes.add(code);
     setBusy(true);
     try {
@@ -53,8 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await saveToken((await res.json()).token);
       setError(null);
       setStatus('signedIn');
+      return true;
     } catch {
+      // Se libera el código para poder reintentar si el fallo fue de red.
+      handledCodes.delete(code);
       setError('failed');
+      return false;
     } finally {
       setBusy(false);
     }

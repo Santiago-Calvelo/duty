@@ -13,11 +13,14 @@ export default function AuthCallback() {
   const { colors } = useTheme();
 
   useEffect(() => {
-    if (code) completeLogin(code).then(() => router.replace('/'));
-    else if (error) {
-      failLogin(error);
-      router.replace('/login');
-    } else router.replace(status === 'signedIn' ? '/' : '/login'); // sin parámetros: ruta de paso
+    if (status === 'signedIn') return router.replace('/');
+    if (code) {
+      // Si el canje falla se vuelve al login, donde el error queda visible.
+      completeLogin(code).then((ok) => ok || router.replace('/login'));
+      return;
+    }
+    if (error) failLogin(error);
+    router.replace('/login');
   }, [code, error, status, completeLogin, failLogin, router]);
 
   return (

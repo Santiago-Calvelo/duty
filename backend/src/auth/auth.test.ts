@@ -81,6 +81,19 @@ test('flujo OAuth completo: start, callback, exchange de un solo uso, /me', asyn
   await app.close();
 });
 
+test('CORS: acepta el origen web configurado y rechaza otros', async () => {
+  const app = await buildApp();
+  const preflight = (origin: string) =>
+    app.inject({
+      method: 'OPTIONS',
+      url: '/auth/exchange',
+      headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' },
+    });
+  assert.equal((await preflight('http://localhost:3010')).headers['access-control-allow-origin'], 'http://localhost:3010');
+  assert.equal((await preflight('http://evil.example')).headers['access-control-allow-origin'], undefined);
+  await app.close();
+});
+
 test('refresh: usa el token vigente y refresca una sola vez ante llamadas concurrentes', async () => {
   const user = await prisma.user.findUniqueOrThrow({ where: { hevyUserId: HEVY_USER } });
   assert.equal(await getHevyAccessToken(user.id), 'acc-1');
