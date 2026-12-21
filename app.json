@@ -30,7 +30,9 @@
           "image": "./duty-assets/compat/duty-symbol-288.png",
           "imageWidth": 180
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

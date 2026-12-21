@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { useDutyFonts } from '@/hooks/use-duty-fonts';
 import { DutyThemeProvider, useTheme } from '@/theme';
 
@@ -16,7 +17,9 @@ const FONT_TIMEOUT_MS = 2500;
 export default function RootLayout() {
   return (
     <DutyThemeProvider>
-      <RootNavigator />
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
     </DutyThemeProvider>
   );
 }
@@ -29,6 +32,7 @@ function RootNavigator() {
     colors: { ...base.colors, background: colors.background, card: colors.surface, border: colors.border, primary: colors.primary, text: colors.textPrimary },
   };
   const fontsReady = useDutyFonts();
+  const { status } = useAuth();
 
   useEffect(() => {
     if (fontsReady) {
@@ -39,14 +43,22 @@ function RootNavigator() {
     return () => clearTimeout(t);
   }, [fontsReady]);
 
+  if (status === 'loading') return null;
+
   return (
     <SafeAreaProvider>
       <ThemeProvider value={navigationTheme}>
         <StatusBar style={scheme === 'surface' ? 'dark' : 'light'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="programs/[programId]" />
-          <Stack.Screen name="profile" />
+          <Stack.Protected guard={status === 'signedIn'}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="programs/[programId]" />
+            <Stack.Screen name="profile" />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'signedOut'}>
+            <Stack.Screen name="login" />
+          </Stack.Protected>
+          <Stack.Screen name="auth" />
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>
