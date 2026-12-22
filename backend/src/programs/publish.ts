@@ -54,7 +54,7 @@ export async function publishWeek(userId: string, programId: string, week: numbe
       const expected = last ? (last.payloadSnapshot as unknown as HevyExerciseBody[]) : bodyFromHevy(original);
       const exercises =
         week > 0
-          ? bodyFromPlan(week, session.exercises.map((e) => ({ hevyTemplateId: e.exerciseTemplate.hevyId, supersetId: e.supersetId, restSeconds: e.restSeconds, sets: e.sets })), remote)
+          ? bodyFromPlan(session.exercises.map((e) => ({ hevyTemplateId: e.exerciseTemplate.hevyId, supersetId: e.supersetId, restSeconds: e.restSeconds, sets: e.sets })), remote)
           : bodyFromHevy(original);
       const current = bodyFromHevy(remote);
       // Si ya tiene lo que se va a enviar (p. ej. un envío anterior sin confirmar), no es un conflicto.

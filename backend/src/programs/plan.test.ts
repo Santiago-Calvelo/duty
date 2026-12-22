@@ -42,10 +42,10 @@ test('editar una semana conserva calentamiento y back-offs', () => {
   assert.equal(summarize(applyEdit([set({ loadValue: null })], { week: 1, kg: 10 })).kg, 10);
 });
 
-test('a Hevy viajan reps fijas o rango, y el RIR como nota sin perder las del usuario', () => {
-  const remote = { exercises: [{ index: 0, title: 'X', exercise_template_id: 'x', pinned_notes: [{ content: 'Codos adentro' }, { content: 'Duty · Week 1 · RIR 3' }] }] };
-  const [e] = bodyFromPlan(2, [{ hevyTemplateId: 'x', supersetId: null, restSeconds: 90, sets: [set({ rir: 2 }), set({ repsMin: 5, repsMax: 5 })] }], remote);
-  assert.deepEqual(e.pinned_notes, [{ content: 'Codos adentro' }, { content: 'Duty · Week 2 · RIR 2' }]);
+test('a Hevy viajan reps fijas o rango, con las notas del usuario y sin añadir otras', () => {
+  const remote = { exercises: [{ index: 0, title: 'X', exercise_template_id: 'x', pinned_notes: [{ content: 'Codos adentro' }] }] };
+  const [e] = bodyFromPlan([{ hevyTemplateId: 'x', supersetId: null, restSeconds: 90, sets: [set({ rir: 2 }), set({ repsMin: 5, repsMax: 5 })] }], remote);
+  assert.deepEqual(e.pinned_notes, [{ content: 'Codos adentro' }]);
   assert.deepEqual([e.sets[0].reps, e.sets[0].rep_range], [null, { start: 6, end: 8 }]);
   assert.deepEqual([e.sets[1].reps, e.sets[1].rep_range], [5, null]);
 });

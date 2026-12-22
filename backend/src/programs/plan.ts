@@ -163,8 +163,6 @@ export function summarize(sets: PlanSet[]) {
 
 // ---------- Hevy ----------
 
-const NOTE_PREFIX = 'Duty · ';
-
 /** Ejercicios como los recibe `PUT /v1/routines/{id}`. */
 export interface HevyExerciseBody {
   exercise_template_id: string;
@@ -182,8 +180,7 @@ export interface HevyExerciseBody {
   }[];
 }
 
-/** Notas del usuario, sin la que añade Duty. */
-const userNotes = (e: RawExercise | undefined) => (e?.pinned_notes ?? []).filter((n) => !n.content.startsWith(NOTE_PREFIX)).map(({ content }) => ({ content }));
+const userNotes = (e: RawExercise | undefined) => (e?.pinned_notes ?? []).map(({ content }) => ({ content }));
 
 /** Una rutina leída de Hevy, en el formato de escritura. */
 export const bodyFromHevy = (raw: HevyRoutineRaw): HevyExerciseBody[] =>
@@ -210,19 +207,18 @@ export interface PlannedExerciseData {
   sets: PlanSet[];
 }
 
-/** Una semana del plan, en el formato de escritura. Hevy no tiene RIR: viaja como nota (RN-27). */
-export function bodyFromPlan(week: number, exercises: PlannedExerciseData[], remote: HevyRoutineRaw): HevyExerciseBody[] {
+/** Una semana del plan, en el formato de escritura. El RIR se queda en DUTY: Hevy no lo tiene (RN-27). */
+export function bodyFromPlan(exercises: PlannedExerciseData[], remote: HevyRoutineRaw): HevyExerciseBody[] {
   const pending = [...(remote.exercises ?? [])];
   return exercises.map((e) => {
     // Las notas se toman de lo que hay ahora en Hevy: el usuario pudo cambiarlas. Un ejercicio puede repetirse.
     const at = pending.findIndex((r) => r.exercise_template_id === e.hevyTemplateId);
     const current = at < 0 ? undefined : pending.splice(at, 1)[0];
-    const { rir } = summarize(e.sets);
     return {
       exercise_template_id: e.hevyTemplateId,
       superset_id: e.supersetId,
       rest_seconds: e.restSeconds,
-      pinned_notes: [...userNotes(current), { content: `${NOTE_PREFIX}Week ${week}${rir == null ? '' : ` · RIR ${rir}`}` }],
+      pinned_notes: userNotes(current),
       sets: e.sets.map((s) => ({
         type: s.setType,
         weight_kg: s.loadValue,

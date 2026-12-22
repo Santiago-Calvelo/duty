@@ -150,7 +150,7 @@ test('publica semana a semana sobre la misma rutina', async () => {
   const sent = puts.findLast((p) => p.id === 'push')!.routine;
   assert.equal(sent.folder_id, 7);
   assert.equal(sent.exercises[0].sets[1].weight_kg, 82.5);
-  assert.deepEqual(sent.exercises[0].pinned_notes, [{ content: 'Elbows tucked' }, { content: 'Duty · Week 2 · RIR 2' }]);
+  assert.deepEqual(sent.exercises[0].pinned_notes, [{ content: 'Elbows tucked' }]);
   assert.equal(sent.exercises[1].sets[0].duration_seconds, 60);
   const { body } = await call('GET', `/programs/${id}`);
   assert.equal(body.routines[0].published.week, 2);
@@ -178,7 +178,7 @@ test('no pisa cambios hechos en Hevy sin permiso; una nota nueva no es un confli
   const n = puts.length;
   assert.deepEqual(statuses(await publish(3)), { Pull: 'conflict', Push: 'synced' });
   assert.equal(puts.length, n + 1);
-  assert.deepEqual(remote.push.exercises[0].pinned_notes.map((x: any) => x.content), ['Elbows tucked', 'Nueva', 'Duty · Week 3 · RIR 1']);
+  assert.deepEqual(remote.push.exercises[0].pinned_notes.map((x: any) => x.content), ['Elbows tucked', 'Nueva']);
   const pull = (await call('GET', `/programs/${id}`)).body.routines.find((r: any) => r.title === 'Pull');
   assert.equal(pull.published.week, 2);
   assert.deepEqual(statuses(await publish(3, [pull.id])), { Pull: 'synced', Push: 'synced' });
@@ -202,7 +202,7 @@ test('la semana 0 devuelve las rutinas originales, y después se puede volver a 
   assert.deepEqual(statuses(await publish(0)), { Pull: 'synced', Push: 'synced' });
   assert.equal(remote.push.exercises[0].sets[1].weight_kg, 80);
   assert.deepEqual(remote.push.exercises[0].sets[1].rep_range, { start: 6, end: 8 });
-  assert.ok(!remote.push.exercises[0].pinned_notes.some((n: any) => n.content.startsWith('Duty')));
+  assert.deepEqual(remote.push.exercises[0].pinned_notes.map((x: any) => x.content), ['Elbows tucked']);
   assert.equal((await call('GET', `/programs/${id}`)).body.routines[0].published, null);
   assert.deepEqual(statuses(await publish(1)), { Pull: 'synced', Push: 'synced' });
 });

@@ -66,7 +66,7 @@ Consecuencias para DUTY:
 
 - Actualiza con `PUT` la misma rutina de Hevy, semana a semana. No crea rutinas. Solo envía cuando el usuario pulsa el botón (decisión del 22 de diciembre de 2026): los Términos dan menos probabilidad de aprobación a la sincronización continua (§5) y la prohíben sin aprobación expresa a las apps que reemplazan a Hevy (§6.a).
 - Antes de escribir lee la rutina: si cambió en Hevy desde el último envío, no la reemplaza hasta que el usuario lo permite en la app. Las notas del usuario se conservan.
-- El RIR viaja como nota (`Duty · Week 3 · RIR 2`), porque Hevy no tiene ese campo.
+- Envía solo campos propios de las rutinas: peso, reps o rango, series y su tipo, descanso y superseries. El RIR, el % de 1RM, las series por músculo y el volumen en kg se quedan en DUTY, sin notas (decisión del 22 de diciembre de 2026).
 - Guarda la rutina original y puede restaurarla.
 - **Sin confirmar:** si un `PUT` sin `notes` conserva las notas generales de la rutina (la API no las devuelve al leer). Comprobarlo junto con V-05 y V-07.
 - V-15 sigue abierta: la reutilización semanal de una rutina no está descrita en los Términos. Preguntar a Hevy antes de pedir la aprobación.

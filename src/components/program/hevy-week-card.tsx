@@ -55,12 +55,12 @@ export function HevyWeekCard({ program, onChanged }: { program: Program; onChang
     <Surface style={styles.card}>
       <SectionHeader
         title={!pending.length ? `Week ${week} is in Hevy` : edited ? `Week ${week} changed since you sent it` : `Week ${week} is not in Hevy yet`}
-        subtitle={pending.length ? pending.map((r) => r.title).join(', ') : 'Your routines have the weights, reps and RIR for this week.'}
+        subtitle={pending.length ? pending.map((r) => r.title).join(', ') : 'Your routines have the weights, reps and sets for this week.'}
         leading={<Icon name={pending.length ? 'link' : 'checkCircle'} size={24} color={pending.length ? colors.highlight : colors.success} />}
       />
       {first ? (
         <AppText variant="secondary" color="textMuted">
-          This replaces the weights, reps and sets of these routines in Hevy. Duty keeps the originals so you can restore them. RIR is added as a note.
+          This replaces the weights, reps and sets of these routines in Hevy. Duty keeps the originals so you can restore them. RIR stays in Duty: Hevy has no field for it.
         </AppText>
       ) : null}
       {problems.map((r) => (
