@@ -6,7 +6,7 @@ import { startSync, syncState } from './sync';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Forma mínima de lo que Hevy devuelve en una rutina (solo lo que se lee).
-interface HevyRoutineRaw {
+export interface HevyRoutineRaw {
   exercises?: {
     index: number;
     title: string;
@@ -22,6 +22,7 @@ interface HevyRoutineRaw {
       weight_kg?: number | null;
       duration_seconds?: number | null;
       distance_meters?: number | null;
+      custom_metric?: number | null;
       rpe?: number | null;
     }[];
   }[];

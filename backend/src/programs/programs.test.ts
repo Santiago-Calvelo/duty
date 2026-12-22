@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+
+process.env.NODE_ENV = 'test';
+process.env.HEVY_CLIENT_ID = 'test-client';
+process.env.HEVY_CLIENT_SECRET = 'test-secret';
+
+const { buildApp } = await import('../app');
+const { prisma } = await import('../db');
+const { encrypt } = await import('../auth/crypto');
+const { retry } = await import('../hevy/client');
+
+const HEVY_USER = 'test-hevy-user-programs';
+const realFetch = globalThis.fetch;
+type App = Awaited<ReturnType<typeof buildApp>>;
+let app: App;
+let userId: string;
+let headers: { authorization: string };
+let routineIds: string[] = [];
+let failPut: number | null = null;
+let revoked = false;
+const puts: { id: string; routine: any }[] = [];
+
+const makeRoutine = (id: string, title: string) => ({
+  id,
+  title,
+  folder_id: 7,
+  updated_at: '2026-01-10T12:00:00Z',
+  exercises: [
+    {
+      index: 0,
+      title: 'Bench Press',
+      rest_seconds: 120,
+      superset_id: null,
+      pinned_notes: [{ id: 'n1', content: 'Elbows tucked' }],
+      exercise_template_id: 'tpl-bench',
+      sets: [
+        { index: 0, type: 'warmup', weight_kg: 40, reps: 12, rep_range: null },
+        { index: 1, type: 'normal', weight_kg: 80, reps: null, rep_range: { start: 6, end: 8 } },
+        { index: 2, type: 'normal', weight_kg: 80, reps: null, rep_range: { start: 6, end: 8 } },
+      ],
+    },
+    { index: 1, title: 'Plank', rest_seconds: 60, superset_id: null, pinned_notes: [], exercise_template_id: 'tpl-plank', sets: [{ index: 0, type: 'normal', duration_seconds: 60 }] },
+  ],
+});
+let remote: Record<string, any> = {};
+
+before(async () => {
+  await prisma.user.deleteMany({ where: { hevyUserId: { startsWith: HEVY_USER } } });
+  userId = (await prisma.user.create({ data: { hevyUserId: HEVY_USER, username: 'planner' } })).id;
+  await prisma.hevyCredential.create({ data: { userId, accessTokenEnc: encrypt('acc'), refreshTokenEnc: encrypt('ref'), expiresAt: new Date(Date.now() + 3600_000), scopes: 'test' } });
+  await prisma.exerciseTemplate.createMany({
+    data: [
+      { userId, hevyId: 'tpl-bench', title: 'Bench Press', type: 'weight_reps', raw: {} },
+      { userId, hevyId: 'tpl-plank', title: 'Plank', type: 'duration', raw: {} },
+    ],
+  });
+  remote = { push: makeRoutine('push', 'Push'), pull: makeRoutine('pull', 'Pull') };
+  for (const r of Object.values(remote)) {
+    routineIds.push((await prisma.hevyRoutine.create({ data: { userId, hevyId: r.id, title: r.title, folderId: 7, hevyUpdatedAt: new Date(r.updated_at), raw: r } })).id);
+  }
+  retry.baseMs = 1;
+  // Hevy simulado: lee y reemplaza rutinas como documenta su API.
+  globalThis.fetch = (async (url: string, init: { method?: string; body?: string }) => {
+    if (String(url).endsWith('/api/token')) return Response.json({ error: 'invalid_grant' }, { status: 400 });
+    if (revoked) return new Response('{}', { status: 401 });
+    const id = new URL(url).pathname.split('/').pop()!;
+    if (!remote[id]) return Response.json({ error: 'not found' }, { status: 404 });
+    if (init.method === 'PUT') {
+      if (failPut) return new Response('{}', { status: failPut });
+      const { routine } = JSON.parse(init.body!);
+      puts.push({ id, routine });
+      remote[id] = { ...remote[id], ...routine, updated_at: new Date().toISOString(), exercises: routine.exercises.map((e: object, index: number) => ({ index, title: 'x', ...e })) };
+    }
+    return Response.json({ routine: remote[id] });
+  }) as unknown as typeof fetch;
+  app = await buildApp();
+  headers = { authorization: `Bearer ${app.jwt.sign({ sub: userId, typ: 'session' })}` };
+});
+
+after(async () => {
+  globalThis.fetch = realFetch;
+  await app.close();
+  await prisma.user.deleteMany({ where: { hevyUserId: { startsWith: HEVY_USER } } });
+  await prisma.$disconnect();
+});
+
+const progression = { stepKg: 2.5, rirStart: 3, rirEnd: 1, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
+const payload = () => ({
+  name: 'Hypertrophy',
+  startDate: '2026-12-21',
+  mesocycles: [
+    { name: 'Accumulation', weeks: 4, progression },
+    { name: 'Strength', weeks: 2, progression: { ...progression, deload: false } },
+  ],
+  routines: [
+    { routineId: routineIds[0], days: [1, 4] },
+    { routineId: routineIds[1], days: [2] },
+  ],
+});
+const call = async (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: object, h = headers) => {
+  const res = await app.inject({ method, url, headers: h, ...(body && { payload: body }) });
+  return { status: res.statusCode, body: res.json() };
+};
+let id: string;
+let push: any;
+const publish = (week: number, overwrite?: string[]) => call('POST', `/programs/${id}/publish`, { week, overwrite });
+const statuses = (r: { body: { results: { title: string; status: string }[] } }) => Object.fromEntries(r.body.results.map((x) => [x.title, x.status]));
+
+test('crea el programa y planifica todas las semanas', async () => {
+  const created = await call('POST', '/programs', payload());
+  assert.equal(created.status, 201);
+  id = created.body.id;
+  const { body } = await call('GET', `/programs/${id}`);
+  assert.equal(body.startDate, '2026-12-21');
+  assert.deepEqual(body.weeks.map((w: any) => w.plannedSets), [9, 9, 9, 6, 9, 9]); // plancha incluida, calentamiento no
+  assert.deepEqual(body.weeks.map((w: any) => w.deload), [false, false, false, true, false, false]);
+  assert.deepEqual(body.weeks[0].sessions.map((s: any) => [s.day, s.title]), [[1, 'Push'], [2, 'Pull'], [4, 'Push']]);
+  push = body.routines.find((r: any) => r.title === 'Push');
+  assert.equal(push.published, null);
+  assert.equal((await call('GET', '/programs')).body.programs[0].mesocycles.length, 2);
+
+  const session = (await call('GET', `/programs/${id}/sessions/${body.weeks[1].sessions[0].id}`)).body;
+  assert.equal(session.week, 2);
+  assert.deepEqual(session.exercises[0].sets.map((s: any) => [s.type, s.weightKg, s.rir]), [['warmup', 40, null], ['normal', 82.5, 2], ['normal', 82.5, 2]]);
+  assert.equal(session.exercises[1].sets[0].durationSeconds, 60);
+});
+
+test('rechaza entradas inválidas y rutinas ajenas', async () => {
+  const p = payload();
+  assert.equal((await call('POST', '/programs', { ...p, name: '  ' })).status, 400);
+  assert.equal((await call('POST', '/programs', { ...p, mesocycles: [{ name: 'A', weeks: 1, progression }] })).body.error, 'deload_needs_two_weeks');
+  assert.equal((await call('POST', '/programs', { ...p, routines: [p.routines[0], p.routines[0]] })).body.error, 'duplicated_routine');
+  const other = await prisma.user.create({ data: { hevyUserId: `${HEVY_USER}-other`, username: 'other' } });
+  const theirs = { authorization: `Bearer ${app.jwt.sign({ sub: other.id, typ: 'session' })}` };
+  assert.equal((await call('POST', '/programs', p, theirs)).status, 409);
+  const exercise = `/programs/${id}/routines/${push.id}/exercises/0`;
+  assert.equal((await call('GET', `/programs/${id}`, undefined, theirs)).status, 404);
+  assert.equal((await call('GET', exercise, undefined, theirs)).status, 404);
+  assert.equal((await call('PUT', exercise, { fromWeek: 1, stepKg: 1 }, theirs)).status, 404);
+  assert.equal((await call('POST', `/programs/${id}/publish`, { week: 1 }, theirs)).status, 404);
+  assert.equal((await call('DELETE', `/programs/${id}`, undefined, theirs)).status, 404);
+  assert.equal((await app.inject({ url: '/programs' })).statusCode, 401);
+  assert.equal(puts.length, 0);
+});
+
+test('publica semana a semana sobre la misma rutina', async () => {
+  assert.deepEqual(statuses(await publish(1)), { Pull: 'synced', Push: 'synced' });
+  assert.deepEqual(statuses(await publish(2)), { Pull: 'synced', Push: 'synced' });
+  const sent = puts.findLast((p) => p.id === 'push')!.routine;
+  assert.equal(sent.folder_id, 7);
+  assert.equal(sent.exercises[0].sets[1].weight_kg, 82.5);
+  assert.deepEqual(sent.exercises[0].pinned_notes, [{ content: 'Elbows tucked' }, { content: 'Duty · Week 2 · RIR 2' }]);
+  assert.equal(sent.exercises[1].sets[0].duration_seconds, 60);
+  const { body } = await call('GET', `/programs/${id}`);
+  assert.equal(body.routines[0].published.week, 2);
+  const cached = await prisma.hevyRoutine.findFirstOrThrow({ where: { userId, hevyId: 'push' } });
+  assert.equal((cached.raw as any).exercises[0].sets[1].weight_kg, 82.5);
+});
+
+test('editar un ejercicio cambia todos sus días y marca la semana enviada como desactualizada', async () => {
+  const url = `/programs/${id}/routines/${push.id}/exercises/0`;
+  assert.equal((await call('PUT', url, { weeks: [{ week: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 }] })).body.updated, 2);
+  const { weeks } = (await call('GET', url)).body;
+  assert.deepEqual(weeks[1], { week: 2, mesocycle: 'Accumulation', deload: false, sets: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 });
+  assert.equal(weeks[2].kg, 85);
+  const detail = (await call('GET', `/programs/${id}`)).body;
+  assert.equal(detail.routines.find((r: any) => r.id === push.id).published.outdated, true);
+  assert.equal((await call('PUT', url, { weeks: [{ week: 2, repsMin: 9, repsMax: 5 }] })).status, 400);
+
+  await call('PUT', url, { fromWeek: 2, stepKg: 1 });
+  assert.deepEqual((await call('GET', url)).body.weeks.map((w: any) => w.kg), [80, 85, 86, 77.5, 87, 88]);
+});
+
+test('no pisa cambios hechos en Hevy sin permiso; una nota nueva no es un conflicto y se conserva', async () => {
+  remote.push.exercises[0].pinned_notes.push({ content: 'Nueva' });
+  remote.pull.exercises[0].sets[1].weight_kg = 100;
+  const n = puts.length;
+  assert.deepEqual(statuses(await publish(3)), { Pull: 'conflict', Push: 'synced' });
+  assert.equal(puts.length, n + 1);
+  assert.deepEqual(remote.push.exercises[0].pinned_notes.map((x: any) => x.content), ['Elbows tucked', 'Nueva', 'Duty · Week 3 · RIR 1']);
+  const pull = (await call('GET', `/programs/${id}`)).body.routines.find((r: any) => r.title === 'Pull');
+  assert.equal(pull.published.week, 2);
+  assert.deepEqual(statuses(await publish(3, [pull.id])), { Pull: 'synced', Push: 'synced' });
+  assert.equal(puts.length, n + 2); // Push ya estaba enviada: no se repite
+});
+
+test('un fallo en una rutina no detiene al resto ni pierde el plan', async () => {
+  const saved = remote.pull;
+  delete remote.pull;
+  assert.deepEqual(statuses(await publish(4)), { Pull: 'not_found', Push: 'synced' });
+  remote.pull = saved;
+  failPut = 500;
+  assert.deepEqual(statuses(await publish(5)), { Pull: 'error', Push: 'error' });
+  failPut = 429;
+  assert.deepEqual(statuses(await publish(5)), { Pull: 'rate_limited', Push: 'rate_limited' });
+  failPut = null;
+  assert.deepEqual(statuses(await publish(5)), { Pull: 'synced', Push: 'synced' });
+});
+
+test('la semana 0 devuelve las rutinas originales, y después se puede volver a publicar', async () => {
+  assert.deepEqual(statuses(await publish(0)), { Pull: 'synced', Push: 'synced' });
+  assert.equal(remote.push.exercises[0].sets[1].weight_kg, 80);
+  assert.deepEqual(remote.push.exercises[0].sets[1].rep_range, { start: 6, end: 8 });
+  assert.ok(!remote.push.exercises[0].pinned_notes.some((n: any) => n.content.startsWith('Duty')));
+  assert.equal((await call('GET', `/programs/${id}`)).body.routines[0].published, null);
+  assert.deepEqual(statuses(await publish(1)), { Pull: 'synced', Push: 'synced' });
+});
+
+test('un programa del tamaño máximo cabe en una petición', async () => {
+  const p = payload();
+  const big = await call('POST', '/programs', { ...p, mesocycles: Array.from({ length: 8 }, () => ({ name: 'B', weeks: 16, progression })), routines: routineIds.map((routineId) => ({ routineId, days: [1, 2, 3, 4, 5, 6, 7] })) });
+  assert.equal(big.status, 201);
+  assert.equal((await call('DELETE', `/programs/${big.body.id}`)).status, 200);
+  assert.equal(await prisma.microcycle.count({ where: { userId } }), 6);
+});
+
+test('revocar en Hevy borra también los programas', async () => {
+  revoked = true;
+  assert.equal((await publish(2)).status, 401);
+  assert.equal(await prisma.user.count({ where: { id: userId } }), 0);
+  assert.equal(await prisma.plannedSet.count({ where: { userId } }), 0);
+});

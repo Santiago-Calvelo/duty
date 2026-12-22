@@ -116,7 +116,9 @@ model Program {
   version   Int       @default(1)
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   macrocycles Macrocycle[]
+  routines    RoutineTemplate[]
 
   @@index([userId, updatedAt])
   @@map("program")
@@ -151,6 +153,8 @@ model Mesocycle {
   objective      String
   weeks          Int
   deloadOptional Boolean   @default(false)
+  // Reglas con las que se generaron las semanas (`Progression` en src/programs/plan.ts).
+  progression    Json?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
@@ -187,6 +191,10 @@ model RoutineTemplate {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid
   name      String
+  // Programa al que pertenece y rutina de Hevy que se actualiza semana a semana.
+  programId     String? @db.Uuid
+  hevyRoutineId String?
+  // Rutina original de Hevy al crear el programa: base de la progresión y copia para restaurarla.
   // shortcut: contenido de la plantilla como JSON, normalizar cuando se defina su edición.
   content   Json?
   createdAt DateTime  @default(now())
@@ -195,6 +203,7 @@ model RoutineTemplate {
   version   Int       @default(1)
 
   user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program  Program?         @relation(fields: [programId], references: [id], onDelete: Cascade)
   sessions PlannedSession[]
 
   @@index([userId, updatedAt])
@@ -233,6 +242,8 @@ model PlannedExercise {
   exerciseTemplateId String    @db.Uuid
   position           Int
   notes              String?
+  supersetId         Int?
+  restSeconds        Int?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   deletedAt          DateTime?
@@ -240,7 +251,8 @@ model PlannedExercise {
 
   user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   session          PlannedSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  exerciseTemplate ExerciseTemplate @relation(fields: [exerciseTemplateId], references: [id])
+  // NoAction (no Restrict): al borrar la cuenta, catálogo y plan caen en la misma sentencia.
+  exerciseTemplate ExerciseTemplate @relation(fields: [exerciseTemplateId], references: [id], onDelete: NoAction)
   sets             PlannedSet[]
 
   @@index([userId, updatedAt])
@@ -261,6 +273,9 @@ model PlannedSet {
   rpe         Float?
   rir         Float?
   restSeconds Int?
+  durationSeconds Int?
+  distanceMeters  Float?
+  customMetric    Float?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?

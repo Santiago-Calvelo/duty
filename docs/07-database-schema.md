@@ -35,12 +35,12 @@ El refresh token de Hevy es de un solo uso: el refresh se serializa por usuario 
 |---|---|
 | `program` | `name`, `objective NULL` |
 | `macrocycle` | `program_id`, `objective`, `start_date NULL`, `weeks` |
-| `mesocycle` | `macrocycle_id`, `ordinal`, `phase`, `objective`, `weeks`, `deload_optional bool` |
+| `mesocycle` | `macrocycle_id`, `ordinal`, `phase`, `objective`, `weeks`, `deload_optional bool`, `progression jsonb` (reglas con las que se generaron las semanas) |
 | `microcycle` | `mesocycle_id`, `week_index`, `status` |
-| `routine_template` | `name` |
+| `routine_template` | `name`, `program_id NULL`, `hevy_routine_id NULL`, `content jsonb` (rutina original de Hevy, para restaurarla) |
 | `planned_session` | `microcycle_id`, `template_id NULL`, `day`, `title`, `scheduled_date NULL`, `execution_status` |
-| `planned_exercise` | `session_id`, `exercise_template_id`, `position`, `notes NULL` |
-| `planned_set` | `exercise_id`, `position`, `set_type`, `reps_min NULL`, `reps_max NULL`, `load_kind NULL`, `load_value NULL`, `rpe NULL`, `rir NULL`, `rest_seconds NULL` |
+| `planned_exercise` | `session_id`, `exercise_template_id`, `position`, `notes NULL`, `superset_id NULL`, `rest_seconds NULL` |
+| `planned_set` | `exercise_id`, `position`, `set_type`, `reps_min NULL`, `reps_max NULL`, `load_kind NULL`, `load_value NULL`, `rpe NULL`, `rir NULL`, `rest_seconds NULL`, `duration_seconds NULL`, `distance_meters NULL`, `custom_metric NULL` |
 
 `execution_status`: `planned | pending | completed | partial | skipped | cancelled`. Los valores ausentes son `NULL`, nunca 0 (RN-60). `load_kind` distingue absoluto y `%1RM`.
 
@@ -56,7 +56,7 @@ El refresh token de Hevy es de un solo uso: el refresh se serializa por usuario 
 |---|---|
 | `hevy_routine` | `hevy_id` **UNIQUE por usuario**, `title`, `folder_id NULL`, `hevy_updated_at`, `deleted_at NULL`, `raw jsonb` (rutina completa de Hevy: ejercicios, descansos, sets) |
 
-Caché de las rutinas del usuario; Duty no las edita, Programs las usará como base. Hevy no tiene eventos de rutinas: cada sync relee la lista. Una baja en Hevy marca `deleted_at` y purga `raw` (RN-57). El historial de entrenamientos ya no se importa; las tablas `performed_*` quedan sin uso hasta la evaluación de Fase 2.
+Caché de las rutinas del usuario; Programs las usa como base y las actualiza cuando el usuario envía una semana. Hevy no tiene eventos de rutinas: cada sync relee la lista. Una baja en Hevy marca `deleted_at` y purga `raw` (RN-57). El historial de entrenamientos ya no se importa; las tablas `performed_*` quedan sin uso hasta la evaluación de Fase 2.
 
 ### Ejecución importada de Hevy (RN-51/52)
 

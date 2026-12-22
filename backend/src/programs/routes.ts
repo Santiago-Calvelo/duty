@@ -1,0 +1,340 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { HevyDisconnected } from '../auth/hevy';
+import { requireSession } from '../auth/session';
+import { prisma } from '../db';
+import type { HevyRoutineRaw } from '../hevy/routes';
+import { applyEdit, generate, isWork, restep, setsFromHevy, summarize, weekRules, type Block, type PlanSet, type Progression, type WeekEdit } from './plan';
+import { PUBLISHED, publishWeek } from './publish';
+
+const uuid = { type: 'string', format: 'uuid' } as const;
+const int = (minimum: number, maximum: number) => ({ type: 'integer', minimum, maximum }) as const;
+const num = (minimum: number, maximum: number) => ({ type: 'number', minimum, maximum }) as const;
+const orNull = <T extends { type: string }>(s: T) => ({ ...s, type: [s.type, 'null'] });
+
+const createBody = {
+  type: 'object',
+  required: ['name', 'startDate', 'mesocycles', 'routines'],
+  properties: {
+    name: { type: 'string', minLength: 1, maxLength: 80, pattern: '\\S' },
+    objective: { type: 'string', maxLength: 500 },
+    startDate: { type: 'string', format: 'date' },
+    mesocycles: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 8,
+      items: {
+        type: 'object',
+        required: ['name', 'weeks', 'progression'],
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 80, pattern: '\\S' },
+          weeks: int(1, 16),
+          progression: {
+            type: 'object',
+            required: ['stepKg', 'rirStart', 'rirEnd', 'deload', 'deloadLoadPct', 'deloadSetsPct'],
+            properties: {
+              stepKg: num(0, 50),
+              rirStart: int(0, 10),
+              rirEnd: int(0, 10),
+              deload: { type: 'boolean' },
+              deloadLoadPct: num(0, 90),
+              deloadSetsPct: num(0, 90),
+            },
+          },
+        },
+      },
+    },
+    routines: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 14,
+      items: { type: 'object', required: ['routineId', 'days'], properties: { routineId: uuid, days: { type: 'array', minItems: 1, maxItems: 7, uniqueItems: true, items: int(1, 7) } } },
+    },
+  },
+} as const;
+
+interface CreateBody {
+  name: string;
+  objective?: string;
+  startDate: string;
+  mesocycles: { name: string; weeks: number; progression: Progression }[];
+  routines: { routineId: string; days: number[] }[];
+}
+
+const editBody = {
+  type: 'object',
+  oneOf: [{ required: ['weeks'] }, { required: ['fromWeek', 'stepKg'] }],
+  properties: {
+    fromWeek: int(1, 128),
+    stepKg: num(0, 50),
+    weeks: {
+      type: 'array',
+      maxItems: 128,
+      items: {
+        type: 'object',
+        required: ['week'],
+        properties: { week: int(1, 128), sets: int(1, 20), kg: orNull(num(0, 1000)), repsMin: orNull(int(0, 500)), repsMax: orNull(int(0, 500)), rir: orNull(num(0, 10)) },
+      },
+    },
+  },
+} as const;
+
+const idParams = { type: 'object', properties: { id: uuid, sessionId: uuid, routineId: uuid, position: int(0, 200) } } as const;
+
+const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+const withBlocks = { macrocycles: { include: { mesocycles: { orderBy: { ordinal: 'asc' } } } } } as const;
+type ProgramRow = { macrocycles: { startDate: Date | null; mesocycles: { phase: string; weeks: number; progression: unknown }[] }[] };
+// Un programa tiene un solo macrociclo por ahora.
+const blocksOf = (p: ProgramRow): Block[] => p.macrocycles[0].mesocycles.map((m) => ({ weeks: m.weeks, progression: m.progression as Progression }));
+const summary = (p: ProgramRow & { id: string; name: string; objective: string | null }) => ({
+  id: p.id,
+  name: p.name,
+  objective: p.objective,
+  startDate: day(p.macrocycles[0].startDate),
+  mesocycles: p.macrocycles[0].mesocycles.map((m) => ({ name: m.phase, weeks: m.weeks })),
+});
+
+const setRow = (userId: string, exerciseId: string) => (s: PlanSet, position: number) => ({
+  userId,
+  exerciseId,
+  position,
+  setType: s.setType,
+  repsMin: s.repsMin,
+  repsMax: s.repsMax,
+  loadKind: s.loadValue == null ? null : ('ABSOLUTE' as const),
+  loadValue: s.loadValue,
+  rir: s.rir,
+  durationSeconds: s.durationSeconds,
+  distanceMeters: s.distanceMeters,
+  customMetric: s.customMetric,
+});
+
+/** Programas: planifica las rutinas de Hevy por mesociclos y semanas, y las lleva a Hevy semana a semana. */
+export async function programRoutes(app: FastifyInstance) {
+  requireSession(app);
+
+  const findProgram = (userId: string, id: string) => prisma.program.findFirst({ where: { id, userId }, include: withBlocks });
+
+  app.get<{ Querystring: { page: number; pageSize: number } }>(
+    '/programs',
+    { schema: { querystring: { type: 'object', properties: { page: { ...int(1, 1e6), default: 1 }, pageSize: { ...int(1, 50), default: 20 } } } } },
+    async (req) => {
+      const { page, pageSize } = req.query;
+      const where = { userId: req.userId };
+      const [total, rows] = await Promise.all([
+        prisma.program.count({ where }),
+        prisma.program.findMany({ where, include: withBlocks, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * pageSize, take: pageSize }),
+      ]);
+      return { page, pageSize, pageCount: Math.max(1, Math.ceil(total / pageSize)), total, programs: rows.map(summary) };
+    },
+  );
+
+  app.post<{ Body: CreateBody }>('/programs', { schema: { body: createBody } }, async (req, reply) => {
+    const { userId, body } = req;
+    if (body.mesocycles.some((m) => m.progression.deload && m.weeks < 2)) return reply.code(400).send({ error: 'deload_needs_two_weeks' });
+    if (new Set(body.routines.map((r) => r.routineId)).size < body.routines.length) return reply.code(400).send({ error: 'duplicated_routine' });
+    const routines = await prisma.hevyRoutine.findMany({ where: { userId, deletedAt: null, id: { in: body.routines.map((r) => r.routineId) } } });
+    if (routines.length < body.routines.length) return reply.code(409).send({ error: 'routine_missing' });
+    const raw = new Map(routines.map((r) => [r.id, r.raw as unknown as HevyRoutineRaw]));
+    const catalog = new Map(
+      (
+        await prisma.exerciseTemplate.findMany({
+          where: { userId, hevyId: { in: [...raw.values()].flatMap((r) => (r.exercises ?? []).flatMap((e) => e.exercise_template_id ?? [])) } },
+          select: { id: true, hevyId: true, type: true },
+        })
+      ).map((t) => [t.hevyId, t]),
+    );
+    if ([...raw.values()].some((r) => !r.exercises?.length || r.exercises.some((e) => !catalog.has(e.exercise_template_id ?? '')))) return reply.code(409).send({ error: 'routine_not_ready' });
+
+    const rules = weekRules(body.mesocycles);
+    const programId = randomUUID();
+    const macrocycleId = randomUUID();
+    const blocks = body.mesocycles.map((m, ordinal) => ({ id: randomUUID(), userId, macrocycleId, ordinal: ordinal + 1, phase: m.name.trim(), objective: '', weeks: m.weeks, progression: m.progression as object }));
+    const weeks = rules.map((w) => ({ id: randomUUID(), userId, mesocycleId: blocks[w.block].id, weekIndex: w.week }));
+    const templates = body.routines.map((r) => {
+      const routine = routines.find((h) => h.id === r.routineId)!;
+      return { id: randomUUID(), userId, programId, hevyRoutineId: routine.hevyId, name: routine.title, content: routine.raw as object };
+    });
+    const sessions: { id: string; userId: string; microcycleId: string; templateId: string; day: number; title: string }[] = [];
+    const exercises: { id: string; userId: string; sessionId: string; exerciseTemplateId: string; position: number; supersetId: number | null; restSeconds: number | null }[] = [];
+    const sets: ReturnType<ReturnType<typeof setRow>>[] = [];
+    body.routines.forEach((r, i) => {
+      const plan = raw.get(r.routineId)!.exercises!.map((e) => {
+        const template = catalog.get(e.exercise_template_id!)!;
+        return { template, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, weeks: generate(setsFromHevy(e), rules, template.type) };
+      });
+      weeks.forEach((week, w) => {
+        for (const d of r.days) {
+          const sessionId = randomUUID();
+          sessions.push({ id: sessionId, userId, microcycleId: week.id, templateId: templates[i].id, day: d, title: templates[i].name });
+          plan.forEach((e, position) => {
+            const exerciseId = randomUUID();
+            exercises.push({ id: exerciseId, userId, sessionId, exerciseTemplateId: e.template.id, position, supersetId: e.supersetId, restSeconds: e.restSeconds });
+            sets.push(...e.weeks[w].map(setRow(userId, exerciseId)));
+          });
+        }
+      });
+    });
+
+    await prisma.$transaction([
+      prisma.program.create({ data: { id: programId, userId, name: body.name.trim(), objective: body.objective?.trim() || null } }),
+      prisma.macrocycle.create({ data: { id: macrocycleId, userId, programId, objective: body.objective?.trim() ?? '', startDate: new Date(body.startDate), weeks: rules.length } }),
+      prisma.mesocycle.createMany({ data: blocks }),
+      prisma.microcycle.createMany({ data: weeks }),
+      prisma.routineTemplate.createMany({ data: templates }),
+      prisma.plannedSession.createMany({ data: sessions }),
+      prisma.plannedExercise.createMany({ data: exercises }),
+      prisma.plannedSet.createMany({ data: sets }),
+    ]);
+    return reply.code(201).send({ id: programId });
+  });
+
+  app.get<{ Params: { id: string } }>('/programs/:id', { schema: { params: idParams } }, async (req, reply) => {
+    const program = await findProgram(req.userId, req.params.id);
+    if (!program) return reply.code(404).send({ error: 'not_found' });
+    const [sessions, templates, publications] = await Promise.all([
+      prisma.plannedSession.findMany({
+        where: { template: { programId: program.id } },
+        orderBy: [{ day: 'asc' }, { title: 'asc' }],
+        select: { id: true, templateId: true, day: true, title: true, microcycle: { select: { weekIndex: true } }, exercises: { select: { sets: { select: { setType: true, rir: true } } } } },
+      }),
+      prisma.routineTemplate.findMany({
+        where: { programId: program.id },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true },
+      }),
+      prisma.publication.findMany({
+        where: { session: { template: { programId: program.id } }, status: { in: [...PUBLISHED] } },
+        select: { status: true, publishedAt: true, session: { select: { templateId: true, microcycle: { select: { weekIndex: true } } } } },
+      }),
+    ]);
+    return {
+      ...summary(program),
+      weeks: weekRules(blocksOf(program)).map((w) => {
+        const own = sessions.filter((s) => s.microcycle.weekIndex === w.week);
+        const work = own.flatMap((s) => s.exercises.flatMap((e) => e.sets)).filter(isWork);
+        const rirs = work.flatMap((s) => s.rir ?? []);
+        return {
+          week: w.week,
+          mesocycle: w.block,
+          deload: w.deload,
+          plannedSets: work.length,
+          rir: rirs.length ? { min: Math.min(...rirs), max: Math.max(...rirs) } : null,
+          sessions: own.map((s) => ({ id: s.id, routineId: s.templateId, day: s.day, title: s.title, exerciseCount: s.exercises.length })),
+        };
+      }),
+      routines: templates.map((t) => {
+        const sent = publications.find((p) => p.session.templateId === t.id);
+        return {
+          id: t.id,
+          title: t.name,
+          // Semana que tiene ahora la rutina en Hevy; `outdated`: el plan de esa semana cambió después de enviarla.
+          published: sent ? { week: sent.session.microcycle.weekIndex, at: sent.publishedAt, outdated: sent.status === 'OUTDATED' } : null,
+        };
+      }),
+    };
+  });
+
+  app.delete<{ Params: { id: string } }>('/programs/:id', { schema: { params: idParams } }, async (req, reply) => {
+    const { count } = await prisma.program.deleteMany({ where: { id: req.params.id, userId: req.userId } });
+    return count ? { deleted: true } : reply.code(404).send({ error: 'not_found' });
+  });
+
+  // Una sesión con la misma forma que una rutina de Hevy: la app la muestra con el mismo componente.
+  app.get<{ Params: { id: string; sessionId: string } }>('/programs/:id/sessions/:sessionId', { schema: { params: idParams } }, async (req, reply) => {
+    const session = await prisma.plannedSession.findFirst({
+      where: { id: req.params.sessionId, userId: req.userId, template: { programId: req.params.id } },
+      include: { microcycle: { select: { weekIndex: true } }, template: { select: { content: true } }, exercises: { orderBy: { position: 'asc' }, include: { exerciseTemplate: true, sets: { orderBy: { position: 'asc' } } } } },
+    });
+    if (!session) return reply.code(404).send({ error: 'not_found' });
+    const original = (session.template!.content as unknown as HevyRoutineRaw).exercises ?? [];
+    return {
+      id: session.id,
+      routineId: session.templateId,
+      title: session.title,
+      week: session.microcycle.weekIndex,
+      day: session.day,
+      exercises: session.exercises.map((e) => ({
+        index: e.position,
+        title: e.exerciseTemplate.title,
+        thumbnailUrl: (e.exerciseTemplate.raw as { thumbnail_url?: string | null }).thumbnail_url ?? null,
+        restSeconds: e.restSeconds,
+        supersetId: e.supersetId,
+        notes: (original[e.position]?.pinned_notes ?? []).map((n) => n.content),
+        sets: e.sets.map((s) => ({
+          index: s.position,
+          type: s.setType,
+          reps: s.repsMin === s.repsMax ? s.repsMin : null,
+          repRange: s.repsMin === s.repsMax ? null : { start: s.repsMin, end: s.repsMax },
+          weightKg: s.loadValue,
+          durationSeconds: s.durationSeconds,
+          distanceMeters: s.distanceMeters,
+          rpe: s.rpe,
+          rir: s.rir,
+        })),
+      })),
+    };
+  });
+
+  // Un ejercicio a lo largo de todo el programa: qué cambia cada semana.
+  type ExerciseParams = { id: string; routineId: string; position: number };
+  const EXERCISE = '/programs/:id/routines/:routineId/exercises/:position';
+
+  async function loadExercise(userId: string, p: ExerciseParams) {
+    const program = await findProgram(userId, p.id);
+    if (!program) return null;
+    const rows = await prisma.plannedExercise.findMany({
+      where: { position: p.position, session: { templateId: p.routineId, template: { programId: p.id } } },
+      include: { exerciseTemplate: { select: { title: true, type: true } }, sets: { orderBy: { position: 'asc' } }, session: { select: { title: true, microcycle: { select: { weekIndex: true } } } } },
+    });
+    if (!rows.length) return null;
+    const rules = weekRules(blocksOf(program));
+    // Una rutina con varios días tiene una fila igual por día: se lee una y se escriben todas.
+    const byWeek = rules.map((w) => rows.filter((r) => r.session.microcycle.weekIndex === w.week));
+    return { program: summary(program), rules, byWeek, type: rows[0].exerciseTemplate.type, title: rows[0].exerciseTemplate.title, routine: rows[0].session.title };
+  }
+
+  app.get<{ Params: ExerciseParams }>(EXERCISE, { schema: { params: idParams } }, async (req, reply) => {
+    const found = await loadExercise(req.userId, req.params);
+    if (!found) return reply.code(404).send({ error: 'not_found' });
+    return {
+      title: found.title,
+      routine: found.routine,
+      type: found.type,
+      startDate: found.program.startDate,
+      weeks: found.rules.map((w, i) => ({ week: w.week, mesocycle: found.program.mesocycles[w.block].name, deload: w.deload, ...summarize(found.byWeek[i][0].sets) })),
+    };
+  });
+
+  app.put<{ Params: ExerciseParams; Body: { weeks?: WeekEdit[]; fromWeek?: number; stepKg?: number } }>(EXERCISE, { schema: { params: idParams, body: editBody } }, async (req, reply) => {
+    const { weeks: edits, fromWeek, stepKg } = req.body;
+    if (edits?.some((e) => e.repsMin != null && e.repsMax != null && e.repsMin > e.repsMax)) return reply.code(400).send({ error: 'invalid_reps' });
+    const found = await loadExercise(req.userId, req.params);
+    if (!found) return reply.code(404).send({ error: 'not_found' });
+    const before: PlanSet[][] = found.byWeek.map((rows) => rows[0].sets);
+    const after = edits
+      ? before.map((sets, i) => edits.filter((e) => e.week === i + 1).reduce(applyEdit, sets))
+      : restep(before, found.rules, fromWeek!, stepKg!, found.type);
+    const changed = after.flatMap((sets, i) => (sets === before[i] ? [] : found.byWeek[i].map((row) => ({ row, sets }))));
+    await prisma.$transaction([
+      prisma.plannedSet.deleteMany({ where: { exerciseId: { in: changed.map((c) => c.row.id) } } }),
+      prisma.plannedSet.createMany({ data: changed.flatMap(({ row, sets }) => sets.map(setRow(req.userId, row.id))) }),
+      prisma.publication.updateMany({ where: { sessionId: { in: changed.map((c) => c.row.sessionId) }, status: 'SYNCED' }, data: { status: 'OUTDATED' } }),
+    ]);
+    return { updated: changed.length };
+  });
+
+  app.post<{ Params: { id: string }; Body: { week: number; overwrite?: string[] } }>(
+    '/programs/:id/publish',
+    { schema: { params: idParams, body: { type: 'object', required: ['week'], properties: { week: int(0, 128), overwrite: { type: 'array', maxItems: 14, items: uuid } } } } },
+    async (req, reply) => {
+      if (!(await findProgram(req.userId, req.params.id))) return reply.code(404).send({ error: 'not_found' });
+      try {
+        return { results: await publishWeek(req.userId, req.params.id, req.body.week, req.body.overwrite ?? []) };
+      } catch (err) {
+        if (err instanceof HevyDisconnected) return reply.code(401).send({ error: 'unauthorized' });
+        throw err;
+      }
+    },
+  );
+}

@@ -90,6 +90,7 @@ test('CORS: acepta el origen web configurado y rechaza otros', async () => {
       headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' },
     });
   assert.equal((await preflight('http://localhost:3010')).headers['access-control-allow-origin'], 'http://localhost:3010');
+  assert.match(String((await preflight('http://localhost:3010')).headers['access-control-allow-methods']), /PUT.*DELETE/);
   assert.equal((await preflight('http://evil.example')).headers['access-control-allow-origin'], undefined);
   await app.close();
 });

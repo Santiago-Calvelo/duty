@@ -29,13 +29,29 @@ export const retry = { max: 3, baseMs: 1000 };
 
 export class HevyRateLimited extends Error {}
 
-export async function hevyGet<T>(userId: string, path: string, query: Record<string, string | number> = {}): Promise<T> {
+export class HevyHttpError extends Error {
+  constructor(readonly status: number, path: string) {
+    super(`Hevy ${status} ${path}`);
+  }
+}
+
+export function hevyGet<T>(userId: string, path: string, query: Record<string, string | number> = {}): Promise<T> {
   const qs = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]));
+  return hevyRequest<T>(userId, `${path}?${qs}`);
+}
+
+export const hevyPut = <T>(userId: string, path: string, body: object) =>
+  hevyRequest<T>(userId, path, { method: 'PUT', body: JSON.stringify(body) });
+
+async function hevyRequest<T>(userId: string, path: string, init: { method?: string; body?: string } = {}): Promise<T> {
   let rejected: string | undefined;
   for (let attempt = 0; ; attempt++) {
     await acquire();
     const token = await getHevyAccessToken(userId, rejected);
-    const res = await fetch(`${API}${path}?${qs}`, { headers: { authorization: `Bearer ${token}` } });
+    const res = await fetch(`${API}${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${token}`, ...(init.body && { 'content-type': 'application/json' }) },
+    });
     if (res.ok) return (await res.json()) as T;
     // Token rechazado antes de vencer: el refresh distingue un acceso revocado de un fallo puntual.
     if (res.status === 401 && !rejected) {
@@ -48,6 +64,6 @@ export async function hevyGet<T>(userId: string, path: string, query: Record<str
       await sleep(after > 0 ? after * 1000 : retry.baseMs * 2 ** attempt);
       continue;
     }
-    throw new Error(`Hevy ${res.status} ${path}`);
+    throw new HevyHttpError(res.status, path);
   }
 }
