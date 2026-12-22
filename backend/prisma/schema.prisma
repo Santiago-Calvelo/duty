@@ -297,6 +297,8 @@ model ExerciseTemplate {
   title              String
   type               String?
   primaryMuscleGroup String?
+  // 1RM que escribió el usuario; sin él se estima desde la rutina. La sync con Hevy no lo toca.
+  oneRepMaxKg        Float?
   isCustom           Boolean  @default(false)
   raw                Json
   updatedAt          DateTime @updatedAt

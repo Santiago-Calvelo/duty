@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyEdit, bodyFromPlan, generate, restep, summarize, weekRules, type PlanSet, type Progression } from './plan';
+import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, summarize, weekRules, type PlanSet, type Progression } from './plan';
 
-const rules: Progression = { stepKg: 2.5, rirStart: 3, rirEnd: 1, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
+const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
 const base = [set({ setType: 'warmup', loadValue: 30 }), set(), set(), set({ loadValue: 50 }), set({ loadValue: 50 })];
 const weeks = weekRules([
@@ -12,7 +12,7 @@ const weeks = weekRules([
 const tops = (plan: PlanSet[][]) => plan.map((s) => summarize(s).kg);
 
 test('sube el peso cada semana, baja el RIR, descarga y el bloque siguiente continúa', () => {
-  const plan = generate(base, weeks, 'weight_reps');
+  const plan = generate(base, weeks, 'weight_reps', null);
   assert.deepEqual(tops(plan), [60, 62.5, 65, 58.5, 70, 75]);
   assert.deepEqual(plan.map((s) => summarize(s).rir), [3, 2, 1, 3, 3, 1]);
   assert.deepEqual(plan.map((s) => summarize(s).sets), [4, 4, 4, 2, 4, 4]);
@@ -21,14 +21,14 @@ test('sube el peso cada semana, baja el RIR, descarga y el bloque siguiente cont
 });
 
 test('ejercicios asistidos: progresar es quitar ayuda; sin peso, no se inventa', () => {
-  assert.deepEqual(tops(generate([set({ loadValue: 20 })], weeks, 'bodyweight_assisted_reps')), [20, 17.5, 15, 16.5, 10, 5]);
-  assert.deepEqual(tops(generate([set({ loadValue: null })], weeks, 'reps_only')), Array(6).fill(null));
-  const [plank] = generate([set({ repsMin: null, repsMax: null, loadValue: null, durationSeconds: 60 })], weeks, 'duration');
+  assert.deepEqual(tops(generate([set({ loadValue: 20 })], weeks, 'bodyweight_assisted_reps', null)), [20, 17.5, 15, 16.5, 10, 5]);
+  assert.deepEqual(tops(generate([set({ loadValue: null })], weeks, 'reps_only', null)), Array(6).fill(null));
+  const [plank] = generate([set({ repsMin: null, repsMax: null, loadValue: null, durationSeconds: 60 })], weeks, 'duration', null);
   assert.equal(plank[0].rir, null);
 });
 
 test('cambiar el incremento no toca las semanas anteriores', () => {
-  const plan = generate(base, weeks, 'weight_reps');
+  const plan = generate(base, weeks, 'weight_reps', null);
   assert.deepEqual(tops(restep(plan, weeks, 2, 1, 'weight_reps')), [60, 62.5, 63.5, 57, 64.5, 65.5]);
   assert.deepEqual(tops(restep(plan, weeks, 4, 1, 'weight_reps')), [60, 62.5, 65, 58.5, 66, 67]);
 });
@@ -48,4 +48,32 @@ test('a Hevy viajan reps fijas o rango, con las notas del usuario y sin añadir 
   assert.deepEqual(e.pinned_notes, [{ content: 'Codos adentro' }]);
   assert.deepEqual([e.sets[0].reps, e.sets[0].rep_range], [null, { start: 6, end: 8 }]);
   assert.deepEqual([e.sets[1].reps, e.sets[1].rep_range], [5, null]);
+});
+
+const reps = (plan: PlanSet[][]) => plan.map((s) => [summarize(s).repsMin, summarize(s).repsMax]);
+
+test('por reps: suman cada semana y, al subir el peso, vuelven al inicio', () => {
+  const w = weekRules([{ weeks: 6, progression: { ...rules, mode: 'reps' } }, { weeks: 1, progression: { ...rules, deload: false } }]);
+  const plan = generate(base, w, 'weight_reps', null);
+  assert.deepEqual(tops(plan), [60, 60, 60, 62.5, 62.5, 56.5, 65]);
+  assert.deepEqual(reps(plan), [[6, 8], [7, 9], [8, 10], [6, 8], [7, 9], [6, 8], [6, 8]]);
+  assert.equal(plan[1][0].repsMin, 6); // el calentamiento no cambia
+  // Cambiar el incremento respeta cuándo sube el peso.
+  assert.deepEqual(tops(restep(plan, w, 1, 5, 'weight_reps')), [60, 60, 60, 65, 65, 58.5, 70]);
+  // Sin peso que subir, las reps no vuelven atrás.
+  assert.deepEqual(reps(generate([set({ loadValue: null, repsMin: 10, repsMax: 10 })], w, 'reps_only', null)).map(([n]) => n), [10, 11, 12, 13, 14, 14, 14]);
+});
+
+test('por % de 1RM: el peso sale del máximo y cambiarlo recalcula solo lo que falta', () => {
+  const w = weekRules([{ weeks: 4, progression: { ...rules, mode: 'percent' } }, { weeks: 1, progression: { ...rules, deload: false } }]);
+  assert.equal(estimateOneRepMax(base, 'weight_reps'), 76);
+  assert.equal(estimateOneRepMax([set({ repsMin: 1, repsMax: 1, loadValue: 100 })], 'weight_reps'), 100);
+  assert.equal(estimateOneRepMax(base, 'bodyweight_assisted_reps'), null);
+  const plan = generate(base, w, 'weight_reps', 100);
+  assert.deepEqual(tops(plan), [70, 75, 80, 72, 82.5]);
+  assert.deepEqual(plan[0].map((s) => s.loadValue), [30, 70, 70, 60, 60]); // los back-offs conservan la diferencia
+  assert.deepEqual(tops(repercent(plan, w, 2, 120)), [70, 90, 96, 86.5, 82.5]);
+  assert.deepEqual(tops(restep(plan, w, 1, 5, 'weight_reps')), [70, 75, 80, 72, 85]);
+  // Donde no hay 1RM, el peso de la rutina se mantiene.
+  assert.deepEqual(tops(generate([set({ loadValue: 20 })], w, 'bodyweight_assisted_reps', null)), [20, 20, 20, 22, 17.5]);
 });

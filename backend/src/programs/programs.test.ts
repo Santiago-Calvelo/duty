@@ -162,7 +162,7 @@ test('editar un ejercicio cambia todos sus días y marca la semana enviada como 
   const url = `/programs/${id}/routines/${push.id}/exercises/0`;
   assert.equal((await call('PUT', url, { weeks: [{ week: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 }] })).body.updated, 2);
   const { weeks } = (await call('GET', url)).body;
-  assert.deepEqual(weeks[1], { week: 2, mesocycle: 'Accumulation', deload: false, sets: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 });
+  assert.deepEqual(weeks[1], { week: 2, mesocycle: 'Accumulation', deload: false, mode: 'weight', raise: true, sets: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 });
   assert.equal(weeks[2].kg, 85);
   const detail = (await call('GET', `/programs/${id}`)).body;
   assert.equal(detail.routines.find((r: any) => r.id === push.id).published.outdated, true);
@@ -205,6 +205,21 @@ test('la semana 0 devuelve las rutinas originales, y después se puede volver a 
   assert.deepEqual(remote.push.exercises[0].pinned_notes.map((x: any) => x.content), ['Elbows tucked']);
   assert.equal((await call('GET', `/programs/${id}`)).body.routines[0].published, null);
   assert.deepEqual(statuses(await publish(1)), { Pull: 'synced', Push: 'synced' });
+});
+
+test('por % de 1RM: se estima desde la rutina y el del usuario vale para todas las rutinas', async () => {
+  const p = payload();
+  const { body } = await call('POST', '/programs', { ...p, mesocycles: [{ name: 'Peak', weeks: 3, progression: { ...progression, mode: 'percent', deload: false } }] });
+  const { routines } = (await call('GET', `/programs/${body.id}`)).body;
+  const url = (i: number, position = 0) => `/programs/${body.id}/routines/${routines[i].id}/exercises/${position}`;
+  const kg = async (i: number) => (await call('GET', url(i))).body.weeks.map((w: any) => w.kg);
+  assert.deepEqual((await call('GET', url(0))).body.oneRepMax, { kg: 101.5, estimated: true });
+  assert.deepEqual(await kg(0), [71, 76, 81]);
+  assert.equal((await call('PUT', url(0), { fromWeek: 2, oneRepMaxKg: 120 })).status, 200);
+  assert.deepEqual((await call('GET', url(1))).body.oneRepMax, { kg: 120, estimated: false });
+  assert.deepEqual([await kg(0), await kg(1)], [[71, 90, 96], [71, 90, 96]]);
+  assert.equal((await call('PUT', url(0, 1), { fromWeek: 1, oneRepMaxKg: 120 })).body.error, 'no_one_rep_max');
+  await call('DELETE', `/programs/${body.id}`);
 });
 
 test('un programa del tamaño máximo cabe en una petición', async () => {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, Pressable, Switch, View } from 'react-native';
 
 import { ApiError, UnauthorizedError } from '@/api/client';
-import { createProgram, type NewMesocycle } from '@/api/programs';
+import { createProgram, type NewMesocycle, type ProgressionMode } from '@/api/programs';
 import { useAuth } from '@/auth/auth-context';
 import { AppHeader } from '@/components/ui/app-header';
 import { AppText } from '@/components/ui/app-text';
@@ -23,7 +23,12 @@ interface BlockDraft {
   key: number;
   name: string;
   weeks: string;
+  mode: ProgressionMode;
   stepKg: string;
+  stepReps: string;
+  stepWeeks: string;
+  pctStart: string;
+  pctEnd: string;
   rirStart: string;
   rirEnd: string;
   deload: boolean;
@@ -32,10 +37,21 @@ interface BlockDraft {
 }
 
 // Punto de partida editable, no una recomendación (RN-18).
-const newBlock = (key: number): BlockDraft => ({ key, name: '', weeks: '4', stepKg: '2.5', rirStart: '3', rirEnd: '1', deload: true, deloadLoadPct: '10', deloadSetsPct: '50' });
+const newBlock = (key: number): BlockDraft => ({ key, name: '', weeks: '4', mode: 'weight', stepKg: '2.5', stepReps: '1', stepWeeks: '2', pctStart: '70', pctEnd: '80', rirStart: '3', rirEnd: '1', deload: true, deloadLoadPct: '10', deloadSetsPct: '50' });
+
+const MODES = [
+  { value: 'weight', label: 'Weight' },
+  { value: 'reps', label: 'Reps' },
+  { value: 'percent', label: '% of 1RM' },
+] as const;
+const MODE_HELP: Record<ProgressionMode, string> = {
+  weight: 'The weight goes up every week.',
+  reps: 'Reps go up every week. Then the weight goes up and the reps start again.',
+  percent: 'The weight is a percentage of your 1RM. Duty estimates it from each routine, and you can enter yours in each exercise. Exercises without a 1RM keep their weight.',
+};
 
 // Más de 8 semanas no caben en el gráfico de un mesociclo.
-const LIMITS = { weeks: [1, 8, true], stepKg: [0, 50, false], rirStart: [0, 10, true], rirEnd: [0, 10, true], deloadLoadPct: [0, 90, false], deloadSetsPct: [0, 90, false] } as const;
+const LIMITS = { weeks: [1, 8, true], stepKg: [0, 50, false], stepReps: [1, 10, true], stepWeeks: [1, 8, true], pctStart: [30, 100, false], pctEnd: [30, 100, false], rirStart: [0, 10, true], rirEnd: [0, 10, true], deloadLoadPct: [0, 90, false], deloadSetsPct: [0, 90, false] } as const;
 type NumericField = keyof typeof LIMITS;
 
 function valueOf(block: BlockDraft, field: NumericField): number | null {
@@ -49,7 +65,7 @@ function toMesocycle(b: BlockDraft): NewMesocycle | null {
   const n = Object.fromEntries((Object.keys(LIMITS) as NumericField[]).map((f) => [f, valueOf(b, f)])) as Record<NumericField, number | null>;
   if (!b.name.trim() || Object.values(n).includes(null)) return null;
   const { weeks, ...rules } = n as Record<NumericField, number>;
-  return { name: b.name.trim(), weeks, progression: { ...rules, deload: b.deload } };
+  return { name: b.name.trim(), weeks, progression: { ...rules, mode: b.mode, deload: b.deload } };
 }
 
 // En web el color del botón encendido va aparte; sin él es verde.
@@ -151,8 +167,29 @@ function BlockCard({ index, block, onChange, onRemove }: BlockCardProps) {
       <TextField label="Name" value={block.name} onChangeText={(name) => onChange({ name })} maxLength={80} placeholder={index === 0 ? 'Accumulation' : 'Intensification'} />
       <View style={styles.pair}>
         {field('weeks', 'Weeks')}
-        {field('stepKg', 'Kg added per week')}
+        {block.mode === 'weight' ? field('stepKg', 'Kg added per week') : block.mode === 'reps' ? field('stepReps', 'Reps added per week') : <View style={styles.flex} />}
       </View>
+      <View style={styles.field}>
+        <AppText variant="secondary" color="textMuted">
+          Progress by
+        </AppText>
+        <SegmentedControl options={MODES} value={block.mode} onChange={(mode) => onChange({ mode })} accessibilityLabel={`Mesocycle ${index + 1}, progress by`} />
+        <AppText variant="secondary" color="textMuted">
+          {MODE_HELP[block.mode]}
+        </AppText>
+      </View>
+      {block.mode === 'reps' ? (
+        <View style={styles.pair}>
+          {field('stepWeeks', 'Weeks at each weight')}
+          {field('stepKg', 'Kg added then')}
+        </View>
+      ) : null}
+      {block.mode === 'percent' ? (
+        <View style={styles.pair}>
+          {field('pctStart', '% of 1RM, first week')}
+          {field('pctEnd', '% of 1RM, last week')}
+        </View>
+      ) : null}
       <View style={styles.pair}>
         {field('rirStart', 'RIR, first week')}
         {field('rirEnd', 'RIR, last week')}

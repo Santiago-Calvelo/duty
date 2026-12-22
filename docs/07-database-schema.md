@@ -48,7 +48,7 @@ El refresh token de Hevy es de un solo uso: el refresh se serializa por usuario 
 
 | Tabla | Columnas relevantes |
 |---|---|
-| `exercise_template` | `hevy_id` **UNIQUE por usuario**, `title`, `type`, `primary_muscle_group`, `is_custom`, `raw jsonb` (caché de Hevy) |
+| `exercise_template` | `hevy_id` **UNIQUE por usuario**, `title`, `type`, `primary_muscle_group`, `one_rep_max_kg NULL` (lo escribe el usuario; la sync no lo toca), `is_custom`, `raw jsonb` (caché de Hevy) |
 
 ### Rutinas de Hevy (solo lectura)
 

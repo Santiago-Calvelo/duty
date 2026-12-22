@@ -84,9 +84,10 @@ No confundir carga nula, desconocida o no aplicable (por ejemplo, ejercicios bas
 | Método | Comportamiento |
 |---|---|
 | Manual | El usuario ajusta prescripciones semana a semana. |
-| Lineal | Propone incrementar carga con un valor configurado. |
-| Doble progresión | Propone aumentar repeticiones y luego carga cuando se alcanza el criterio configurado. |
-| De volumen | Propone aumentar series según regla configurada. |
+| Por peso (lineal) | Propone incrementar carga con un valor configurado cada semana. |
+| Por reps (doble progresión) | Suma repeticiones cada semana y, cada cierto número de semanas configurado, sube la carga y las repeticiones vuelven al inicio. |
+| Por % de 1RM | La carga de cada semana es un porcentaje del 1RM, que el usuario escribe o DUTY estima desde la rutina (fórmula de Epley). Solo en ejercicios de peso y repeticiones. |
+| De volumen | Propone aumentar series según regla configurada. Sin implementar. |
 
 Ejemplo matemático: carga inicial de 60 kg e incremento de 2,5 kg semanal genera 60; 62,5; 65; 67,5; 70 kg para cinco semanas. No constituye recomendación de carga ni garantía de que sea apropiada.
 

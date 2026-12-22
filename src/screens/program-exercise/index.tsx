@@ -77,7 +77,8 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
   const { signOut } = useAuth();
   const [draft, setDraft] = useState<Draft>({});
   const [step, setStep] = useState('');
-  const [busy, setBusy] = useState<'weeks' | 'step' | null>(null);
+  const [max, setMax] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'weeks' | 'step' | 'max' | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   const current = programToday(plan.startDate, new Date()).week;
@@ -96,13 +97,19 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
     if (changed.length) edits.push(Object.assign({ week: w.week }, ...parsed));
   }
   const stepKg = parseNumber(step);
+  const { oneRepMax } = plan;
+  const maxText = max ?? (oneRepMax ? String(oneRepMax.kg) : '');
+  const maxKg = parseNumber(maxText);
+  const maxValid = maxKg != null && maxKg >= 1 && maxKg <= 1000;
+  const percent = plan.weeks.some((w) => w.mode === 'percent' && w.week >= from);
 
-  const run = async (kind: 'weeks' | 'step', body: Parameters<typeof save>[0], done: string) => {
+  const run = async (kind: 'weeks' | 'step' | 'max', body: Parameters<typeof save>[0], done: string) => {
     setBusy(kind);
     setMessage(null);
     try {
       await save(body);
       setDraft({});
+      setMax(null);
       setMessage({ text: done, error: false });
     } catch (err) {
       if (err instanceof UnauthorizedError) signOut();
@@ -114,11 +121,29 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
 
   return (
     <>
-      {hasLoad && from < plan.weeks.length ? (
+      {oneRepMax ? (
         <Surface style={styles.card}>
-          <SectionHeader title={assisted ? 'Weekly reduction of assistance' : 'Weekly increase'} subtitle={`Recalculates the weights after week ${from}. Deload weeks stay lighter.`} />
+          <SectionHeader
+            title={oneRepMax.estimated ? 'Estimated 1RM' : 'Your 1RM'}
+            subtitle={`${oneRepMax.estimated ? 'Calculated from your routine. Enter yours if you know it.' : 'Used wherever you train this exercise.'}${percent ? ` Saving recalculates the % weeks from week ${from}.` : ''}`}
+          />
           <View style={styles.step}>
-            <TextField label="Kg per week" value={step} onChangeText={setStep} inputMode="decimal" placeholder="2.5" invalid={stepKg === undefined || (stepKg ?? 0) > 50} style={styles.flex} />
+            <TextField label="1RM, kg" value={maxText} onChangeText={setMax} inputMode="decimal" selectTextOnFocus invalid={!maxValid} style={styles.flex} />
+            <Button
+              label="Save 1RM"
+              variant="secondary"
+              loading={busy === 'max'}
+              disabled={busy != null || edits.length > 0 || !maxValid || (maxKg === oneRepMax.kg && !oneRepMax.estimated)}
+              onPress={() => run('max', { fromWeek: from, oneRepMaxKg: maxKg! }, percent ? 'Weights recalculated.' : '1RM saved.')}
+            />
+          </View>
+        </Surface>
+      ) : null}
+      {hasLoad && plan.weeks.some((w) => w.raise && w.week > from) ? (
+        <Surface style={styles.card}>
+          <SectionHeader title={assisted ? 'Reduction of assistance' : 'Weight increase'} subtitle={`Recalculates the weights after week ${from}. Deload weeks stay lighter.`} />
+          <View style={styles.step}>
+            <TextField label="Kg per increase" value={step} onChangeText={setStep} inputMode="decimal" placeholder="2.5" invalid={stepKg === undefined || (stepKg ?? 0) > 50} style={styles.flex} />
             <Button
               label="Apply"
               variant="secondary"
@@ -131,7 +156,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
       ) : null}
 
       <Surface style={styles.card}>
-        <SectionHeader title="Week by week" subtitle={hasLoad ? 'Weight of the heaviest work set. The others move by the same amount.' : 'Work sets only.'} />
+        <SectionHeader title="Week by week" subtitle={`${hasLoad ? 'Weight of the heaviest work set. The others move by the same amount.' : 'Work sets only.'}${oneRepMax ? ' The % is of your 1RM.' : ''}`} />
         <View style={styles.row} aria-hidden>
           <View style={styles.week} />
           {columns.map((c) => (
@@ -152,6 +177,11 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
                 <AppText variant="dataStrong" color={w.week === current ? 'highlight' : 'textPrimary'}>
                   {weekAxisLabel(w.week)}
                 </AppText>
+                {oneRepMax && w.kg != null ? (
+                  <AppText variant="secondary" color="textMuted" style={styles.tag} accessibilityLabel={`${Math.round((w.kg / oneRepMax.kg) * 100)}% of 1RM`}>
+                    {`${Math.round((w.kg / oneRepMax.kg) * 100)}%`}
+                  </AppText>
+                ) : null}
                 {w.deload || w.week === current ? (
                   <AppText variant="secondary" color="textMuted" style={styles.tag}>
                     {w.deload ? 'Deload' : 'Now'}

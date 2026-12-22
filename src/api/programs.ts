@@ -21,10 +21,12 @@ export interface ProgramDetail extends ProgramSummary {
   routines: { id: string; title: string; published: { week: number; outdated: boolean } | null }[];
 }
 
+export type ProgressionMode = 'weight' | 'reps' | 'percent';
+
 export interface NewMesocycle {
   name: string;
   weeks: number;
-  progression: { stepKg: number; rirStart: number; rirEnd: number; deload: boolean; deloadLoadPct: number; deloadSetsPct: number };
+  progression: { mode: ProgressionMode; stepKg: number; stepReps: number; stepWeeks: number; pctStart: number; pctEnd: number; rirStart: number; rirEnd: number; deload: boolean; deloadLoadPct: number; deloadSetsPct: number };
 }
 
 export interface NewProgram {
@@ -46,6 +48,9 @@ export interface ExerciseWeek {
   week: number;
   mesocycle: string;
   deload: boolean;
+  mode: ProgressionMode;
+  /** El peso sube esta semana. */
+  raise: boolean;
   sets: number;
   kg: number | null;
   repsMin: number | null;
@@ -59,6 +64,8 @@ export interface ExercisePlan {
   /** Tipo de ejercicio de Hevy (`weight_reps`, `duration`…). */
   type: string | null;
   startDate: string;
+  /** `estimated`: calculado desde la rutina; el usuario no escribió el suyo. `null`: no aplica a este ejercicio. */
+  oneRepMax: { kg: number; estimated: boolean } | null;
   weeks: ExerciseWeek[];
 }
 
@@ -80,7 +87,7 @@ export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', 
 export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
 export const getSession = (id: string, sessionId: string) => api<SessionDetail>(`${program(id)}/sessions/${encodeURIComponent(sessionId)}`);
 export const getExercise = (id: string, routineId: string, position: number) => api<ExercisePlan>(exercise(id, routineId, position));
-export const editExercise = (id: string, routineId: string, position: number, body: { weeks: WeekEdit[] } | { fromWeek: number; stepKg: number }) =>
+export const editExercise = (id: string, routineId: string, position: number, body: { weeks: WeekEdit[] } | { fromWeek: number; stepKg: number } | { fromWeek: number; oneRepMaxKg: number }) =>
   send<unknown>('PUT', exercise(id, routineId, position), body);
 /** Lleva una semana a Hevy (0 = las rutinas originales). `overwrite`: rutinas que se reemplazan aunque hayan cambiado allí. */
 export const publishWeek = (id: string, week: number, overwrite: string[] = []) =>

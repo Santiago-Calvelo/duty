@@ -37,7 +37,7 @@ export function ProgramsScreen() {
       ))}
       {programs?.length ? create : null}
       {programs?.length === 0 ? (
-        <UnavailableState icon="layers" title="Plan your training weeks" message="Choose your Hevy routines, set the blocks and decide when weight and RIR change. Duty updates the routines in Hevy each week." action={create} />
+        <UnavailableState icon="layers" title="Plan your training weeks" message="Choose your Hevy routines, set the blocks and decide when weight, reps and RIR change. Duty updates the routines in Hevy each week." action={create} />
       ) : null}
       {failed && !programs ? <UnavailableState icon="info" title="Could not reach the server" message="Check your connection and open this tab again." /> : null}
     </Screen>
