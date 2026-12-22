@@ -1,4 +1,4 @@
-import type { ProgramDetail, ProgramSummary } from '@/api/programs';
+import type { ProgramDetail, ProgramSummary, WeekExercise } from '@/api/programs';
 
 import type { Program } from './types.ts';
 
@@ -114,3 +114,29 @@ export const formatReps = (min: number | null, max: number | null) => (min == nu
 
 /** Reps de los sets de una semana: `8`, `6-8` o, si cambian de un set a otro, `10/8/6`. */
 export const formatSetReps = (sets: { min: number | null; max: number | null }[]) => [...new Set(sets.map((s) => formatReps(s.min, s.max)))].filter(Boolean).join('/');
+
+// ---------- Cambios de una semana ----------
+
+const setsText = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`;
+
+/** Lo que cambia en Hevy respecto a la semana anterior: `80 → 82.5 kg`, `+1 rep`, `4 → 2 sets`. `null`: sigue igual. */
+export function weekChange(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps' | 'previous'>): string | null {
+  const { previous: was } = e;
+  if (e.kg !== was.kg) return was.kg == null || e.kg == null ? `${e.kg ?? 0} kg` : `${was.kg} → ${e.kg} kg`;
+  const [from, to] = [formatSetReps(was.setReps), formatSetReps(e.setReps)];
+  if (from !== to) {
+    const by = e.setReps.flatMap((r, i) => [(r.min ?? 0) - (was.setReps[i]?.min ?? 0), (r.max ?? 0) - (was.setReps[i]?.max ?? 0)]);
+    const same = e.setReps.length <= was.setReps.length && by.every((n) => n === by[0]);
+    return same ? `${by[0] > 0 ? '+' : '−'}${Math.abs(by[0])} ${Math.abs(by[0]) === 1 ? 'rep' : 'reps'}` : `${from || '0'} → ${to || '0'} reps`;
+  }
+  return e.sets === was.sets ? null : `${was.sets} → ${setsText(e.sets)}`;
+}
+
+/** `4 sets · 82.5 kg · 6-8 reps`, con lo que tenga el ejercicio. */
+export function prescription(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps'>): string {
+  const reps = formatSetReps(e.setReps);
+  return [setsText(e.sets), e.kg == null ? null : `${e.kg} kg`, reps && `${reps} reps`].filter(Boolean).join(' · ');
+}
+
+/** El siguiente múltiplo de `step` hacia arriba o abajo: de 44 a 45, no a 46.5. */
+export const nextLoad = (kg: number, step: number, dir: 1 | -1) => Math.max(0, (dir > 0 ? Math.floor(kg / step) + 1 : Math.ceil(kg / step) - 1) * step);

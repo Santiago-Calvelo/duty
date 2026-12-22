@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatSetReps, mondayOf, parseNumber, parseReps, pendingRoutines, pickActive, programContext, programToday, toProgram } from './program.ts';
+import { formatSetReps, mondayOf, nextLoad, parseNumber, parseReps, pendingRoutines, pickActive, prescription, programContext, programToday, toProgram, weekChange } from './program.ts';
 
 const summary = (id: string, startDate: string, weeks = 4) => ({ id, name: id, objective: null, startDate, mesocycles: [{ name: 'A', weeks }, { name: 'B', weeks: 1 }] });
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
@@ -77,4 +77,21 @@ test('campos: coma decimal, rangos y valores inválidos', () => {
   assert.deepEqual(parseReps('5'), { min: 5, max: 5 });
   assert.equal(parseReps('8-6'), undefined);
   assert.equal(parseReps(''), null);
+});
+
+test('weekChange: solo lo que cambia en Hevy', () => {
+  const w = (sets: number, kg: number | null, min: number | null, max = min) => ({ sets, kg, rir: null, setReps: Array(sets).fill({ min, max }) });
+  const change = (now: ReturnType<typeof w>, previous: ReturnType<typeof w>) => weekChange({ ...now, previous });
+  assert.equal(change(w(4, 82.5, 6, 8), w(4, 80, 6, 8)), '80 → 82.5 kg');
+  assert.equal(change(w(4, 10, 14, 17), w(4, 10, 13, 16)), '+1 rep');
+  assert.equal(change(w(4, 10, 12), w(4, 10, 16)), '−4 reps');
+  assert.equal(change(w(4, 10, 6, 8), w(4, 10, 8)), '8 → 6-8 reps');
+  assert.equal(change(w(2, 10, 8), w(4, 10, 8)), '4 → 2 sets');
+  assert.equal(change({ ...w(4, 10, 8), rir: 1 } as never, w(4, 10, 8)), null); // el RIR no viaja a Hevy
+  assert.equal(change(w(3, null, null), w(3, null, null)), null);
+  assert.equal(prescription(w(1, null, 8)), '1 set · 8 reps');
+});
+
+test('nextLoad: va al múltiplo siguiente, sin bajar de cero', () => {
+  assert.deepEqual([nextLoad(44, 2.5, 1), nextLoad(44, 2.5, -1), nextLoad(45, 2.5, 1), nextLoad(1, 2.5, -1), nextLoad(10, 1.25, 1)], [45, 42.5, 47.5, 0, 11.25]);
 });

@@ -18,7 +18,7 @@ import { SessionsSection } from './sessions-section';
 import { WeeksSection } from './weeks-section';
 
 const SECTIONS: readonly SegmentOption<ProgramSection>[] = [
-  { value: 'overview', label: 'Overview' },
+  { value: 'overview', label: 'This week' },
   { value: 'weeks', label: 'Weeks' },
   { value: 'sessions', label: 'Sessions' },
 ];
@@ -58,7 +58,7 @@ export function ProgramDetailScreen({ programId, initialSection }: ProgramDetail
     <Screen includeBottomInset header={<AppHeader variant="detail" title={program.name} subtitle={programContext(program, new Date(), formatShortDate)} onBack={goBack} />}>
       <SegmentedControl options={SECTIONS} value={section} onChange={setSection} accessibilityLabel="Program section" />
       <FadeIn transitionKey={section}>
-        {section === 'overview' ? <OverviewSection program={program} onChanged={reload} onDeleted={goBack} /> : null}
+        {section === 'overview' ? <OverviewSection program={program} onChanged={reload} onDeleted={goBack} onSeeWeeks={() => setSection('weeks')} /> : null}
         {section === 'weeks' ? (
           <WeeksSection
             program={program}

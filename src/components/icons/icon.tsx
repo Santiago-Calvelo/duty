@@ -27,11 +27,11 @@ const FILE = {
   profile: 'profile',
 } as const satisfies Record<string, string>;
 
-/** Único icono que el kit no incluye (variación nula); mismo estilo que el kit. */
-const MINUS_XML =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+/** Iconos que el kit no incluye; mismo estilo que el kit. */
+const drawn = (d: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+const DRAWN = { minus: drawn('M6 12h12'), plus: drawn('M6 12h12M12 6v12') };
 
-export type IconName = keyof typeof FILE | 'minus';
+export type IconName = keyof typeof FILE | keyof typeof DRAWN;
 
 export interface IconProps {
   name: IconName;
@@ -45,7 +45,7 @@ export interface IconProps {
 /** Decorativo por defecto: la etiqueta accesible la lleva el control o el texto contiguo. */
 export function Icon({ name, size = 24, color, filled = false }: IconProps) {
   const theme = useTheme();
-  const xml = name === 'minus' ? MINUS_XML : SVG[`icons/${filled && name === 'home' ? 'home-active' : FILE[name]}` as SvgKey].xml;
+  const xml = name === 'minus' || name === 'plus' ? DRAWN[name] : SVG[`icons/${filled && name === 'home' ? 'home-active' : FILE[name]}` as SvgKey].xml;
   // position relative: en web los rellenos absolutos de las superficies se pintarían encima del icono.
   return <SvgXml xml={xml} width={size} height={size} color={color ?? theme.colors.textPrimary} style={{ position: 'relative' }} aria-hidden />;
 }

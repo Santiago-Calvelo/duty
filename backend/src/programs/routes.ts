@@ -4,7 +4,7 @@ import { HevyDisconnected } from '../auth/hevy';
 import { requireSession } from '../auth/session';
 import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
-import { applyEdit, estimateOneRepMax, generate, raises, repercent, restep, setsByMuscle, setsFromHevy, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule } from './plan';
+import { applyEdit, estimateOneRepMax, generate, plate, raises, repercent, restep, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
@@ -71,11 +71,16 @@ interface CreateBody {
 
 const editBody = {
   type: 'object',
-  oneOf: [{ required: ['weeks'] }, { required: ['fromWeek', 'stepKg'] }, { required: ['fromWeek', 'oneRepMaxKg'] }],
+  oneOf: [{ required: ['weeks'] }, { required: ['fromWeek', 'stepKg'] }, { required: ['fromWeek', 'oneRepMaxKg'] }, { required: ['shift'] }],
   properties: {
     fromWeek: int(1, 128),
     stepKg: num(1.25, 50),
     oneRepMaxKg: num(1, 1000),
+    shift: {
+      type: 'object',
+      required: ['week', 'onward', 'kg', 'reps', 'sets'],
+      properties: { week: int(1, 128), onward: { type: 'boolean' }, kg: num(-1000, 1000), reps: int(-500, 500), sets: int(-20, 20) },
+    },
     weeks: {
       type: 'array',
       maxItems: 128,
@@ -89,6 +94,8 @@ const editBody = {
 } as const;
 
 const idParams = { type: 'object', properties: { id: uuid, sessionId: uuid, routineId: uuid, position: int(0, 200) } } as const;
+
+const weekParams = { type: 'object', properties: { id: uuid, week: int(1, 128) } } as const;
 
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 const withBlocks = { macrocycles: { include: { mesocycles: { orderBy: { ordinal: 'asc' } } } } } as const;
@@ -259,6 +266,39 @@ export async function programRoutes(app: FastifyInstance) {
     return count ? { deleted: true } : reply.code(404).send({ error: 'not_found' });
   });
 
+  // Una semana de un vistazo: cada ejercicio con lo que tenía antes (la semana anterior o, en la primera, la rutina original).
+  app.get<{ Params: { id: string; week: number } }>('/programs/:id/weeks/:week', { schema: { params: weekParams } }, async (req, reply) => {
+    const { id, week } = req.params;
+    const program = await findProgram(req.userId, id);
+    const rule = program && weekRules(blocksOf(program)).find((w) => w.week === week);
+    if (!rule) return reply.code(404).send({ error: 'not_found' });
+    const sessions = await prisma.plannedSession.findMany({
+      where: { template: { programId: id }, microcycle: { weekIndex: { in: [week - 1, week] } } },
+      orderBy: [{ day: 'asc' }, { title: 'asc' }],
+      include: { microcycle: { select: { weekIndex: true } }, template: { select: { content: true } }, exercises: { orderBy: { position: 'asc' }, include: { exerciseTemplate: { select: { title: true } }, sets: { orderBy: { position: 'asc' } } } } },
+    });
+    // Los días de una misma rutina son iguales: se muestra una vez.
+    const now = sessions.filter((s) => s.microcycle.weekIndex === week);
+    const routines = [...new Map(now.map((s) => [s.templateId, s])).values()];
+    return {
+      week,
+      stepKg: plate(rule.rules),
+      exercises: routines.flatMap((s) => {
+        const last = sessions.find((p) => p.templateId === s.templateId && p.microcycle.weekIndex === week - 1);
+        const original = (s.template!.content as unknown as HevyRoutineRaw).exercises ?? [];
+        return s.exercises.map((e, i) => ({
+          routineId: s.templateId,
+          position: e.position,
+          title: e.exerciseTemplate.title,
+          routine: s.title,
+          days: now.filter((d) => d.templateId === s.templateId).map((d) => d.day),
+          ...summarize(e.sets),
+          previous: summarize(last ? last.exercises[i].sets : setsFromHevy(original[e.position])),
+        }));
+      }),
+    };
+  });
+
   // Una sesión con la misma forma que una rutina de Hevy: la app la muestra con el mismo componente.
   app.get<{ Params: { id: string; sessionId: string } }>('/programs/:id/sessions/:sessionId', { schema: { params: idParams } }, async (req, reply) => {
     const session = await prisma.plannedSession.findFirst({
@@ -331,8 +371,8 @@ export async function programRoutes(app: FastifyInstance) {
     };
   });
 
-  app.put<{ Params: ExerciseParams; Body: { weeks?: WeekEdit[]; fromWeek?: number; stepKg?: number; oneRepMaxKg?: number } }>(EXERCISE, { schema: { params: idParams, body: editBody } }, async (req, reply) => {
-    const { weeks: edits, fromWeek, stepKg, oneRepMaxKg } = req.body;
+  app.put<{ Params: ExerciseParams; Body: { weeks?: WeekEdit[]; fromWeek?: number; stepKg?: number; oneRepMaxKg?: number; shift?: WeekShift } }>(EXERCISE, { schema: { params: idParams, body: editBody } }, async (req, reply) => {
+    const { weeks: edits, fromWeek, stepKg, oneRepMaxKg, shift } = req.body;
     if (edits?.some((e) => e.repsMin != null && e.repsMax != null && e.repsMin > e.repsMax)) return reply.code(400).send({ error: 'invalid_reps' });
     const found = await loadExercise(req.userId, req.params);
     if (!found) return reply.code(404).send({ error: 'not_found' });
@@ -355,7 +395,9 @@ export async function programRoutes(app: FastifyInstance) {
         ? before.map((sets, i) => edits.filter((e) => e.week === i + 1).reduce(applyEdit, sets))
         : oneRepMaxKg != null
           ? repercent(before, rules, fromWeek!, oneRepMaxKg)
-          : restep(before, rules, fromWeek!, stepKg!, template.type);
+          : shift
+            ? shiftWeeks(before, rules, shift)
+            : restep(before, rules, fromWeek!, stepKg!, template.type);
       return after.flatMap((sets, i) => (sets === before[i] ? [] : byWeek[i].map((row) => ({ row, sets }))));
     });
     await prisma.$transaction([

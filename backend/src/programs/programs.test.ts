@@ -175,6 +175,23 @@ test('editar un ejercicio cambia todos sus días y marca la semana enviada como 
   assert.deepEqual((await call('GET', url)).body.weeks.map((w: any) => w.kg), [80, 85, 86.25, 77.5, 87.5, 88.75]);
 });
 
+test('una semana de un vistazo y ajuste rápido', async () => {
+  const review = async (week: number) => (await call('GET', `/programs/${id}/weeks/${week}`)).body;
+  const first = await review(1);
+  assert.deepEqual(first.exercises.map((e: any) => [e.routine, e.title, e.days]), [['Push', 'Bench Press', [1, 4]], ['Push', 'Plank', [1, 4]], ['Pull', 'Bench Press', [2]], ['Pull', 'Plank', [2]]]);
+  assert.deepEqual([first.exercises[0].kg, first.exercises[0].previous.kg], [80, 80]); // contra la rutina original
+  const third = await review(3);
+  assert.deepEqual([third.stepKg, third.exercises[2].previous.kg, third.exercises[2].kg], [2.5, 80, 82.5]);
+  assert.equal((await call('GET', `/programs/${id}/weeks/7`)).status, 404);
+  const pull = (await call('GET', `/programs/${id}`)).body.routines.find((r: any) => r.title === 'Pull');
+  const url = `/programs/${id}/routines/${pull.id}/exercises/0`;
+  const kg = async () => (await call('GET', url)).body.weeks.map((w: any) => w.kg);
+  const before = await kg();
+  assert.equal((await call('PUT', url, { shift: { week: 5, onward: true, kg: 2.5, reps: 0, sets: 0 } })).body.updated, 2);
+  assert.deepEqual(await kg(), before.map((n: number, i: number) => (i < 4 ? n : n + 2.5)));
+  assert.equal((await call('PUT', url, { shift: { week: 5 } })).status, 400);
+});
+
 test('no pisa cambios hechos en Hevy sin permiso; una nota nueva no es un conflicto y se conserva', async () => {
   remote.push.exercises[0].pinned_notes.push({ content: 'Nueva' });
   remote.pull.exercises[0].sets[1].weight_kg = 100;

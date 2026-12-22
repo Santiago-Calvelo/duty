@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, setsByMuscle, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
+import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
 const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
@@ -40,6 +40,19 @@ test('editar una semana conserva calentamiento y back-offs', () => {
   assert.equal(out[0].repsMin, 6);
   assert.deepEqual(applyEdit(base, { week: 1, sets: 1 }).map((s) => s.loadValue), [30, 60]);
   assert.equal(summarize(applyEdit([set({ loadValue: null })], { week: 1, kg: 10 })).kg, 10);
+});
+
+test('ajuste rápido: una semana o todas las que siguen, sin perder pirámides ni descargas', () => {
+  const plan = generate(base, weeks, 'weight_reps', null);
+  const by = { week: 3, kg: 2.5, reps: -1, sets: 1 };
+  const one = shiftWeeks(plan, weeks, { ...by, onward: false });
+  assert.deepEqual(tops(one), [60, 60, 65, 57.5, 62.5, 62.5]);
+  assert.deepEqual(one[2].map((s) => [s.loadValue, s.repsMin]), [[30, 6], [65, 5], [65, 5], [55, 5], [55, 5], [55, 5]]);
+  const all = shiftWeeks(plan, weeks, { ...by, onward: true });
+  assert.deepEqual(tops(all), [60, 60, 65, 60, 65, 65]);
+  assert.deepEqual(all.map((s) => summarize(s).sets), [4, 4, 5, 2, 5, 5]);
+  assert.equal(shiftWeeks(plan, weeks, { week: 1, onward: false, kg: -500, reps: -50, sets: -9 })[0][1].repsMin, 1);
+  assert.equal(all[0], plan[0]); // lo que no cambia es el mismo objeto: así no se reescribe
 });
 
 test('a Hevy viajan reps fijas o rango, con las notas del usuario y sin añadir otras', () => {

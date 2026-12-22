@@ -92,7 +92,7 @@ export function weekRules(blocks: Block[]): WeekRule[] {
 // En los ejercicios asistidos el peso es la ayuda: progresar es quitarla.
 const direction = (exerciseType: string | null) => (exerciseType === 'bodyweight_assisted_reps' ? -1 : 1);
 /** Los pesos que propone DUTY son múltiplos de 2,5 kg, o de 1,25 si el usuario pide saltos menores. */
-const plate = (rules: Progression) => (rules.stepKg < 2.5 ? 1.25 : 2.5);
+export const plate = (rules: Progression) => (rules.stepKg < 2.5 ? 1.25 : 2.5);
 const deloaded = (kg: number, rules: Progression, dir: number) => round(kg * (1 - (dir * rules.deloadLoadPct) / 100), plate(rules));
 const jumped = (kg: number, rules: Progression, dir: number) => Math.max(0, round(kg + dir * rules.stepKg, plate(rules)));
 
@@ -268,6 +268,32 @@ export function applyEdit(sets: PlanSet[], edit: WeekEdit): PlanSet[] {
 }
 
 /** Resumen de una semana para la tabla de un ejercicio. */
+export interface WeekShift {
+  week: number;
+  /** También las semanas siguientes. */
+  onward: boolean;
+  /** Diferencias: +2,5 kg, −1 rep, +1 set. */
+  kg: number;
+  reps: number;
+  sets: number;
+}
+
+/** Suma lo mismo a una semana o a todas desde ella: el plan sigue su curso desde el nuevo punto. Las descargas conservan sus sets. */
+export function shiftWeeks(sets: PlanSet[][], weeks: WeekRule[], { week, onward, ...by }: WeekShift): PlanSet[][] {
+  return sets.map((own, i) => {
+    if (weeks[i].week !== week && !(onward && weeks[i].week > week)) return own;
+    const top = topLoad(own);
+    const count = own.filter(isWork).length;
+    const moved = applyEdit(own, {
+      week,
+      ...(by.kg && top != null && { kg: Math.max(0, round(top + by.kg)) }),
+      ...(by.sets && (weeks[i].week === week || !weeks[i].deload) && { sets: Math.min(20, Math.max(1, count + by.sets)) }),
+    });
+    const reps = (n: number | null) => (n == null ? null : Math.max(1, n + by.reps));
+    return by.reps ? moved.map((s) => (isWork(s) ? { ...s, repsMin: reps(s.repsMin), repsMax: reps(s.repsMax) } : s)) : moved;
+  });
+}
+
 export function summarize(sets: PlanSet[]) {
   const work = sets.filter(isWork);
   const mins = work.flatMap((s) => s.repsMin ?? []);

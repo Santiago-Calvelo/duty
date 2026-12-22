@@ -93,6 +93,10 @@ Los pesos que propone DUTY son múltiplos de 2,5 kg, o de 1,25 kg si el salto co
 
 Ejemplo matemático: con saltos de 2,5 kg, 80 kg generan 80; 80; 82,5; 85; 87,5 kg en cinco semanas, y 20 kg siguen en 20 hasta la sexta. No constituye recomendación de carga ni garantía de que sea apropiada.
 
+Al crear un programa, el usuario elige días, objetivo y semanas. El objetivo fija el método y propone los demás números, que se pueden cambiar: ganar músculo usa reps; fuerza, % de 1RM (75 a 85 %); simple, peso. Son puntos de partida, no recomendaciones.
+
+Cada semana se muestra lo que cambia en Hevy respecto a la anterior (en la primera, respecto a la rutina original). Un ajuste rápido suma la misma diferencia a esa semana o también a las siguientes; las descargas conservan sus series.
+
 | ID | Regla |
 |---|---|
 | RN-28 | Las reglas son configurables. |
