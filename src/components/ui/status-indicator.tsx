@@ -5,7 +5,7 @@ import { radius, spacing, useTheme, type ColorToken } from '@/theme';
 
 import { AppText } from './app-text';
 
-export type StatusKind = 'completed' | 'in-progress' | 'planned' | 'today';
+export type StatusKind = 'completed' | 'in-progress' | 'planned' | 'today' | 'past';
 
 interface StatusSpec {
   label: string;
@@ -18,6 +18,7 @@ const STATUS: Record<StatusKind, StatusSpec> = {
   completed: { label: 'Completed', icon: 'checkCircle', color: 'success' },
   'in-progress': { label: 'In progress', icon: 'inProgress', color: 'inProgress' },
   planned: { label: 'Planned', icon: 'planned', color: 'planned' },
+  past: { label: 'Past', icon: 'clock', color: 'planned' },
   today: { label: 'Today', icon: 'calendarToday', color: 'highlight' },
 };
 

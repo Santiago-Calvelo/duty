@@ -70,8 +70,8 @@ export interface ChartReadoutProps {
   title: string;
   /** Texto de la serie planificada. */
   planned: string;
-  /** Texto de la serie ejecutada, o aviso de que no hay datos. */
-  actual: string;
+  /** Texto de la serie ejecutada o, sin ella, el RIR planificado. */
+  actual: string | null;
   delta: { text: string; direction: 'up' | 'down' | 'flat'; reference: string } | null;
 }
 
@@ -104,7 +104,7 @@ export function ChartReadout({ title, planned, actual, delta }: ChartReadoutProp
         <AppText variant="secondaryStrong" color="highlight">
           {planned}
         </AppText>
-        {`  ·  ${actual}`}
+        {actual ? `  ·  ${actual}` : ''}
       </AppText>
     </View>
   );

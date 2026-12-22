@@ -8,9 +8,6 @@ export const weekAxisLabel = (index: number) => `W${pad2(index)}`;
 /** `W3`. */
 export const weekShortLabel = (index: number) => `W${index}`;
 
-/** `Mesocycle 02`. */
-export const mesocycleLabel = (n: number) => `Mesocycle ${pad2(n)}`;
-
 /**
  * Porcentaje con signo y una decimal, decimal point: 0.1667 → `+16.7%`.
  * Devuelve `null` si no hay valor.
@@ -21,6 +18,14 @@ export function formatSignedPercent(fraction: number | null): string | null {
   const sign = pct > 0 ? '+' : pct < 0 ? '−' : '';
   return `${sign}${Math.abs(pct).toFixed(1)}%`;
 }
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** Día de la semana, de 1 (`Mon`) a 7 (`Sun`). */
+export const weekday = (day: number) => WEEKDAYS[day - 1];
+
+/** RIR de una semana: `RIR 2` o `RIR 1–3`; `null` si no hay. */
+export const formatRir = (rir: { min: number; max: number } | null) => (rir ? `RIR ${rir.min === rir.max ? rir.min : `${rir.min}–${rir.max}`}` : null);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

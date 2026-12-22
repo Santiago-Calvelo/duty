@@ -1,13 +1,13 @@
-import { formatSignedPercent, weekAxisLabel } from '@/domain/format';
+import { formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
 import { niceAxisMax, weeklyVolumeChange } from '@/domain/metrics';
 import type { Program, WeekPlan } from '@/domain/types';
 
 import type { ChartReadoutProps } from './chart-parts';
 
 export const WEEK_STATUS_LABEL: Record<WeekPlan['status'], string> = {
-  completed: 'completada',
+  completed: 'completed',
   'in-progress': 'in progress',
-  planned: 'planificada',
+  planned: 'planned',
 };
 
 /** Máximo del eje Y: considera planificado y ejecutado; siempre parte de 0. */
@@ -21,9 +21,9 @@ export function hasActualSeries(weeks: WeekPlan[]): boolean {
 
 /** Texto accesible por columna: dato, unidad, estado y si es la semana actual. */
 export function weekA11yLabel(week: WeekPlan, currentWeek: number): string {
-  const actual = week.actualSets == null ? 'no execution data' : `${week.actualSets} sets performed`;
+  const actual = week.actualSets == null ? (formatRir(week.rir) ?? 'no RIR') : `${week.actualSets} sets performed`;
   const current = week.index === currentWeek ? ', current week' : '';
-  return `Week ${week.index}: ${week.plannedSets} planned sets, ${actual}, ${WEEK_STATUS_LABEL[week.status]}${current}`;
+  return `Week ${week.index}: ${week.plannedSets} planned sets, ${actual}, ${week.deload ? 'deload' : WEEK_STATUS_LABEL[week.status]}${current}`;
 }
 
 /** Lectura del dato seleccionado, derivada siempre de los datos fuente. */
@@ -31,9 +31,9 @@ export function buildReadout(program: Program, week: WeekPlan): ChartReadoutProp
   const change = weeklyVolumeChange(program, week.index);
   const text = formatSignedPercent(change);
   return {
-    title: `Week ${week.index} · ${WEEK_STATUS_LABEL[week.status]}`,
+    title: `Week ${week.index} · ${week.deload ? 'deload' : WEEK_STATUS_LABEL[week.status]}`,
     planned: `${week.plannedSets} planned sets`,
-    actual: week.actualSets == null ? 'Performed: no data' : `Performed: ${week.actualSets} sets`,
+    actual: week.actualSets == null ? formatRir(week.rir) : `Performed: ${week.actualSets} sets`,
     delta:
       change == null || text == null
         ? null

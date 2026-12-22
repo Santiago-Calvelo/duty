@@ -1,21 +1,17 @@
-/**
- * Modelo de datos mínimo que consume la UI. NO es el contrato de datos definitivo
- * (docs/04-domain-model.md es conceptual); solo tipa los datos de ejemplo locales.
- */
+/** Modelo de un programa para la UI: lo que envía el backend más lo que depende de la fecha de hoy (`toProgram`). */
 
-export type SessionStatus = 'completed' | 'in-progress' | 'planned';
+/** `past`: su día ya pasó. Duty no importa el historial de Hevy, así que no afirma que se completó. */
+export type SessionStatus = 'past' | 'planned';
 export type WeekStatus = 'completed' | 'in-progress' | 'planned';
 
-export interface Intensity {
-  /** Valor numérico de la intensidad. */
-  value: number;
-  /** Unidad explícita: solo se muestra %1RM cuando el modelo lo declara. */
-  unit: '%1RM';
-}
-
 export interface WeekPlan {
-  /** Número de semana dentro del mesociclo, desde 1. */
+  /** Número de semana dentro del programa, desde 1. */
   index: number;
+  /** Posición del mesociclo en el programa, desde 0. */
+  mesocycle: number;
+  deload: boolean;
+  /** RIR planificado de la semana; `null` si ningún set lo tiene. */
+  rir: { min: number; max: number } | null;
   status: WeekStatus;
   /** Series (sets) planificadas. */
   plannedSets: number;
@@ -25,9 +21,9 @@ export interface WeekPlan {
 
 export interface TrainingSession {
   id: string;
-  /** Semana del mesociclo a la que pertenece (desde 1). */
+  /** Semana del programa a la que pertenece (desde 1). */
   weekIndex: number;
-  /** Día dentro del microciclo (desde 1). */
+  /** Día de la semana, de 1 (lunes) a 7. */
   day: number;
   title: string;
   status: SessionStatus;
@@ -36,21 +32,27 @@ export interface TrainingSession {
   exerciseCount: number;
 }
 
+/** Rutina de Hevy incluida en el programa. */
+export interface ProgramRoutine {
+  id: string;
+  title: string;
+  /** Semana que tiene ahora en Hevy; `outdated`: el plan de esa semana cambió después de enviarla. */
+  published: { week: number; outdated: boolean } | null;
+}
+
 export interface Program {
   id: string;
   name: string;
-  mesocycleNumber: number;
-  /** Fase del mesociclo (p. ej. Acumulación). */
-  phase: string;
-  /** Semana actual (desde 1). */
+  objective: string | null;
+  /** Lunes de la primera semana, `YYYY-MM-DD`. */
+  startDate: string;
+  mesocycles: { name: string; weeks: number }[];
+  /** Semana actual (desde 1); la primera si aún no empezó y la última si ya terminó. */
   currentWeek: number;
-  sessionsPerWeek: number;
-  /** Intensidad planificada de la semana actual; `null` si no hay dato. */
-  currentIntensity: Intensity | null;
-  objective: string;
+  phase: 'upcoming' | 'active' | 'finished';
   weeks: WeekPlan[];
-  /** Solo hay sesiones detalladas para algunas semanas. */
   sessions: TrainingSession[];
+  routines: ProgramRoutine[];
 }
 
 export type ProgramSection = 'overview' | 'weeks' | 'sessions';

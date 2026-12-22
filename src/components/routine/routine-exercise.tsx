@@ -25,6 +25,7 @@ const COLUMNS: Column[] = [
   { label: 'METERS', value: (s) => (s.distanceMeters != null ? num(s.distanceMeters) : null) },
   REPS,
   { label: 'TIME', value: (s) => (s.durationSeconds != null ? formatClock(s.durationSeconds) : null) },
+  { label: 'RIR', value: (s) => (s.rir != null ? num(s.rir) : null) },
   { label: 'RPE', value: (s) => (s.rpe != null ? num(s.rpe) : null) },
 ];
 

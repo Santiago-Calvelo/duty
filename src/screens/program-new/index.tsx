@@ -1,0 +1,232 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Platform, Pressable, Switch, View } from 'react-native';
+
+import { ApiError, UnauthorizedError } from '@/api/client';
+import { createProgram, type NewMesocycle } from '@/api/programs';
+import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/ui/app-header';
+import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
+import { Screen } from '@/components/ui/screen';
+import { SectionHeader } from '@/components/ui/section-header';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Surface } from '@/components/ui/surface';
+import { TextField } from '@/components/ui/text-field';
+import { formatShortDate, weekday } from '@/domain/format';
+import { mondayOf, parseNumber } from '@/domain/program';
+import { useHevyData } from '@/screens/hevy/use-hevy-data';
+import { borderWidth, createStyles, radius, spacing, useTheme } from '@/theme';
+
+/** Un mesociclo mientras se escribe: los números son texto hasta guardar. */
+interface BlockDraft {
+  key: number;
+  name: string;
+  weeks: string;
+  stepKg: string;
+  rirStart: string;
+  rirEnd: string;
+  deload: boolean;
+  deloadLoadPct: string;
+  deloadSetsPct: string;
+}
+
+// Punto de partida editable, no una recomendación (RN-18).
+const newBlock = (key: number): BlockDraft => ({ key, name: '', weeks: '4', stepKg: '2.5', rirStart: '3', rirEnd: '1', deload: true, deloadLoadPct: '10', deloadSetsPct: '50' });
+
+// Más de 8 semanas no caben en el gráfico de un mesociclo.
+const LIMITS = { weeks: [1, 8, true], stepKg: [0, 50, false], rirStart: [0, 10, true], rirEnd: [0, 10, true], deloadLoadPct: [0, 90, false], deloadSetsPct: [0, 90, false] } as const;
+type NumericField = keyof typeof LIMITS;
+
+function valueOf(block: BlockDraft, field: NumericField): number | null {
+  const n = parseNumber(block[field]);
+  const [min, max, integer] = LIMITS[field];
+  const low = field === 'weeks' && block.deload ? 2 : min;
+  return n == null || n < low || n > max || (integer && !Number.isInteger(n)) ? null : n;
+}
+
+function toMesocycle(b: BlockDraft): NewMesocycle | null {
+  const n = Object.fromEntries((Object.keys(LIMITS) as NumericField[]).map((f) => [f, valueOf(b, f)])) as Record<NumericField, number | null>;
+  if (!b.name.trim() || Object.values(n).includes(null)) return null;
+  const { weeks, ...rules } = n as Record<NumericField, number>;
+  return { name: b.name.trim(), weeks, progression: { ...rules, deload: b.deload } };
+}
+
+// En web el color del botón encendido va aparte; sin él es verde.
+const WEB_SWITCH = Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {};
+
+/** Crear un programa: nombre, inicio, mesociclos con sus reglas y las rutinas de Hevy con sus días. */
+export function NewProgramScreen() {
+  const router = useRouter();
+  const { signOut } = useAuth();
+  const styles = useStyles();
+  const [name, setName] = useState('');
+  const [objective, setObjective] = useState('');
+  const [start, setStart] = useState<'this' | 'next'>('this');
+  const [blocks, setBlocks] = useState<BlockDraft[]>([newBlock(0)]);
+  const [days, setDays] = useState<Record<string, number[]>>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const today = new Date();
+  const startDate = mondayOf(today, start === 'this' ? 0 : 1);
+  const mesocycles = blocks.map(toMesocycle);
+  const routines = Object.entries(days)
+    .filter(([, d]) => d.length > 0)
+    .map(([routineId, d]) => ({ routineId, days: d }));
+  const weeks = mesocycles.reduce((n, m) => n + (m?.weeks ?? 0), 0);
+  const missing = !name.trim() ? 'Give the program a name.' : mesocycles.includes(null) ? 'Complete the name and numbers of every mesocycle (up to 8 weeks each).' : !routines.length ? 'Choose the days of at least one routine.' : null;
+
+  const update = (key: number, change: Partial<BlockDraft>) => setBlocks((list) => list.map((b) => (b.key === key ? { ...b, ...change } : b)));
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const { id } = await createProgram({ name: name.trim(), objective, startDate, mesocycles: mesocycles as NewMesocycle[], routines });
+      router.replace({ pathname: '/programs/[programId]', params: { programId: id } });
+    } catch (err) {
+      if (err instanceof UnauthorizedError) return signOut();
+      setError(
+        err instanceof ApiError && err.status === 409
+          ? 'One of the routines has no exercises, or changed in Hevy. Wait for the sync to finish and try again.'
+          : 'Could not create the program. Check your connection and try again.',
+      );
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen includeBottomInset header={<AppHeader variant="detail" title="New program" onBack={() => (router.canGoBack() ? router.back() : router.replace('/programs'))} />}>
+      <Surface style={styles.card}>
+        <TextField label="Name" value={name} onChangeText={setName} maxLength={80} placeholder="Hypertrophy Q1" />
+        <TextField label="Objective (optional)" value={objective} onChangeText={setObjective} maxLength={500} />
+        <View style={styles.field}>
+          <AppText variant="secondary" color="textMuted">
+            {`Starts on Monday, ${formatShortDate(`${startDate}T00:00`)}`}
+          </AppText>
+          <SegmentedControl
+            options={[
+              { value: 'this', label: 'This week' },
+              { value: 'next', label: 'Next week' },
+            ]}
+            value={start}
+            onChange={setStart}
+            accessibilityLabel="Start"
+          />
+        </View>
+      </Surface>
+
+      {blocks.map((b, i) => (
+        <BlockCard key={b.key} index={i} block={b} onChange={(change) => update(b.key, change)} onRemove={blocks.length > 1 ? () => setBlocks((list) => list.filter((x) => x.key !== b.key)) : undefined} />
+      ))}
+      {blocks.length < 8 ? <Button label="Add mesocycle" variant="secondary" onPress={() => setBlocks((list) => [...list, { ...list[list.length - 1], key: Math.max(...list.map((b) => b.key)) + 1, name: '' }])} /> : null}
+
+      <RoutinePicker days={days} onChange={setDays} />
+
+      <AppText variant="secondary" color={error ? 'error' : 'textMuted'} accessibilityLiveRegion="polite" style={styles.center}>
+        {error ?? missing ?? `${weeks} weeks. Nothing changes in Hevy until you send a week.`}
+      </AppText>
+      <Button label="Create program" loading={saving} disabled={missing != null} onPress={save} />
+    </Screen>
+  );
+}
+
+interface BlockCardProps {
+  index: number;
+  block: BlockDraft;
+  onChange: (change: Partial<BlockDraft>) => void;
+  onRemove?: () => void;
+}
+
+function BlockCard({ index, block, onChange, onRemove }: BlockCardProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const field = (name: NumericField, label: string) => (
+    <TextField label={label} value={block[name]} onChangeText={(text) => onChange({ [name]: text })} inputMode="decimal" selectTextOnFocus invalid={valueOf(block, name) == null} style={styles.flex} />
+  );
+  return (
+    <Surface style={styles.card}>
+      <SectionHeader title={`Mesocycle ${index + 1}`} trailing={onRemove ? <Button label="Remove" variant="secondary" onPress={onRemove} /> : undefined} />
+      <TextField label="Name" value={block.name} onChangeText={(name) => onChange({ name })} maxLength={80} placeholder={index === 0 ? 'Accumulation' : 'Intensification'} />
+      <View style={styles.pair}>
+        {field('weeks', 'Weeks')}
+        {field('stepKg', 'Kg added per week')}
+      </View>
+      <View style={styles.pair}>
+        {field('rirStart', 'RIR, first week')}
+        {field('rirEnd', 'RIR, last week')}
+      </View>
+      <View style={styles.switch}>
+        <View style={styles.flex}>
+          <AppText variant="bodyStrong">Deload in the last week</AppText>
+          <AppText variant="secondary" color="textMuted">
+            Less weight and fewer sets
+          </AppText>
+        </View>
+        <Switch accessibilityLabel="Deload in the last week" value={block.deload} onValueChange={(deload) => onChange({ deload })} trackColor={{ true: colors.primary, false: colors.borderStrong }} thumbColor="#FFFFFF" {...WEB_SWITCH} />
+      </View>
+      {block.deload ? (
+        <View style={styles.pair}>
+          {field('deloadLoadPct', 'Less weight, %')}
+          {field('deloadSetsPct', 'Fewer sets, %')}
+        </View>
+      ) : null}
+    </Surface>
+  );
+}
+
+function RoutinePicker({ days, onChange }: { days: Record<string, number[]>; onChange: (days: Record<string, number[]>) => void }) {
+  const styles = useStyles();
+  const { sync, routines, hasMore, loadingMore, loadMore, failed } = useHevyData();
+  const toggle = (id: string, day: number) => {
+    const current = days[id] ?? [];
+    onChange({ ...days, [id]: current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort() });
+  };
+  const empty = failed ? 'Could not load your routines. Check your connection and open this screen again.' : !sync || sync.status === 'running' ? 'Syncing your routines…' : 'You have no routines in Hevy yet. Create one there and come back.';
+  return (
+    <Surface style={styles.card}>
+      <SectionHeader title="Hevy routines" subtitle="Choose the days you train each one" />
+      {routines.map((r) => (
+        <View key={r.id} style={styles.routine}>
+          <AppText variant="bodyStrong">{r.title}</AppText>
+          <View style={styles.days}>
+            {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+              const checked = days[r.id]?.includes(day) ?? false;
+              return (
+                <Pressable
+                  key={day}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`${r.title}, ${weekday(day)}`}
+                  accessibilityState={{ checked }}
+                  aria-checked={checked}
+                  onPress={() => toggle(r.id, day)}
+                  style={({ pressed }) => [styles.day, checked && styles.dayOn, pressed && { opacity: 0.8 }]}
+                >
+                  <AppText variant="secondaryStrong" color={checked ? 'textOnPrimary' : 'textPrimary'}>
+                    {weekday(day)}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+      {routines.length === 0 ? <AppText color="textMuted">{empty}</AppText> : null}
+      {hasMore ? <Button label="Load more" variant="secondary" loading={loadingMore} onPress={loadMore} /> : null}
+    </Surface>
+  );
+}
+
+const useStyles = createStyles((t) => ({
+  card: { gap: spacing.sm },
+  field: { gap: spacing.xxs },
+  flex: { flex: 1 },
+  center: { textAlign: 'center' },
+  pair: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  switch: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  routine: { gap: spacing.xs },
+  days: { flexDirection: 'row', gap: spacing.xxs },
+  day: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, borderWidth: borderWidth.hairline, borderColor: t.colors.border, backgroundColor: t.colors.controlFill },
+  dayOn: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+}));

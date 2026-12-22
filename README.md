@@ -11,8 +11,8 @@ Planificador de ciclos de entrenamiento complementario a [Hevy](https://hevy.com
 | Login con Hevy (OAuth) y sesión propia | Implementado |
 | Pestaña Hevy: cuenta conectada y rutinas del usuario, con detalle (ejercicios, descansos, sets), solo lectura | Implementado, datos reales |
 | Sincronización con Hevy: automática, con límite de peticiones y cooldown; el usuario no la controla | Implementado |
-| Home, Programs, Analysis | Interfaz con datos de ejemplo (aún sin backend) |
-| Planificación sobre las rutinas de Hevy, publicación a Hevy, uso offline con cola de escritura | Pendiente |
+| Programs: programas por mesociclos y semanas sobre las rutinas de Hevy (peso, reps, RIR, sets, descargas) y envío semanal a Hevy con un botón | Implementado; el envío falta probarlo con una cuenta real |
+| Analysis, uso offline con cola de escritura | Pendiente |
 
 ## Arquitectura
 

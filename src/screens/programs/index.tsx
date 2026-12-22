@@ -1,36 +1,45 @@
 import { useRouter } from 'expo-router';
 
+import { getPrograms } from '@/api/programs';
 import { ProgramCard } from '@/components/program/program-card';
 import { AppText } from '@/components/ui/app-text';
-import { MockDataNotice } from '@/components/ui/mock-data-notice';
+import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
-import { mockPrograms } from '@/data/mock-program';
-import { mesocycleLabel } from '@/domain/format';
+import { UnavailableState } from '@/components/ui/unavailable-state';
+import { formatShortDate } from '@/domain/format';
+import { pickActive, programContext } from '@/domain/program';
+import { useApiData } from '@/hooks/use-api-data';
 import { useProgramHeroImage } from '@/hooks/use-program-hero-image';
 
-/** Programa: lista de programas. En esta versión solo existe el programa activo de ejemplo. */
+/** Programas del usuario, del más nuevo al más viejo, y el acceso para crear uno. */
 export function ProgramsScreen() {
   const router = useRouter();
   const heroImage = useProgramHeroImage();
+  const { data: programs, failed } = useApiData(getPrograms);
+  const today = new Date();
+  const active = programs && pickActive(programs, today);
+  const create = <Button label="New program" onPress={() => router.push('/programs/new')} />;
+
   return (
     <Screen>
       <AppText variant="screenTitle" accessibilityRole="header">
         Programs
       </AppText>
-      {mockPrograms.map((program) => (
+      {programs?.map((program) => (
         <ProgramCard
           key={program.id}
-          eyebrow="Active program"
+          eyebrow={program === active ? 'Active program' : 'Program'}
           name={program.name}
-          context={`${mesocycleLabel(program.mesocycleNumber)} · Week ${program.currentWeek} of ${program.weeks.length}`}
+          context={programContext(program, today, formatShortDate)}
           image={heroImage}
           onPress={() => router.push({ pathname: '/programs/[programId]', params: { programId: program.id } })}
         />
       ))}
-      <AppText variant="secondary" color="textMuted">
-        Creating and editing programs is not available yet.
-      </AppText>
-      <MockDataNotice />
+      {programs?.length ? create : null}
+      {programs?.length === 0 ? (
+        <UnavailableState icon="layers" title="Plan your training weeks" message="Choose your Hevy routines, set the blocks and decide when weight and RIR change. Duty updates the routines in Hevy each week." action={create} />
+      ) : null}
+      {failed && !programs ? <UnavailableState icon="info" title="Could not reach the server" message="Check your connection and open this tab again." /> : null}
     </Screen>
   );
 }

@@ -31,6 +31,8 @@ export interface RoutineSet {
   durationSeconds: number | null;
   distanceMeters: number | null;
   rpe: number | null;
+  /** Solo en las sesiones de un programa: Hevy no tiene RIR. */
+  rir?: number | null;
 }
 
 export interface RoutineExercise {

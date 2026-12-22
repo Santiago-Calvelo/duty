@@ -1,0 +1,87 @@
+import { api, send } from './client';
+import type { RoutineDetail } from './hevy';
+
+export interface ProgramSummary {
+  id: string;
+  name: string;
+  objective: string | null;
+  startDate: string;
+  mesocycles: { name: string; weeks: number }[];
+}
+
+export interface ProgramDetail extends ProgramSummary {
+  weeks: {
+    week: number;
+    mesocycle: number;
+    deload: boolean;
+    plannedSets: number;
+    rir: { min: number; max: number } | null;
+    sessions: { id: string; routineId: string; day: number; title: string; exerciseCount: number }[];
+  }[];
+  routines: { id: string; title: string; published: { week: number; outdated: boolean } | null }[];
+}
+
+export interface NewMesocycle {
+  name: string;
+  weeks: number;
+  progression: { stepKg: number; rirStart: number; rirEnd: number; deload: boolean; deloadLoadPct: number; deloadSetsPct: number };
+}
+
+export interface NewProgram {
+  name: string;
+  objective: string;
+  startDate: string;
+  mesocycles: NewMesocycle[];
+  routines: { routineId: string; days: number[] }[];
+}
+
+/** Una sesión planificada tiene la forma de una rutina de Hevy, para mostrarla igual. */
+export interface SessionDetail extends RoutineDetail {
+  routineId: string;
+  week: number;
+  day: number;
+}
+
+export interface ExerciseWeek {
+  week: number;
+  mesocycle: string;
+  deload: boolean;
+  sets: number;
+  kg: number | null;
+  repsMin: number | null;
+  repsMax: number | null;
+  rir: number | null;
+}
+
+export interface ExercisePlan {
+  title: string;
+  routine: string;
+  /** Tipo de ejercicio de Hevy (`weight_reps`, `duration`…). */
+  type: string | null;
+  startDate: string;
+  weeks: ExerciseWeek[];
+}
+
+export type WeekEdit = { week: number } & Partial<Pick<ExerciseWeek, 'sets' | 'kg' | 'repsMin' | 'repsMax' | 'rir'>>;
+
+export interface PublishResult {
+  routineId: string;
+  title: string;
+  status: 'synced' | 'conflict' | 'not_found' | 'rate_limited' | 'error';
+}
+
+const program = (id: string) => `/programs/${encodeURIComponent(id)}`;
+const exercise = (id: string, routineId: string, position: number) => `${program(id)}/routines/${encodeURIComponent(routineId)}/exercises/${position}`;
+
+// shortcut: se piden los 50 más recientes (el máximo por página); paginar la pantalla si alguien llega a tener más.
+export const getPrograms = () => api<{ programs: ProgramSummary[] }>('/programs?pageSize=50').then((r) => r.programs);
+export const getProgram = (id: string) => api<ProgramDetail>(program(id));
+export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', '/programs', body);
+export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
+export const getSession = (id: string, sessionId: string) => api<SessionDetail>(`${program(id)}/sessions/${encodeURIComponent(sessionId)}`);
+export const getExercise = (id: string, routineId: string, position: number) => api<ExercisePlan>(exercise(id, routineId, position));
+export const editExercise = (id: string, routineId: string, position: number, body: { weeks: WeekEdit[] } | { fromWeek: number; stepKg: number }) =>
+  send<unknown>('PUT', exercise(id, routineId, position), body);
+/** Lleva una semana a Hevy (0 = las rutinas originales). `overwrite`: rutinas que se reemplazan aunque hayan cambiado allí. */
+export const publishWeek = (id: string, week: number, overwrite: string[] = []) =>
+  send<{ results: PublishResult[] }>('POST', `${program(id)}/publish`, { week, overwrite }).then((r) => r.results);

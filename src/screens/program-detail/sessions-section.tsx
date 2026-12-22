@@ -1,34 +1,44 @@
-import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { SessionCard } from '@/components/program/session-card';
-import { AppText } from '@/components/ui/app-text';
+import { IconButton } from '@/components/ui/icon-button';
 import { SectionHeader } from '@/components/ui/section-header';
-import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
 import { Surface } from '@/components/ui/surface';
-import { weekAxisLabel } from '@/domain/format';
-import { sessionsForWeek } from '@/domain/metrics';
+import { formatRir } from '@/domain/format';
+import { getWeek, sessionsForWeek } from '@/domain/metrics';
 import type { Program } from '@/domain/types';
 import { spacing } from '@/theme';
 
-/** Sesiones por semana. El selector de semana es un segundo control segmentado funcional. */
-export function SessionsSection({ program }: { program: Program }) {
-  const [week, setWeek] = useState(program.currentWeek);
-  const options: SegmentOption<string>[] = program.weeks.map((w) => ({ value: String(w.index), label: weekAxisLabel(w.index) }));
-  const sessions = sessionsForWeek(program, week);
+export interface SessionsSectionProps {
+  program: Program;
+  week: number;
+  onWeekChange: (week: number) => void;
+}
+
+/** Sesiones de una semana. Un programa puede tener decenas de semanas: se recorren de a una. */
+export function SessionsSection({ program, week, onWeekChange }: SessionsSectionProps) {
+  const router = useRouter();
+  const plan = getWeek(program, week)!;
+  const details = [program.mesocycles[plan.mesocycle].name, plan.deload ? 'Deload' : null, formatRir(plan.rir), week === program.currentWeek ? 'current' : null];
 
   return (
     <Surface style={styles.card}>
-      <SectionHeader title="Sessions" subtitle={`Week ${week}${week === program.currentWeek ? ' · current' : ''}`} />
-      <SegmentedControl options={options} value={String(week)} onChange={(v) => setWeek(Number(v))} accessibilityLabel="Week" />
+      <SectionHeader
+        title={`Week ${week}`}
+        subtitle={details.filter(Boolean).join(' · ')}
+        leading={<IconButton icon="chevronLeft" accessibilityLabel="Previous week" disabled={week === 1} onPress={() => onWeekChange(week - 1)} />}
+        trailing={<IconButton icon="chevronRight" accessibilityLabel="Next week" disabled={week === program.weeks.length} onPress={() => onWeekChange(week + 1)} />}
+      />
       <View style={styles.list}>
-        {sessions.length > 0 ? (
-          sessions.map((s) => <SessionCard key={s.id} session={s} />)
-        ) : (
-          <AppText variant="body" color="textMuted" accessibilityRole="summary">
-            {`Sessions for ${weekAxisLabel(week)} are not detailed in the sample data.`}
-          </AppText>
-        )}
+        {sessionsForWeek(program, week).map((s) => (
+          <SessionCard
+            key={s.id}
+            session={s}
+            onPress={() => router.push({ pathname: '/programs/[programId]/sessions/[sessionId]', params: { programId: program.id, sessionId: s.id } })}
+            accessibilityHint="Opens the planned routine"
+          />
+        ))}
       </View>
     </Surface>
   );

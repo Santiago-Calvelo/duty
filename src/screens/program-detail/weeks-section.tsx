@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
@@ -6,34 +6,46 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import { Surface } from '@/components/ui/surface';
 import { SurfaceFill } from '@/components/ui/surface-fill';
-import { formatSignedPercent, weekAxisLabel } from '@/domain/format';
+import { formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
 import { weeklyVolumeChange } from '@/domain/metrics';
 import type { Program, WeekPlan } from '@/domain/types';
 import { borderWidth, radius, spacing, useTheme } from '@/theme';
 
-export function WeeksSection({ program }: { program: Program }) {
+export function WeeksSection({ program, onOpenWeek }: { program: Program; onOpenWeek: (week: number) => void }) {
   return (
-    <Surface style={styles.card}>
-      <SectionHeader title="Mesocycle weeks" subtitle="Planned volume in sets" />
-      <View style={styles.list}>
-        {program.weeks.map((week) => (
-          <WeekRow key={week.index} program={program} week={week} />
-        ))}
-      </View>
-    </Surface>
+    <View style={styles.blocks}>
+      {program.mesocycles.map((m, i) => (
+        <Surface key={i} style={styles.card}>
+          <SectionHeader title={m.name} subtitle={`Mesocycle ${i + 1} · ${m.weeks} weeks`} />
+          <View style={styles.list}>
+            {program.weeks
+              .filter((week) => week.mesocycle === i)
+              .map((week) => (
+                <WeekRow key={week.index} program={program} week={week} onPress={() => onOpenWeek(week.index)} />
+              ))}
+          </View>
+        </Surface>
+      ))}
+    </View>
   );
 }
 
-function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
+function WeekRow({ program, week, onPress }: { program: Program; week: WeekPlan; onPress: () => void }) {
   const { colors, edge } = useTheme();
   const change = weeklyVolumeChange(program, week.index);
   const changeText = formatSignedPercent(change);
-  const isCurrent = week.index === program.currentWeek;
-  const actual = week.actualSets == null ? 'Performed: no data' : `Performed: ${week.actualSets} sets`;
-  const label = `Week ${week.index}: ${week.plannedSets} planned sets. ${actual}.${changeText ? ` ${changeText} compared with the previous week.` : ''}`;
+  const isCurrent = week.status === 'in-progress';
+  const details = [week.deload ? 'Deload' : null, formatRir(week.rir)].filter(Boolean).join(' · ');
+  const label = `Week ${week.index}: ${week.plannedSets} planned sets. ${details}.${changeText ? ` ${changeText} compared with the previous week.` : ''}`;
 
   return (
-    <View accessible accessibilityLabel={label} style={[styles.row, edge(isCurrent ? 'active' : 'inset')]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Shows the sessions of this week"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, edge(isCurrent ? 'active' : 'inset'), pressed && { opacity: 0.85 }]}
+    >
       <SurfaceFill tone={isCurrent ? 'active' : 'inset'} />
       <AppText variant="dataStrong" color={isCurrent ? 'highlight' : 'textMuted'} style={styles.weekLabel}>
         {weekAxisLabel(week.index)}
@@ -41,7 +53,7 @@ function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
       <View style={styles.main}>
         <AppText variant="bodyStrong">{`${week.plannedSets} sets`}</AppText>
         <AppText variant="secondary" color="textMuted">
-          {actual}
+          {details}
         </AppText>
       </View>
       <View style={styles.aside}>
@@ -55,11 +67,12 @@ function WeekRow({ program, week }: { program: Program; week: WeekPlan }) {
           </View>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  blocks: { gap: spacing.md },
   card: { gap: spacing.sm },
   list: { gap: spacing.xs },
   row: {

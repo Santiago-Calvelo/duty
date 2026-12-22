@@ -11,7 +11,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "export:web": "expo export --platform web",
-    "test": "node --test src/domain/metrics.test.ts",
+    "test": "node --test src/domain/metrics.test.ts src/domain/program.test.ts",
     "assets:build": "node scripts/build-asset-modules.mjs"
   },
   "dependencies": {

@@ -28,7 +28,7 @@ export function sessionsForWeek(program: Program, weekIndex: number): TrainingSe
 
 export function nextSession(program: Program): TrainingSession | undefined {
   const upcoming = program.sessions
-    .filter((s) => s.status !== 'completed')
+    .filter((s) => s.status !== 'past')
     .sort((a, b) => a.weekIndex - b.weekIndex || a.day - b.day);
   return upcoming.find((s) => s.isToday) ?? upcoming[0];
 }
