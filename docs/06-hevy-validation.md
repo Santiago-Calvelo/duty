@@ -69,6 +69,7 @@ Consecuencias para DUTY:
 - Envía solo campos propios de las rutinas: peso, reps o rango, series y su tipo, descanso y superseries. El RIR, el % de 1RM, las series por músculo y el volumen en kg se quedan en DUTY, sin notas (decisión del 22 de diciembre de 2026).
 - Guarda la rutina original y puede restaurarla.
 - **Sin confirmar:** si un `PUT` sin `notes` conserva las notas generales de la rutina (la API no las devuelve al leer). Comprobarlo junto con V-05 y V-07.
+- **Pendiente de corregir:** el editor web de Hevy usa un solo tipo de repeticiones por ejercicio. Si las series de trabajo llevan rango y otra serie (p. ej. el calentamiento) lleva repeticiones fijas, esa serie se ve vacía. Visto el 22 de diciembre de 2026 con FB Chest: calentamiento de 12 y series de 8 a 10. Propuesta, sin ensayar: si alguna serie del ejercicio lleva rango, enviar las fijas como rango igual (12 a 12) en `bodyFromPlan` (`backend/src/programs/plan.ts`) y comprobar cómo lo muestra Hevy.
 - V-15 sigue abierta: la reutilización semanal de una rutina no está descrita en los Términos. Preguntar a Hevy antes de pedir la aprobación.
 
 ## Comprobaciones complementarias
