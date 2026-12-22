@@ -8,6 +8,7 @@ process.env.HEVY_CLIENT_SECRET = 'test-secret';
 const { buildApp } = await import('../app');
 const { prisma } = await import('../db');
 const { encrypt } = await import('../auth/crypto');
+const { purgeDisconnected } = await import('../auth/hevy');
 const { createLimiter, retry } = await import('./client');
 const { cooldown, startSync } = await import('./sync');
 
@@ -175,4 +176,57 @@ test('/routines paginado y /routines/:id con descansos y sets; todo exige sesió
   assert.equal((await app.inject({ url: `/routines/${p1.routines[0].id}`, headers: otherHeaders })).statusCode, 404); // no es suyo
   await prisma.user.delete({ where: { id: other.id } });
   await app.close();
+});
+
+test('revocar en Hevy borra los datos de esa cuenta; un fallo de Hevy o de nuestras credenciales no', async () => {
+  const app = await buildApp();
+  const hevyFetch = globalThis.fetch;
+  let refresh = { status: 401, body: { error: 'invalid_client' } as object };
+  globalThis.fetch = (async (url: string) =>
+    String(url).endsWith('/api/token') ? Response.json(refresh.body, { status: refresh.status }) : new Response('{}', { status: 401 })) as unknown as typeof fetch;
+  const headers = { authorization: `Bearer ${app.jwt.sign({ sub: userId, typ: 'session' })}` };
+  const other = await prisma.user.create({ data: { hevyUserId: `${HEVY_USER}-other`, username: 'other' } });
+
+  await sync();
+  refresh = { status: 500, body: {} };
+  await sync();
+  assert.ok(await prisma.hevyRoutine.count({ where: { userId } }));
+
+  // Cuenta activa: Hevy rechaza un token que aún no vence.
+  refresh = { status: 400, body: { error: 'invalid_grant' } };
+  assert.equal((await sync()).status, 'error');
+  assert.equal(await prisma.user.count({ where: { id: userId } }), 0);
+  assert.equal(await prisma.hevyRoutine.count({ where: { userId } }), 0);
+  assert.equal(await prisma.exerciseTemplate.count({ where: { userId } }), 0);
+  assert.equal(await prisma.hevyCredential.count({ where: { userId } }), 0);
+  assert.equal((await app.inject({ url: '/routines', headers })).statusCode, 401);
+  assert.equal((await app.inject({ url: '/me', headers })).statusCode, 401);
+
+  // Cuenta inactiva: la detecta la revisión periódica.
+  const cred = { accessTokenEnc: encrypt('acc'), refreshTokenEnc: encrypt('ref'), scopes: 'test' };
+  await prisma.hevyCredential.create({ data: { userId: other.id, ...cred, expiresAt: new Date(Date.now() - 3600_000) } });
+  await purgeDisconnected();
+  assert.equal(await prisma.user.count({ where: { id: other.id } }), 1); // menos de un día sin uso: aún no se revisa
+  await prisma.hevyCredential.update({ where: { userId: other.id }, data: { expiresAt: new Date(Date.now() - 25 * 3600_000) } });
+  await purgeDisconnected();
+  assert.equal(await prisma.user.count({ where: { id: other.id } }), 0);
+
+  globalThis.fetch = hevyFetch;
+  await app.close();
+});
+
+test('un token rechazado se refresca y la sync sigue', async () => {
+  const user = await prisma.user.create({ data: { hevyUserId: HEVY_USER, username: 'sync-tester' } });
+  await prisma.hevyCredential.create({
+    data: { userId: user.id, accessTokenEnc: encrypt('viejo'), refreshTokenEnc: encrypt('ref'), scopes: 'test', expiresAt: new Date(Date.now() + 3600_000) },
+  });
+  const hevyFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: { headers: { authorization: string } }) => {
+    if (String(url).endsWith('/api/token')) return Response.json({ access_token: 'acc', refresh_token: 'ref-2', expires_in: 3600 });
+    return init.headers.authorization === 'Bearer viejo' ? new Response('{}', { status: 401 }) : hevyFetch(url, init as RequestInit);
+  }) as unknown as typeof fetch;
+  const { state, done } = startSync(user.id);
+  await done;
+  globalThis.fetch = hevyFetch;
+  assert.equal(state.status, 'idle');
 });

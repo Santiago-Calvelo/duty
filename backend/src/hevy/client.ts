@@ -31,11 +31,17 @@ export class HevyRateLimited extends Error {}
 
 export async function hevyGet<T>(userId: string, path: string, query: Record<string, string | number> = {}): Promise<T> {
   const qs = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]));
+  let rejected: string | undefined;
   for (let attempt = 0; ; attempt++) {
     await acquire();
-    const token = await getHevyAccessToken(userId);
+    const token = await getHevyAccessToken(userId, rejected);
     const res = await fetch(`${API}${path}?${qs}`, { headers: { authorization: `Bearer ${token}` } });
     if (res.ok) return (await res.json()) as T;
+    // Token rechazado antes de vencer: el refresh distingue un acceso revocado de un fallo puntual.
+    if (res.status === 401 && !rejected) {
+      rejected = token;
+      continue;
+    }
     if (res.status === 429) {
       if (attempt >= retry.max) throw new HevyRateLimited(`Hevy 429 ${path}`);
       const after = Number(res.headers.get('retry-after'));

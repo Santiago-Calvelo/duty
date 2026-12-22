@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
-import { sessionUserId } from '../auth/session';
+import { requireSession } from '../auth/session';
 import { startSync, syncState } from './sync';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,14 +28,7 @@ interface HevyRoutineRaw {
 }
 
 export async function hevyRoutes(app: FastifyInstance) {
-  app.decorateRequest('userId', '');
-  app.addHook('onRequest', async (req, reply) => {
-    try {
-      req.userId = await sessionUserId(req);
-    } catch {
-      return reply.code(401).send({ error: 'unauthorized' });
-    }
-  });
+  requireSession(app);
 
   app.post('/sync', async (req, reply) => reply.code(202).send(startSync(req.userId).state));
 
