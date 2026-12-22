@@ -24,7 +24,8 @@ function Rise({ delay = 0, children }: { delay?: number; children: ReactNode }) 
   const reduced = useReducedMotion();
   const [v] = useState(() => new Animated.Value(reduced ? 1 : 0));
   useEffect(() => {
-    if (reduced) return;
+    // La preferencia llega después del primer render y corta la animación: sin esto el contenido queda invisible.
+    if (reduced) return v.setValue(1);
     const anim = Animated.timing(v, { toValue: 1, duration: motion.navigation, delay, useNativeDriver: process.env.EXPO_OS !== 'web' });
     anim.start();
     return () => anim.stop();

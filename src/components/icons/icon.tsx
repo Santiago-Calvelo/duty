@@ -52,5 +52,6 @@ export function Icon({ name, size = 24, color, filled = false }: IconProps) {
   const theme = useTheme();
   const xml = name === 'minus' || name === 'plus' ? DRAWN[name] : SVG[`icons/${filled && name === 'home' ? 'home-active' : FILE[name]}` as SvgKey].xml;
   // position relative: en web los rellenos absolutos de las superficies se pintarían encima del icono.
-  return <SvgXml xml={xml} width={size} height={size} color={color ?? theme.colors.textPrimary} style={{ position: 'relative' }} aria-hidden />;
+  // key: en Android, al cambiar de dibujo sin remontar, el trazo conserva el relleno del anterior y Home queda en negro.
+  return <SvgXml key={xml} xml={xml} width={size} height={size} color={color ?? theme.colors.textPrimary} style={{ position: 'relative' }} aria-hidden />;
 }

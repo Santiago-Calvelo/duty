@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { useTheme, type SurfaceTone } from '@/theme';
@@ -16,19 +16,22 @@ export function SurfaceFill({ tone = 'raised' }: { tone?: SurfaceTone }) {
   // pantalla oculta (Inicio se queda montada al navegar) el degradado no se pinta y la tarjeta queda transparente.
   const id = `sf-${scheme}-${tone}-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
-      <Defs>
-        <LinearGradient id={`${id}-fill`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <Stop offset="0" stopColor={fill[0]} />
-          <Stop offset="1" stopColor={fill[1]} />
-        </LinearGradient>
-        <RadialGradient id={`${id}-glow`} cx="50%" cy="0%" rx="75%" ry="85%">
-          <Stop offset="0" stopColor={glowColor} stopOpacity={glow} />
-          <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id}-fill)`} />
-      {glow > 0 ? <Rect width="100%" height="100%" fill={`url(#${id}-glow)`} /> : null}
-    </Svg>
+    // En nativo, el 100% de un elemento absoluto descuenta el padding del padre: la vista sin padding evita que el relleno se corte.
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={`${id}-fill`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0" stopColor={fill[0]} />
+            <Stop offset="1" stopColor={fill[1]} />
+          </LinearGradient>
+          <RadialGradient id={`${id}-glow`} cx="50%" cy="0%" rx="75%" ry="85%">
+            <Stop offset="0" stopColor={glowColor} stopOpacity={glow} />
+            <Stop offset="1" stopColor={glowColor} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${id}-fill)`} />
+        {glow > 0 ? <Rect width="100%" height="100%" fill={`url(#${id}-glow)`} /> : null}
+      </Svg>
+    </View>
   );
 }

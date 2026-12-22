@@ -49,6 +49,11 @@ export function Screen({ children, header, footer, includeBottomInset = false, b
           {children}
         </View>
       </Animated.ScrollView>
+      {/* Al desplazarse, tapa el contenido que pasa por debajo de la barra de estado. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.statusBar, { height: insets.top, opacity: scrollY.interpolate({ inputRange: [0, spacing.lg], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+      />
       {footer ? (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
           <View style={styles.column}>{footer}</View>
@@ -61,6 +66,7 @@ export function Screen({ children, header, footer, includeBottomInset = false, b
 const useStyles = createStyles((t) => ({
   root: { flex: 1, backgroundColor: t.colors.background },
   content: { alignItems: 'center' },
+  statusBar: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: t.colors.ambientBase },
   footer: { alignItems: 'center', paddingTop: spacing.sm, backgroundColor: t.colors.ambientBase },
   column: { width: '100%', maxWidth: maxContentWidth, paddingHorizontal: screenInset, gap: spacing.md },
 }));

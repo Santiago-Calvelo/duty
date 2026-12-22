@@ -1,4 +1,4 @@
-import { Image, Pressable, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
@@ -29,7 +29,9 @@ export function ProgramCard({ eyebrow, name, context, image, onPress }: ProgramC
       onPress={onPress}
       style={({ pressed }) => [styles.card, edge('raised'), pressed && styles.pressed]}
     >
-      <Image source={image} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors aria-hidden />
+      <View style={StyleSheet.absoluteFill}>
+        <Image source={image} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors aria-hidden />
+      </View>
       <View style={styles.texts}>
         <AppText variant="secondary" style={{ color: colors.photoTextMuted }}>
           {eyebrow}
@@ -62,7 +64,8 @@ const useStyles = createStyles((t) => ({
     overflow: 'hidden',
   },
   // width/height explícitos: en web, sin ellos Image toma el tamaño intrínseco del bitmap.
-  image: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  // Va dentro de una vista sin padding: en nativo, el 100% de un elemento absoluto descuenta el padding del padre.
+  image: { width: '100%', height: '100%' },
   pressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
   texts: { flex: 1, gap: 2 },
   chevron: {
