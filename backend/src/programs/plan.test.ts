@@ -36,7 +36,7 @@ test('cambiar el incremento no toca las semanas anteriores', () => {
 test('editar una semana conserva calentamiento y back-offs', () => {
   const out = applyEdit(base, { week: 1, kg: 65, sets: 5, repsMin: 5, repsMax: 5, rir: 2 });
   assert.deepEqual(out.map((s) => s.loadValue), [30, 65, 65, 55, 55, 55]);
-  assert.deepEqual(summarize(out), { sets: 5, kg: 65, repsMin: 5, repsMax: 5, rir: 2 });
+  assert.deepEqual(summarize(out), { sets: 5, kg: 65, repsMin: 5, repsMax: 5, setReps: Array(5).fill({ min: 5, max: 5 }), rir: 2 });
   assert.equal(out[0].repsMin, 6);
   assert.deepEqual(applyEdit(base, { week: 1, sets: 1 }).map((s) => s.loadValue), [30, 60]);
   assert.equal(summarize(applyEdit([set({ loadValue: null })], { week: 1, kg: 10 })).kg, 10);
@@ -77,6 +77,17 @@ test('por % de 1RM: el peso sale del máximo y cambiarlo recalcula solo lo que f
   assert.deepEqual(tops(restep(plan, w, 1, 5, 'weight_reps')), [70, 75, 80, 72, 85]);
   // Donde no hay 1RM, el peso de la rutina se mantiene.
   assert.deepEqual(tops(generate([set({ loadValue: 20 })], w, 'bodyweight_assisted_reps', null)), [20, 20, 20, 22, 17.5]);
+});
+
+test('por % de 1RM: las reps bajan a las que permite el peso', () => {
+  const percent = { ...rules, mode: 'percent' as const };
+  const w = weekRules([{ weeks: 4, progression: percent }, { weeks: 1, progression: { ...rules, deload: false } }, { weeks: 1, progression: { ...percent, deload: false } }]);
+  const high = generate([set({ setType: 'warmup', repsMin: 30, repsMax: 30, loadValue: 20 }), set({ repsMin: 28, repsMax: 28 })], w, 'weight_reps', 100);
+  // 70, 75 y 80 % admiten 12, 10 y 7 reps; menos RIR 3, 2 y 1. La descarga y el bloque por peso siguen desde ahí.
+  assert.deepEqual(reps(high).map(([n]) => n), [9, 8, 6, 6, 6, 9]);
+  assert.ok(high.every((s) => s[0].repsMin === 30)); // el calentamiento no cambia
+  assert.deepEqual(reps(generate([set({ repsMin: 5, repsMax: 5 })], w, 'weight_reps', 100)).map(([n]) => n), [5, 5, 5, 5, 5, 5]); // nunca suben
+  assert.deepEqual(reps(generate([set()], w, 'weight_reps', 100))[2], [6, 6]);
 });
 
 test('series por músculo y kilos de la semana: sin calentamiento ni pesos que no son la carga', () => {

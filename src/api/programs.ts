@@ -57,6 +57,8 @@ export interface ExerciseWeek {
   kg: number | null;
   repsMin: number | null;
   repsMax: number | null;
+  /** Reps de cada set de trabajo. */
+  setReps: { min: number | null; max: number | null }[];
   rir: number | null;
 }
 

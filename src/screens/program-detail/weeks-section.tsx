@@ -7,7 +7,7 @@ import { StatusIndicator } from '@/components/ui/status-indicator';
 import { Surface } from '@/components/ui/surface';
 import { SurfaceFill } from '@/components/ui/surface-fill';
 import { formatKg, formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
-import { weeklyVolumeChange } from '@/domain/metrics';
+import { weeklyLoadChange } from '@/domain/metrics';
 import type { Program, WeekPlan } from '@/domain/types';
 import { borderWidth, radius, spacing, useTheme } from '@/theme';
 
@@ -32,11 +32,11 @@ export function WeeksSection({ program, onOpenWeek }: { program: Program; onOpen
 
 function WeekRow({ program, week, onPress }: { program: Program; week: WeekPlan; onPress: () => void }) {
   const { colors, edge } = useTheme();
-  const change = weeklyVolumeChange(program, week.index);
+  const change = weeklyLoadChange(program, week.index);
   const changeText = formatSignedPercent(change);
   const isCurrent = week.status === 'in-progress';
   const details = [week.deload ? 'Deload' : null, formatRir(week.rir), week.tonnageKg ? formatKg(week.tonnageKg) : null].filter(Boolean).join(' · ');
-  const label = `Week ${week.index}: ${week.plannedSets} planned sets. ${details}.${changeText ? ` ${changeText} compared with the previous week.` : ''}`;
+  const label = `Week ${week.index}: ${week.plannedSets} planned sets. ${details}.${changeText ? ` ${changeText} load compared with the previous week.` : ''}`;
 
   return (
     <Pressable
@@ -62,7 +62,7 @@ function WeekRow({ program, week, onPress }: { program: Program; week: WeekPlan;
           <View style={styles.delta}>
             <Icon name={change > 0 ? 'arrowUp' : change < 0 ? 'arrowDown' : 'minus'} size={14} color={colors.primary} />
             <AppText variant="data" color="primary">
-              {changeText}
+              {`${changeText} kg`}
             </AppText>
           </View>
         ) : null}

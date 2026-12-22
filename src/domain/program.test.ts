@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { mondayOf, parseNumber, parseReps, pendingRoutines, pickActive, programContext, programToday, toProgram } from './program.ts';
+import { formatSetReps, mondayOf, parseNumber, parseReps, pendingRoutines, pickActive, programContext, programToday, toProgram } from './program.ts';
 
 const summary = (id: string, startDate: string, weeks = 4) => ({ id, name: id, objective: null, startDate, mesocycles: [{ name: 'A', weeks }, { name: 'B', weeks: 1 }] });
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
@@ -58,6 +58,15 @@ test('toProgram: estados por fecha y rutinas pendientes de enviar', () => {
   assert.deepEqual(pendingRoutines(p).map((r) => r.id), ['old', 'edited', 'never']);
   assert.equal(toProgram(detail, at(2027, 6, 1)).phase, 'finished');
   assert.equal(toProgram(detail, at(2026, 12, 1)).currentWeek, 1);
+});
+
+test('formatSetReps distingue un rango de sets con reps distintas', () => {
+  const s = (min: number | null, max = min) => ({ min, max });
+  assert.equal(formatSetReps([s(7, 8), s(7, 8)]), '7-8');
+  assert.equal(formatSetReps([s(8), s(7)]), '8/7');
+  assert.equal(formatSetReps([s(15), s(12), s(12), s(10)]), '15/12/10');
+  assert.equal(formatSetReps([s(null)]), '');
+  assert.equal(parseReps('8/7'), undefined); // solo se muestra: al editar, un valor vale para todos
 });
 
 test('campos: coma decimal, rangos y valores inválidos', () => {

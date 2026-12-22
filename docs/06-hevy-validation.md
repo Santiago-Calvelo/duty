@@ -24,9 +24,9 @@ Con una cuenta real Free están aprobadas V-01 (conexión y lectura) y V-14 (rev
 | V-02 | OAuth con cuenta Pro | Mismo flujo y mismos permisos documentados. `is_pro` se lee en `GET /v1/user/info` con `read-profile`. | Conectar una cuenta Pro y registrar evidencia | Alta | Pendiente |
 | V-03 | Crear rutina en cuenta Free | `POST /v1/routines` responde 201 con la rutina creada. | Ensayo; DUTY actualiza rutinas existentes, todavía no crea | Crítica | Pendiente |
 | V-04 | Límite de rutinas Free | Máximo 4 rutinas; las que están dentro de programas de Hevy no cuentan. Al superarlo: 403 con `error: "routine-limit-exceeded"`. | Nada para decidir | Alta | Documentada |
-| V-05 | Actualizar rutina con PUT | `PUT /v1/routines/{routineId}` responde 200 con la rutina; 404 si no existe o no es del usuario. | Comprobar que conserva el ID y se ve en Hevy | Crítica | Pendiente |
+| V-05 | Actualizar rutina con PUT | `PUT /v1/routines/{routineId}` responde 200 con la rutina; 404 si no existe o no es del usuario. | Nada | Crítica | Aprobada |
 | V-06 | PUT con la cuota Free alcanzada | La referencia declara el 403 por cuota solo en POST, no en PUT. Es un indicio, no una confirmación. | Ensayo con una cuenta Free con 4 rutinas | Crítica | Pendiente |
-| V-07 | Actualizar prescripción | Campos admitidos: ver [Campos de una rutina](#campos-de-una-rutina). | Comprobar que lo enviado es lo que Hevy muestra | Crítica | Pendiente |
+| V-07 | Actualizar prescripción | Campos admitidos: ver [Campos de una rutina](#campos-de-una-rutina). | Nada; queda un [detalle de presentación](#cómo-publica-duty-un-programa) | Crítica | Aprobada |
 | V-08 | Actualizar rutina previamente usada | No cubierto por la documentación. | Comparar en la app de Hevy un entrenamiento anterior, antes y después del cambio. No requiere leer el historial por API | Crítica | Pendiente |
 | V-09 | Consultar entrenamiento ejecutado desde rutina | — | — | — | Descartada |
 | V-10 | Distinguir dos entrenamientos de una misma rutina | — | — | — | Descartada |
@@ -44,7 +44,7 @@ V-14 sube de Alta a Crítica porque el borrado es una obligación de los Términ
 | Cuándo | Pruebas | Qué hace falta |
 |---|---|---|
 | Ya | V-02 | Iniciar sesión en DUTY con una cuenta Pro y ver las rutinas |
-| Cuando exista publicación | V-03, V-05, V-06, V-07 y V-08 | Una cuenta Free con rutinas de prueba, no las personales |
+| Cuando exista publicación | V-03, V-06 y V-08 | Una cuenta Free con rutinas de prueba, no las personales |
 
 ## Campos de una rutina
 
@@ -68,7 +68,7 @@ Consecuencias para DUTY:
 - Antes de escribir lee la rutina: si cambió en Hevy desde el último envío, no la reemplaza hasta que el usuario lo permite en la app. Las notas del usuario se conservan.
 - Envía solo campos propios de las rutinas: peso, reps o rango, series y su tipo, descanso y superseries. El RIR, el % de 1RM, las series por músculo y el volumen en kg se quedan en DUTY, sin notas (decisión del 22 de diciembre de 2026).
 - Guarda la rutina original y puede restaurarla.
-- **Sin confirmar:** si un `PUT` sin `notes` conserva las notas generales de la rutina (la API no las devuelve al leer). Comprobarlo junto con V-05 y V-07.
+- **Sin confirmar:** si un `PUT` sin `notes` conserva las notas generales de la rutina (la API no las devuelve al leer).
 - **Pendiente de corregir:** el editor web de Hevy usa un solo tipo de repeticiones por ejercicio. Si las series de trabajo llevan rango y otra serie (p. ej. el calentamiento) lleva repeticiones fijas, esa serie se ve vacía. Visto el 22 de diciembre de 2026 con FB Chest: calentamiento de 12 y series de 8 a 10. Propuesta, sin ensayar: si alguna serie del ejercicio lleva rango, enviar las fijas como rango igual (12 a 12) en `bodyFromPlan` (`backend/src/programs/plan.ts`) y comprobar cómo lo muestra Hevy.
 - V-15 sigue abierta: la reutilización semanal de una rutina no está descrita en los Términos. Preguntar a Hevy antes de pedir la aprobación.
 
@@ -133,8 +133,22 @@ Resultado / código HTTP: conexión correcta y sincronización terminada sin rec
 Evidencia: observación de Santiago. La sincronización solo termina bien si Hevy responde
   a la lectura del catálogo y de las rutinas
 Veredicto: aprobada
-Implicaciones en MVP y reglas: una cuenta Free puede conectarse y leer sus rutinas. La
-  escritura sigue pendiente (V-03 a V-07)
+Implicaciones en MVP y reglas: una cuenta Free puede conectarse y leer sus rutinas
+```
+
+```text
+ID: V-05 y V-07
+Fecha: 22 de diciembre de 2026
+Cuenta de prueba / plan: cuenta real de Santiago / Free
+Endpoint y método: PUT /v1/routines/{routineId}
+Condiciones previas: rutina FB Chest de 6 ejercicios; programa de prueba en DUTY
+Resultado / código HTTP: 400 con `rep_range: null`, aunque el esquema lo admite. Al omitir
+  el campo, la rutina se actualiza y conserva su ID
+Evidencia: en hevy.com se vieron 82,5 kg × 9, el rango de 8 a 10 y, tras restaurar, los
+  valores originales
+Veredicto: aprobadas
+Implicaciones en MVP y reglas: no enviar `rep_range` sin rango. Antes de comparar en
+  hevy.com, entrar por la lista de rutinas: el editor abierto por URL mostró datos viejos
 ```
 
 ```text
@@ -154,7 +168,7 @@ Implicaciones en MVP y reglas: decidir qué se conserva de la planificación al 
 ## Criterios de cierre
 
 1. Confirmar OAuth en cuentas Free y Pro (V-01 cumplida; falta V-02).
-2. Confirmar publicación y actualización (V-03, V-05 a V-07).
+2. Confirmar publicación y actualización (V-05 y V-07 cumplidas; faltan V-03 y V-06).
 3. Verificar que modificar una rutina no altera entrenamientos anteriores (V-08).
 4. Tener respuesta de Hevy sobre V-15 antes de usar cualquier rotación; si no está permitida, redefinir la publicación.
 5. Detectar la revocación y borrar los datos (V-14). **Cumplido.**
@@ -167,7 +181,7 @@ Implicaciones en MVP y reglas: decidir qué se conserva de la planificación al 
 | Programas activos | Uno | Validar con equipo |
 | Microciclo | Siete días | Validar con equipo |
 | Progresión | Manual y reglas deterministas con aprobación | Validar con equipo |
-| Rutinas remotas | Publicación individual P0; semanal P1 | Depende de V-03 a V-08 y V-15 |
+| Rutinas remotas | Publicación individual P0; semanal P1 | Depende de V-03, V-06, V-08 y V-15 |
 | Registro en vivo | Delegado a Hevy | Dirección propuesta |
 | Historial de entrenamientos | No solicitarlo | **Decidido** (21 de diciembre de 2026) |
 | Seguimiento sin historial | Sin definir | MVP-25 a MVP-31 y RN-51 a RN-62 suponen resultados importados: decidir si se eliminan o si el usuario marca las sesiones a mano |

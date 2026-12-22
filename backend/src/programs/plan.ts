@@ -116,11 +116,19 @@ export function estimateOneRepMax(sets: PlanSet[], exerciseType: string | null):
   return all.length ? round(Math.max(...all), 0.5) : null;
 }
 
+/** Baja las reps a las que permite el peso según Epley, dejando `rir` en reserva. Nunca las sube. */
+function fitReps(s: PlanSet, oneRepMax: number, rir: number): PlanSet {
+  if (!isWork(s) || !s.loadValue) return s;
+  // 1e-6: 100 / 75 da 9,999… reps en lugar de 10.
+  const most = Math.max(1, Math.floor(30 * (oneRepMax / s.loadValue - 1) + 1e-6) - (s.setType === 'normal' ? rir : 0));
+  return { ...s, repsMin: s.repsMin && Math.min(s.repsMin, most), repsMax: s.repsMax && Math.min(s.repsMax, most) };
+}
+
 /** Propuesta de sets de un ejercicio para cada semana, a partir de los de la rutina de Hevy. */
 export function generate(base: PlanSet[], weeks: WeekRule[], exerciseType: string | null, oneRepMax: number | null): PlanSet[][] {
   const dir = direction(exerciseType);
   const loaded = topLoad(base) != null;
-  let current = base; // con las reps de la rutina
+  let current = base; // con las reps de la rutina, o las que permite el % del 1RM
   let grown = 0; // sin peso que subir, las reps ganadas no se devuelven
   return weeks.map(({ deload, rir, raise, repStep, pct, rules }, i) => {
     if (!loaded && rules.mode === 'reps' && !deload && i > 0) grown += rules.stepReps;
@@ -134,7 +142,8 @@ export function generate(base: PlanSet[], weeks: WeekRule[], exerciseType: strin
         .map((s) => withRir(isWork(s) && s.loadValue != null ? { ...s, loadValue: deloaded(s.loadValue, rules.deloadLoadPct, dir) } : s));
     }
     // El primer peso es el de la rutina, salvo por porcentaje; cada bloque sigue desde la última semana de carga del anterior.
-    if (pct != null && oneRepMax != null) current = shiftTo(current, percentOf(oneRepMax, pct));
+    // Por porcentaje, las reps parten siempre de las de la rutina: una semana más liviana las recupera.
+    if (pct != null && oneRepMax != null) current = shiftTo(current, percentOf(oneRepMax, pct)).map((s, n) => fitReps({ ...s, repsMin: base[n].repsMin, repsMax: base[n].repsMax }, oneRepMax, rir));
     else if (raise) current = current.map((s) => (isWork(s) && s.loadValue != null ? { ...s, loadValue: stepped(s.loadValue, rules.stepKg, dir) } : s));
     return current.map(withRir);
   });
@@ -225,6 +234,7 @@ export function summarize(sets: PlanSet[]) {
     kg: topLoad(sets),
     repsMin: mins.length ? Math.min(...mins) : null,
     repsMax: maxs.length ? Math.max(...maxs) : null,
+    setReps: work.map((s) => ({ min: s.repsMin, max: s.repsMax })),
     rir: work.find((s) => s.rir != null)?.rir ?? null,
   };
 }

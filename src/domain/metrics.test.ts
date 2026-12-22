@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { formatClock, formatKg, formatMuscle, formatRest, formatSignedPercent, setLabels } from './format.ts';
-import { niceAxisMax, nextSession, relativeChange, totalPlannedSets, weeklyVolumeChange } from './metrics.ts';
+import { niceAxisMax, nextSession, relativeChange, totalPlannedSets, weeklyLoadChange, weeklyVolumeChange } from './metrics.ts';
 import type { Program } from './types.ts';
 
 const program: Program = {
@@ -46,6 +46,13 @@ test('relativeChange devuelve null con base cero o ausente', () => {
 
 test('la semana 1 no tiene variación (sin semana previa)', () => {
   assert.equal(weeklyVolumeChange(program, 1), null);
+});
+
+test('weeklyLoadChange compara kilos aunque las series no cambien', () => {
+  const loads = { ...program, weeks: [1000, 1050, 0].map((tonnageKg, i) => ({ ...program.weeks[i], plannedSets: 14, tonnageKg })) };
+  assert.equal(weeklyLoadChange(loads, 1), null);
+  assert.equal(weeklyLoadChange(loads, 2), 0.05);
+  assert.equal(weeklyLoadChange(program, 2), null); // sin kilos no hay base
 });
 
 test('formatSignedPercent maneja negativos, cero y null', () => {

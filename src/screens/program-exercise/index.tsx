@@ -14,7 +14,7 @@ import { Surface } from '@/components/ui/surface';
 import { TextField } from '@/components/ui/text-field';
 import { UnavailableState } from '@/components/ui/unavailable-state';
 import { weekAxisLabel } from '@/domain/format';
-import { formatReps, parseNumber, parseReps, programToday } from '@/domain/program';
+import { formatSetReps, parseNumber, parseReps, programToday } from '@/domain/program';
 import { useApiData } from '@/hooks/use-api-data';
 import { spacing } from '@/theme';
 
@@ -33,7 +33,7 @@ const NO_REPS = ['duration', 'weight_duration', 'distance_duration', 'short_dist
 const saved = (w: ExerciseWeek): Record<Field, string> => ({
   sets: String(w.sets),
   kg: w.kg == null ? '' : String(w.kg),
-  reps: formatReps(w.repsMin, w.repsMax),
+  reps: formatSetReps(w.setReps),
   rir: w.rir == null ? '' : String(w.rir),
 });
 
@@ -101,6 +101,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
   const maxText = max ?? (oneRepMax ? String(oneRepMax.kg) : '');
   const maxKg = parseNumber(maxText);
   const maxValid = maxKg != null && maxKg >= 1 && maxKg <= 1000;
+  const mixedReps = plan.weeks.find((w) => saved(w).reps.includes('/'));
   const percent = plan.weeks.some((w) => w.mode === 'percent' && w.week >= from);
 
   const run = async (kind: 'weeks' | 'step' | 'max', body: Parameters<typeof save>[0], done: string) => {
@@ -156,7 +157,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
       ) : null}
 
       <Surface style={styles.card}>
-        <SectionHeader title="Week by week" subtitle={`${hasLoad ? 'Weight of the heaviest work set. The others move by the same amount.' : 'Work sets only.'}${oneRepMax ? ' The % is of your 1RM.' : ''}`} />
+        <SectionHeader title="Week by week" subtitle={`${hasLoad ? 'Weight of the heaviest work set. The others move by the same amount.' : 'Work sets only.'}${oneRepMax ? ' The % is of your 1RM.' : ''}${mixedReps ? ` Reps like ${saved(mixedReps).reps} change from set to set; a new value applies to all of them.` : ''}`} />
         <View style={styles.row} aria-hidden>
           <View style={styles.week} />
           {columns.map((c) => (

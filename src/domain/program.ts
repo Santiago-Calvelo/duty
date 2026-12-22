@@ -111,3 +111,6 @@ export function parseReps(text: string): { min: number; max: number } | null | u
 }
 
 export const formatReps = (min: number | null, max: number | null) => (min == null && max == null ? '' : min === max ? String(min) : `${min ?? '?'}-${max ?? '?'}`);
+
+/** Reps de los sets de una semana: `8`, `6-8` o, si cambian de un set a otro, `10/8/6`. */
+export const formatSetReps = (sets: { min: number | null; max: number | null }[]) => [...new Set(sets.map((s) => formatReps(s.min, s.max)))].filter(Boolean).join('/');

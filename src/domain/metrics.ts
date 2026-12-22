@@ -18,6 +18,12 @@ export function weeklyVolumeChange(program: Program, weekIndex: number): number 
   return relativeChange(week.plannedSets, previous.plannedSets);
 }
 
+/** Variación de los kilos planificados de una semana respecto de la anterior; `null` si no hay kilos con qué comparar. */
+export function weeklyLoadChange(program: Program, weekIndex: number): number | null {
+  const week = getWeek(program, weekIndex);
+  return week ? relativeChange(week.tonnageKg, getWeek(program, weekIndex - 1)?.tonnageKg) : null;
+}
+
 export function totalPlannedSets(program: Program): number {
   return program.weeks.reduce((sum, w) => sum + w.plannedSets, 0);
 }

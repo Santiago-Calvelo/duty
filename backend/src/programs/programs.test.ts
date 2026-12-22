@@ -164,7 +164,7 @@ test('editar un ejercicio cambia todos sus días y marca la semana enviada como 
   const url = `/programs/${id}/routines/${push.id}/exercises/0`;
   assert.equal((await call('PUT', url, { weeks: [{ week: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 }] })).body.updated, 2);
   const { weeks } = (await call('GET', url)).body;
-  assert.deepEqual(weeks[1], { week: 2, mesocycle: 'Accumulation', deload: false, mode: 'weight', raise: true, sets: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 });
+  assert.deepEqual(weeks[1], { week: 2, mesocycle: 'Accumulation', deload: false, mode: 'weight', raise: true, sets: 2, kg: 85, repsMin: 5, repsMax: 5, setReps: Array(2).fill({ min: 5, max: 5 }), rir: 1 });
   assert.equal(weeks[2].kg, 85);
   const detail = (await call('GET', `/programs/${id}`)).body;
   assert.equal(detail.routines.find((r: any) => r.id === push.id).published.outdated, true);

@@ -47,7 +47,7 @@ const MODES = [
 const MODE_HELP: Record<ProgressionMode, string> = {
   weight: 'The weight goes up every week.',
   reps: 'Reps go up every week. Then the weight goes up and the reps start again.',
-  percent: 'The weight is a percentage of your 1RM. Duty estimates it from each routine, and you can enter yours in each exercise. Exercises without a 1RM keep their weight.',
+  percent: 'The weight is a percentage of your 1RM. Duty estimates it from each routine, and you can enter yours in each exercise. Reps come down if the weight does not allow them. Exercises without a 1RM keep their weight.',
 };
 
 // Más de 8 semanas no caben en el gráfico de un mesociclo.
