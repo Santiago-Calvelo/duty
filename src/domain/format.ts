@@ -27,6 +27,12 @@ export const weekday = (day: number) => WEEKDAYS[day - 1];
 /** RIR de una semana: `RIR 2` o `RIR 1–3`; `null` si no hay. */
 export const formatRir = (rir: { min: number; max: number } | null) => (rir ? `RIR ${rir.min === rir.max ? rir.min : `${rir.min}–${rir.max}`}` : null);
 
+/** Músculo como lo nombra Hevy: `upper_back` → `Upper back`. */
+export const formatMuscle = (muscle: string) => muscle.charAt(0).toUpperCase() + muscle.slice(1).replaceAll('_', ' ');
+
+/** `12,340 kg`. */
+export const formatKg = (kg: number) => `${String(kg).replace(/\B(?=(\d{3})+$)/g, ',')} kg`;
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** `Dec 15` en la zona horaria del dispositivo. */

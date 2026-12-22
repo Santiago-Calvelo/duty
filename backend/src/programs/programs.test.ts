@@ -51,7 +51,7 @@ before(async () => {
   await prisma.hevyCredential.create({ data: { userId, accessTokenEnc: encrypt('acc'), refreshTokenEnc: encrypt('ref'), expiresAt: new Date(Date.now() + 3600_000), scopes: 'test' } });
   await prisma.exerciseTemplate.createMany({
     data: [
-      { userId, hevyId: 'tpl-bench', title: 'Bench Press', type: 'weight_reps', raw: {} },
+      { userId, hevyId: 'tpl-bench', title: 'Bench Press', type: 'weight_reps', primaryMuscleGroup: 'chest', raw: {} },
       { userId, hevyId: 'tpl-plank', title: 'Plank', type: 'duration', raw: {} },
     ],
   });
@@ -114,6 +114,8 @@ test('crea el programa y planifica todas las semanas', async () => {
   const { body } = await call('GET', `/programs/${id}`);
   assert.equal(body.startDate, '2026-12-21');
   assert.deepEqual(body.weeks.map((w: any) => w.plannedSets), [9, 9, 9, 6, 9, 9]); // plancha incluida, calentamiento no
+  assert.deepEqual(body.weeks[3].muscles, [{ muscle: 'chest', sets: 3 }, { muscle: 'other', sets: 3 }]);
+  assert.equal(body.weeks[0].tonnageKg, 80 * 7 * 2 * 3); // Push dos días y Pull uno
   assert.deepEqual(body.weeks.map((w: any) => w.deload), [false, false, false, true, false, false]);
   assert.deepEqual(body.weeks[0].sessions.map((s: any) => [s.day, s.title]), [[1, 'Push'], [2, 'Pull'], [4, 'Push']]);
   push = body.routines.find((r: any) => r.title === 'Push');

@@ -15,6 +15,10 @@ export interface WeekPlan {
   status: WeekStatus;
   /** Series (sets) planificadas. */
   plannedSets: number;
+  /** Sets planificados por músculo principal, de mayor a menor. */
+  muscles: { muscle: string; sets: number }[];
+  /** Kilos por reps planificados. */
+  tonnageKg: number;
   /** Series ejecutadas; `null` = sin datos (no es cero). */
   actualSets: number | null;
 }

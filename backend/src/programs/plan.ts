@@ -229,6 +229,26 @@ export function summarize(sets: PlanSet[]) {
   };
 }
 
+/** Sets de trabajo por músculo principal, de mayor a menor. Suman el total: un set no se reparte entre músculos. */
+export function setsByMuscle(exercises: { muscle: string | null; sets: { setType: string }[] }[]): { muscle: string; sets: number }[] {
+  const count = new Map<string, number>();
+  for (const e of exercises) {
+    const muscle = e.muscle ?? 'other';
+    const n = e.sets.filter(isWork).length;
+    if (n) count.set(muscle, (count.get(muscle) ?? 0) + n);
+  }
+  return [...count].map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
+}
+
+/** Kilos por reps de los sets de trabajo; un rango cuenta por su punto medio. Solo ejercicios donde el peso es toda la carga. */
+export function tonnage(exercises: { type: string | null; sets: Pick<PlanSet, 'setType' | 'loadValue' | 'repsMin' | 'repsMax'>[] }[]): number {
+  const kg = exercises
+    .filter((e) => usesOneRepMax(e.type))
+    .flatMap((e) => e.sets.filter(isWork))
+    .reduce((sum, s) => sum + (s.loadValue ?? 0) * (((s.repsMin ?? s.repsMax ?? 0) + (s.repsMax ?? s.repsMin ?? 0)) / 2), 0);
+  return Math.round(kg);
+}
+
 // ---------- Hevy ----------
 
 /** Ejercicios como los recibe `PUT /v1/routines/{id}`. */

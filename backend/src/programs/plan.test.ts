@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, summarize, weekRules, type PlanSet, type Progression } from './plan';
+import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, setsByMuscle, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
 const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
@@ -76,4 +76,11 @@ test('por % de 1RM: el peso sale del máximo y cambiarlo recalcula solo lo que f
   assert.deepEqual(tops(restep(plan, w, 1, 5, 'weight_reps')), [70, 75, 80, 72, 85]);
   // Donde no hay 1RM, el peso de la rutina se mantiene.
   assert.deepEqual(tops(generate([set({ loadValue: 20 })], w, 'bodyweight_assisted_reps', null)), [20, 20, 20, 22, 17.5]);
+});
+
+test('series por músculo y kilos de la semana: sin calentamiento ni pesos que no son la carga', () => {
+  const e = (muscle: string | null, sets: PlanSet[], type = 'weight_reps') => ({ muscle, sets, type });
+  const week = [e('triceps', [set()]), e('chest', base), e(null, [set({ loadValue: 20 })], 'bodyweight_assisted_reps'), e('chest', [set({ repsMin: 5, repsMax: 5 })]), e('biceps', [set({ setType: 'warmup' })])];
+  assert.deepEqual(setsByMuscle(week), [{ muscle: 'chest', sets: 5 }, { muscle: 'other', sets: 1 }, { muscle: 'triceps', sets: 1 }]);
+  assert.equal(tonnage(week), 60 * 7 + (60 + 60 + 50 + 50) * 7 + 60 * 5);
 });

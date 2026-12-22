@@ -8,12 +8,13 @@ import { Icon } from '@/components/icons/icon';
 import { HevyWeekCard } from '@/components/program/hevy-week-card';
 import { SessionCard } from '@/components/program/session-card';
 import { AppText } from '@/components/ui/app-text';
+import { BarList } from '@/components/ui/bar-list';
 import { ConfirmButton } from '@/components/ui/confirm-button';
 import { MetricCard } from '@/components/ui/metric-card';
 import { SectionHeader } from '@/components/ui/section-header';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import { Surface } from '@/components/ui/surface';
-import { weekShortLabel } from '@/domain/format';
+import { formatKg, formatMuscle, weekShortLabel } from '@/domain/format';
 import { sessionsForWeek, totalPlannedSets } from '@/domain/metrics';
 import { currentMesocycle } from '@/domain/program';
 import type { Program } from '@/domain/types';
@@ -40,6 +41,7 @@ export function OverviewSection({ program, onChanged, onDeleted }: OverviewSecti
   };
   const remove = () => deleteProgram(program.id).then(onDeleted, () => setError('Could not delete the program. Try again.'));
 
+  const block = currentMesocycle(program);
   const currentSessions = sessionsForWeek(program, program.currentWeek);
   return (
     <View style={styles.stack}>
@@ -67,7 +69,21 @@ export function OverviewSection({ program, onChanged, onDeleted }: OverviewSecti
 
       <Surface style={styles.card}>
         <SectionHeader title="Mesocycle progression" />
-        <MesocycleChart program={currentMesocycle(program)} />
+        <MesocycleChart program={block} />
+      </Surface>
+
+      {block.weeks.some((w) => w.tonnageKg > 0) ? (
+        <Surface style={styles.card}>
+          <SectionHeader title="Weekly load" subtitle="Weight × reps of the work sets. A rep range counts as its midpoint." />
+          <BarList
+            items={block.weeks.map((w) => ({ key: String(w.index), label: `Week ${w.index}${w.deload ? ' · Deload' : ''}`, value: w.tonnageKg, text: formatKg(w.tonnageKg), highlighted: w.index === program.currentWeek }))}
+          />
+        </Surface>
+      ) : null}
+
+      <Surface style={styles.card}>
+        <SectionHeader title="Sets per muscle" subtitle={`Week ${program.currentWeek} · main muscle of each exercise`} />
+        <BarList items={program.weeks[program.currentWeek - 1].muscles.map((m) => ({ key: m.muscle, label: formatMuscle(m.muscle), value: m.sets }))} />
       </Surface>
 
       <Surface style={styles.card}>

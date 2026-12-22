@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatClock, formatRest, formatSignedPercent, setLabels } from './format.ts';
+import { formatClock, formatKg, formatMuscle, formatRest, formatSignedPercent, setLabels } from './format.ts';
 import { niceAxisMax, nextSession, relativeChange, totalPlannedSets, weeklyVolumeChange } from './metrics.ts';
 import type { Program } from './types.ts';
 
@@ -19,6 +19,8 @@ const program: Program = {
     mesocycle: 0,
     deload: i === 4,
     rir: null,
+    muscles: [],
+    tonnageKg: 0,
     status: 'planned' as const,
     plannedSets,
     actualSets: null,
@@ -78,4 +80,9 @@ test('formatClock: minutos y horas', () => {
 
 test('setLabels: solo los sets normales llevan número', () => {
   assert.deepEqual(setLabels(['warmup', 'warmup', 'normal', 'normal', 'dropset', 'failure']), ['W', 'W', '1', '2', 'D', 'F']);
+});
+
+test('músculos como los nombra Hevy y kilos con miles', () => {
+  assert.deepEqual(['chest', 'upper_back'].map(formatMuscle), ['Chest', 'Upper back']);
+  assert.deepEqual([0, 980, 12340, 1234567].map(formatKg), ['0 kg', '980 kg', '12,340 kg', '1,234,567 kg']);
 });

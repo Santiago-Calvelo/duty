@@ -6,7 +6,7 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import { Surface } from '@/components/ui/surface';
 import { SurfaceFill } from '@/components/ui/surface-fill';
-import { formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
+import { formatKg, formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
 import { weeklyVolumeChange } from '@/domain/metrics';
 import type { Program, WeekPlan } from '@/domain/types';
 import { borderWidth, radius, spacing, useTheme } from '@/theme';
@@ -35,7 +35,7 @@ function WeekRow({ program, week, onPress }: { program: Program; week: WeekPlan;
   const change = weeklyVolumeChange(program, week.index);
   const changeText = formatSignedPercent(change);
   const isCurrent = week.status === 'in-progress';
-  const details = [week.deload ? 'Deload' : null, formatRir(week.rir)].filter(Boolean).join(' · ');
+  const details = [week.deload ? 'Deload' : null, formatRir(week.rir), week.tonnageKg ? formatKg(week.tonnageKg) : null].filter(Boolean).join(' · ');
   const label = `Week ${week.index}: ${week.plannedSets} planned sets. ${details}.${changeText ? ` ${changeText} compared with the previous week.` : ''}`;
 
   return (

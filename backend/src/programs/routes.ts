@@ -4,7 +4,7 @@ import { HevyDisconnected } from '../auth/hevy';
 import { requireSession } from '../auth/session';
 import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
-import { applyEdit, estimateOneRepMax, generate, isWork, repercent, restep, setsFromHevy, summarize, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule } from './plan';
+import { applyEdit, estimateOneRepMax, generate, repercent, restep, setsByMuscle, setsFromHevy, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
@@ -211,7 +211,7 @@ export async function programRoutes(app: FastifyInstance) {
       prisma.plannedSession.findMany({
         where: { template: { programId: program.id } },
         orderBy: [{ day: 'asc' }, { title: 'asc' }],
-        select: { id: true, templateId: true, day: true, title: true, microcycle: { select: { weekIndex: true } }, exercises: { select: { sets: { select: { setType: true, rir: true } } } } },
+        select: { id: true, templateId: true, day: true, title: true, microcycle: { select: { weekIndex: true } }, exercises: { select: { exerciseTemplate: { select: { type: true, primaryMuscleGroup: true } }, sets: { select: { setType: true, rir: true, loadValue: true, repsMin: true, repsMax: true } } } } },
       }),
       prisma.routineTemplate.findMany({
         where: { programId: program.id },
@@ -227,13 +227,16 @@ export async function programRoutes(app: FastifyInstance) {
       ...summary(program),
       weeks: weekRules(blocksOf(program)).map((w) => {
         const own = sessions.filter((s) => s.microcycle.weekIndex === w.week);
-        const work = own.flatMap((s) => s.exercises.flatMap((e) => e.sets)).filter(isWork);
-        const rirs = work.flatMap((s) => s.rir ?? []);
+        const exercises = own.flatMap((s) => s.exercises.map((e) => ({ type: e.exerciseTemplate.type, muscle: e.exerciseTemplate.primaryMuscleGroup, sets: e.sets })));
+        const muscles = setsByMuscle(exercises);
+        const rirs = exercises.flatMap((e) => e.sets.flatMap((s) => s.rir ?? []));
         return {
           week: w.week,
           mesocycle: w.block,
           deload: w.deload,
-          plannedSets: work.length,
+          plannedSets: muscles.reduce((n, m) => n + m.sets, 0),
+          muscles,
+          tonnageKg: tonnage(exercises),
           rir: rirs.length ? { min: Math.min(...rirs), max: Math.max(...rirs) } : null,
           sessions: own.map((s) => ({ id: s.id, routineId: s.templateId, day: s.day, title: s.title, exerciseCount: s.exercises.length })),
         };
