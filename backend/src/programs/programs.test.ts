@@ -122,9 +122,9 @@ test('crea el programa y planifica todas las semanas', async () => {
   assert.equal(push.published, null);
   assert.equal((await call('GET', '/programs')).body.programs[0].mesocycles.length, 2);
 
-  const session = (await call('GET', `/programs/${id}/sessions/${body.weeks[1].sessions[0].id}`)).body;
-  assert.equal(session.week, 2);
-  assert.deepEqual(session.exercises[0].sets.map((s: any) => [s.type, s.weightKg, s.rir]), [['warmup', 40, null], ['normal', 82.5, 2], ['normal', 82.5, 2]]);
+  const session = (await call('GET', `/programs/${id}/sessions/${body.weeks[2].sessions[0].id}`)).body;
+  assert.equal(session.week, 3);
+  assert.deepEqual(session.exercises[0].sets.map((s: any) => [s.type, s.weightKg, s.rir]), [['warmup', 40, null], ['normal', 82.5, 1], ['normal', 82.5, 1]]);
   assert.equal(session.exercises[1].sets[0].durationSeconds, 60);
 });
 
@@ -139,7 +139,7 @@ test('rechaza entradas inválidas y rutinas ajenas', async () => {
   const exercise = `/programs/${id}/routines/${push.id}/exercises/0`;
   assert.equal((await call('GET', `/programs/${id}`, undefined, theirs)).status, 404);
   assert.equal((await call('GET', exercise, undefined, theirs)).status, 404);
-  assert.equal((await call('PUT', exercise, { fromWeek: 1, stepKg: 1 }, theirs)).status, 404);
+  assert.equal((await call('PUT', exercise, { fromWeek: 1, stepKg: 1.25 }, theirs)).status, 404);
   assert.equal((await call('POST', `/programs/${id}/publish`, { week: 1 }, theirs)).status, 404);
   assert.equal((await call('DELETE', `/programs/${id}`, undefined, theirs)).status, 404);
   assert.equal((await app.inject({ url: '/programs' })).statusCode, 401);
@@ -151,13 +151,13 @@ test('publica semana a semana sobre la misma rutina', async () => {
   assert.deepEqual(statuses(await publish(2)), { Pull: 'synced', Push: 'synced' });
   const sent = puts.findLast((p) => p.id === 'push')!.routine;
   assert.equal(sent.folder_id, 7);
-  assert.equal(sent.exercises[0].sets[1].weight_kg, 82.5);
+  assert.equal(sent.exercises[0].sets[1].weight_kg, 80);
   assert.deepEqual(sent.exercises[0].pinned_notes, [{ content: 'Elbows tucked' }]);
   assert.equal(sent.exercises[1].sets[0].duration_seconds, 60);
   const { body } = await call('GET', `/programs/${id}`);
   assert.equal(body.routines[0].published.week, 2);
   const cached = await prisma.hevyRoutine.findFirstOrThrow({ where: { userId, hevyId: 'push' } });
-  assert.equal((cached.raw as any).exercises[0].sets[1].weight_kg, 82.5);
+  assert.equal((cached.raw as any).exercises[0].sets[1].weight_kg, 80);
 });
 
 test('editar un ejercicio cambia todos sus días y marca la semana enviada como desactualizada', async () => {
@@ -165,13 +165,14 @@ test('editar un ejercicio cambia todos sus días y marca la semana enviada como 
   assert.equal((await call('PUT', url, { weeks: [{ week: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 }] })).body.updated, 2);
   const { weeks } = (await call('GET', url)).body;
   assert.deepEqual(weeks[1], { week: 2, mesocycle: 'Accumulation', deload: false, mode: 'weight', raise: true, sets: 2, kg: 85, repsMin: 5, repsMax: 5, setReps: Array(2).fill({ min: 5, max: 5 }), rir: 1 });
-  assert.equal(weeks[2].kg, 85);
+  assert.equal(weeks[2].kg, 82.5);
   const detail = (await call('GET', `/programs/${id}`)).body;
   assert.equal(detail.routines.find((r: any) => r.id === push.id).published.outdated, true);
   assert.equal((await call('PUT', url, { weeks: [{ week: 2, repsMin: 9, repsMax: 5 }] })).status, 400);
 
-  await call('PUT', url, { fromWeek: 2, stepKg: 1 });
-  assert.deepEqual((await call('GET', url)).body.weeks.map((w: any) => w.kg), [80, 85, 86, 77.5, 87, 88]);
+  await call('PUT', url, { fromWeek: 2, stepKg: 1.25 });
+  assert.equal((await call('PUT', url, { fromWeek: 2, stepKg: 1 })).status, 400);
+  assert.deepEqual((await call('GET', url)).body.weeks.map((w: any) => w.kg), [80, 85, 86.25, 77.5, 87.5, 88.75]);
 });
 
 test('no pisa cambios hechos en Hevy sin permiso; una nota nueva no es un conflicto y se conserva', async () => {
@@ -210,16 +211,21 @@ test('la semana 0 devuelve las rutinas originales, y después se puede volver a 
 });
 
 test('por % de 1RM: se estima desde la rutina y el del usuario vale para todas las rutinas', async () => {
+  // Mismo ejercicio con otras reps en la segunda rutina: una sola estimación, y el mismo peso en las dos.
+  const pull = await prisma.hevyRoutine.findFirstOrThrow({ where: { id: routineIds[1] } });
+  const long = structuredClone(makeRoutine('pull', 'Pull')) as any;
+  for (const s of long.exercises[0].sets.slice(1)) Object.assign(s, { reps: 20, rep_range: null });
+  await prisma.hevyRoutine.update({ where: { id: pull.id }, data: { raw: long } });
   const p = payload();
   const { body } = await call('POST', '/programs', { ...p, mesocycles: [{ name: 'Peak', weeks: 3, progression: { ...progression, mode: 'percent', deload: false } }] });
   const { routines } = (await call('GET', `/programs/${body.id}`)).body;
   const url = (i: number, position = 0) => `/programs/${body.id}/routines/${routines[i].id}/exercises/${position}`;
   const kg = async (i: number) => (await call('GET', url(i))).body.weeks.map((w: any) => w.kg);
   assert.deepEqual((await call('GET', url(0))).body.oneRepMax, { kg: 101.5, estimated: true });
-  assert.deepEqual(await kg(0), [71, 76, 81]);
+  assert.deepEqual([await kg(0), await kg(1)], [[70, 75, 80], [70, 75, 80]]);
   assert.equal((await call('PUT', url(0), { fromWeek: 2, oneRepMaxKg: 120 })).status, 200);
   assert.deepEqual((await call('GET', url(1))).body.oneRepMax, { kg: 120, estimated: false });
-  assert.deepEqual([await kg(0), await kg(1)], [[71, 90, 96], [71, 90, 96]]);
+  assert.deepEqual([await kg(0), await kg(1)], [[70, 90, 95], [70, 90, 95]]);
   assert.equal((await call('PUT', url(0, 1), { fromWeek: 1, oneRepMaxKg: 120 })).body.error, 'no_one_rep_max');
   await call('DELETE', `/programs/${body.id}`);
 });

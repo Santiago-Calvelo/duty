@@ -84,12 +84,14 @@ No confundir carga nula, desconocida o no aplicable (por ejemplo, ejercicios bas
 | Método | Comportamiento |
 |---|---|
 | Manual | El usuario ajusta prescripciones semana a semana. |
-| Por peso (lineal) | Propone incrementar carga con un valor configurado cada semana. |
-| Por reps (doble progresión) | Suma repeticiones cada semana y, cada cierto número de semanas configurado, sube la carga y las repeticiones vuelven al inicio. |
-| Por % de 1RM | La carga de cada semana es un porcentaje del 1RM, que el usuario escribe o DUTY estima desde la rutina (fórmula de Epley). Si las repeticiones de la rutina no son posibles con ese peso y el RIR de la semana, DUTY las baja; nunca las sube. Solo en ejercicios de peso y repeticiones. |
+| Por peso (lineal) | Propone subir la carga en saltos de un valor configurado, cuando el crecimiento acumulado (2,5 % por semana) alcanza para el salto. |
+| Por reps (doble progresión) | Suma repeticiones cada semana. Tras un mínimo de semanas configurado, y si el salto de carga es realista (mismo criterio), sube la carga y las repeticiones vuelven al inicio. |
+| Por % de 1RM | La carga de cada semana es un porcentaje del 1RM, que el usuario escribe o DUTY estima desde la rutina (fórmula de Epley sobre la serie con menos repeticiones; una sola estimación por ejercicio en todo el programa). Si las repeticiones de la rutina no son posibles con ese peso y el RIR de la semana, DUTY las baja; nunca las sube. Solo en ejercicios de peso y repeticiones. |
 | De volumen | Propone aumentar series según regla configurada. Sin implementar. |
 
-Ejemplo matemático: carga inicial de 60 kg e incremento de 2,5 kg semanal genera 60; 62,5; 65; 67,5; 70 kg para cinco semanas. No constituye recomendación de carga ni garantía de que sea apropiada.
+Los pesos que propone DUTY son múltiplos de 2,5 kg, o de 1,25 kg si el salto configurado es menor que 2,5. El peso inicial es el de la rutina y lo que escribe el usuario no se redondea.
+
+Ejemplo matemático: con saltos de 2,5 kg, 80 kg generan 80; 80; 82,5; 85; 87,5 kg en cinco semanas, y 20 kg siguen en 20 hasta la sexta. No constituye recomendación de carga ni garantía de que sea apropiada.
 
 | ID | Regla |
 |---|---|

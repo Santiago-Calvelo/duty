@@ -45,13 +45,13 @@ const MODES = [
   { value: 'percent', label: '% of 1RM' },
 ] as const;
 const MODE_HELP: Record<ProgressionMode, string> = {
-  weight: 'The weight goes up every week.',
-  reps: 'Reps go up every week. Then the weight goes up and the reps start again.',
+  weight: 'The weight goes up about 2.5% a week, in jumps of the kg you set. Light exercises wait longer for each jump.',
+  reps: 'Reps go up every week. When the jump in weight is realistic, the weight goes up and the reps start again.',
   percent: 'The weight is a percentage of your 1RM. Duty estimates it from each routine, and you can enter yours in each exercise. Reps come down if the weight does not allow them. Exercises without a 1RM keep their weight.',
 };
 
 // Más de 8 semanas no caben en el gráfico de un mesociclo.
-const LIMITS = { weeks: [1, 8, true], stepKg: [0, 50, false], stepReps: [1, 10, true], stepWeeks: [1, 8, true], pctStart: [30, 100, false], pctEnd: [30, 100, false], rirStart: [0, 10, true], rirEnd: [0, 10, true], deloadLoadPct: [0, 90, false], deloadSetsPct: [0, 90, false] } as const;
+const LIMITS = { weeks: [1, 8, true], stepKg: [1.25, 50, false], stepReps: [1, 10, true], stepWeeks: [1, 8, true], pctStart: [30, 100, false], pctEnd: [30, 100, false], rirStart: [0, 10, true], rirEnd: [0, 10, true], deloadLoadPct: [0, 90, false], deloadSetsPct: [0, 90, false] } as const;
 type NumericField = keyof typeof LIMITS;
 
 function valueOf(block: BlockDraft, field: NumericField): number | null {
@@ -167,7 +167,7 @@ function BlockCard({ index, block, onChange, onRemove }: BlockCardProps) {
       <TextField label="Name" value={block.name} onChangeText={(name) => onChange({ name })} maxLength={80} placeholder={index === 0 ? 'Accumulation' : 'Intensification'} />
       <View style={styles.pair}>
         {field('weeks', 'Weeks')}
-        {block.mode === 'weight' ? field('stepKg', 'Kg added per week') : block.mode === 'reps' ? field('stepReps', 'Reps added per week') : <View style={styles.flex} />}
+        {block.mode === 'weight' ? field('stepKg', 'Kg per jump') : block.mode === 'reps' ? field('stepReps', 'Reps added per week') : <View style={styles.flex} />}
       </View>
       <View style={styles.field}>
         <AppText variant="secondary" color="textMuted">
@@ -180,8 +180,8 @@ function BlockCard({ index, block, onChange, onRemove }: BlockCardProps) {
       </View>
       {block.mode === 'reps' ? (
         <View style={styles.pair}>
-          {field('stepWeeks', 'Weeks at each weight')}
-          {field('stepKg', 'Kg added then')}
+          {field('stepWeeks', 'Min. weeks per weight')}
+          {field('stepKg', 'Kg per jump')}
         </View>
       ) : null}
       {block.mode === 'percent' ? (

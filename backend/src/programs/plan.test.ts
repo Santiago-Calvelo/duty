@@ -11,17 +11,17 @@ const weeks = weekRules([
 ]);
 const tops = (plan: PlanSet[][]) => plan.map((s) => summarize(s).kg);
 
-test('sube el peso cada semana, baja el RIR, descarga y el bloque siguiente continúa', () => {
+test('sube el peso cuando el salto es realista, baja el RIR, descarga y el bloque siguiente continúa', () => {
   const plan = generate(base, weeks, 'weight_reps', null);
-  assert.deepEqual(tops(plan), [60, 62.5, 65, 58.5, 70, 75]);
+  assert.deepEqual(tops(plan), [60, 60, 62.5, 57.5, 62.5, 62.5]);
   assert.deepEqual(plan.map((s) => summarize(s).rir), [3, 2, 1, 3, 3, 1]);
   assert.deepEqual(plan.map((s) => summarize(s).sets), [4, 4, 4, 2, 4, 4]);
   assert.ok(plan.every((s) => s[0].loadValue === 30 && s[0].rir === null)); // el calentamiento no progresa
-  assert.equal(plan[2][3].loadValue, 55); // los back-off suben lo mismo
+  assert.equal(plan[2][3].loadValue, 52.5); // los back-off suben lo mismo
 });
 
 test('ejercicios asistidos: progresar es quitar ayuda; sin peso, no se inventa', () => {
-  assert.deepEqual(tops(generate([set({ loadValue: 20 })], weeks, 'bodyweight_assisted_reps', null)), [20, 17.5, 15, 16.5, 10, 5]);
+  assert.deepEqual(tops(generate([set({ loadValue: 20 })], weeks, 'bodyweight_assisted_reps', null)), [20, 17.5, 15, 17.5, 10, 5]);
   assert.deepEqual(tops(generate([set({ loadValue: null })], weeks, 'reps_only', null)), Array(6).fill(null));
   const [plank] = generate([set({ repsMin: null, repsMax: null, loadValue: null, durationSeconds: 60 })], weeks, 'duration', null);
   assert.equal(plank[0].rir, null);
@@ -29,8 +29,8 @@ test('ejercicios asistidos: progresar es quitar ayuda; sin peso, no se inventa',
 
 test('cambiar el incremento no toca las semanas anteriores', () => {
   const plan = generate(base, weeks, 'weight_reps', null);
-  assert.deepEqual(tops(restep(plan, weeks, 2, 1, 'weight_reps')), [60, 62.5, 63.5, 57, 64.5, 65.5]);
-  assert.deepEqual(tops(restep(plan, weeks, 4, 1, 'weight_reps')), [60, 62.5, 65, 58.5, 66, 67]);
+  assert.deepEqual(tops(restep(plan, weeks, 2, 1.25, 'weight_reps')), [60, 60, 61.25, 55, 62.5, 63.75]);
+  assert.deepEqual(tops(restep(plan, weeks, 4, 1.25, 'weight_reps')), [60, 60, 62.5, 57.5, 63.75, 65]);
 });
 
 test('editar una semana conserva calentamiento y back-offs', () => {
@@ -56,11 +56,11 @@ const reps = (plan: PlanSet[][]) => plan.map((s) => [summarize(s).repsMin, summa
 test('por reps: suman cada semana y, al subir el peso, vuelven al inicio', () => {
   const w = weekRules([{ weeks: 6, progression: { ...rules, mode: 'reps' } }, { weeks: 1, progression: { ...rules, deload: false } }]);
   const plan = generate(base, w, 'weight_reps', null);
-  assert.deepEqual(tops(plan), [60, 60, 60, 62.5, 62.5, 56.5, 65]);
+  assert.deepEqual(tops(plan), [60, 60, 60, 62.5, 62.5, 57.5, 65]);
   assert.deepEqual(reps(plan), [[6, 8], [7, 9], [8, 10], [6, 8], [7, 9], [6, 8], [6, 8]]);
   assert.equal(plan[1][0].repsMin, 6); // el calentamiento no cambia
   // Cambiar el incremento respeta cuándo sube el peso.
-  assert.deepEqual(tops(restep(plan, w, 1, 5, 'weight_reps')), [60, 60, 60, 65, 65, 58.5, 70]);
+  assert.deepEqual(tops(restep(plan, w, 1, 5, 'weight_reps')), [60, 60, 60, 65, 65, 57.5, 65]);
   // Sin peso que subir, las reps no vuelven atrás.
   assert.deepEqual(reps(generate([set({ loadValue: null, repsMin: 10, repsMax: 10 })], w, 'reps_only', null)).map(([n]) => n), [10, 11, 12, 13, 14, 14, 14]);
 });
@@ -71,12 +71,28 @@ test('por % de 1RM: el peso sale del máximo y cambiarlo recalcula solo lo que f
   assert.equal(estimateOneRepMax([set({ repsMin: 1, repsMax: 1, loadValue: 100 })], 'weight_reps'), 100);
   assert.equal(estimateOneRepMax(base, 'bodyweight_assisted_reps'), null);
   const plan = generate(base, w, 'weight_reps', 100);
-  assert.deepEqual(tops(plan), [70, 75, 80, 72, 82.5]);
+  assert.deepEqual(tops(plan), [70, 75, 80, 72.5, 80]);
   assert.deepEqual(plan[0].map((s) => s.loadValue), [30, 70, 70, 60, 60]); // los back-offs conservan la diferencia
-  assert.deepEqual(tops(repercent(plan, w, 2, 120)), [70, 90, 96, 86.5, 82.5]);
-  assert.deepEqual(tops(restep(plan, w, 1, 5, 'weight_reps')), [70, 75, 80, 72, 85]);
+  assert.deepEqual(tops(repercent(plan, w, 2, 120)), [70, 90, 95, 85, 80]);
+  assert.deepEqual(tops(restep(plan, w, 1, 1.25, 'weight_reps')), [70, 75, 80, 72.5, 81.25]);
   // Donde no hay 1RM, el peso de la rutina se mantiene.
-  assert.deepEqual(tops(generate([set({ loadValue: 20 })], w, 'bodyweight_assisted_reps', null)), [20, 20, 20, 22, 17.5]);
+  assert.deepEqual(tops(generate([set({ loadValue: 20 })], w, 'bodyweight_assisted_reps', null)), [20, 20, 20, 22.5, 17.5]);
+});
+
+test('ejercicios livianos: el salto espera a ser realista y no hay pesos raros', () => {
+  const lateral = [set({ repsMin: 12, repsMax: 12, loadValue: 10 })];
+  const long = (p: Partial<Progression>) => weekRules([{ weeks: 12, progression: { ...rules, deload: false, stepWeeks: 2, ...p } }]);
+  assert.deepEqual(tops(generate(lateral, long({}), 'weight_reps', null)), [...Array(10).fill(10), 12.5, 12.5]);
+  assert.deepEqual(tops(generate(lateral, long({ stepKg: 1.25 }), 'weight_reps', null)), [...Array(5).fill(10), ...Array(5).fill(11.25), 12.5, 12.5]);
+  // Por reps, siguen subiendo mientras el peso espera.
+  const byReps = generate(lateral, long({ mode: 'reps' }), 'weight_reps', null);
+  assert.deepEqual(reps(byReps).map(([n]) => n), [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 12, 13]);
+  // Volver a pedir 2,5 kg desde la pantalla del ejercicio no reabre los saltos semanales.
+  assert.deepEqual(tops(restep(generate(lateral, long({}), 'weight_reps', null), long({}), 1, 2.5, 'weight_reps')), [...Array(10).fill(10), 12.5, 12.5]);
+  // Una rutina que ya trae 44 kg empieza en 44 y sube a un múltiplo de 2,5.
+  assert.deepEqual([...new Set(tops(generate([set({ loadValue: 44 })], long({}), 'weight_reps', null)))].slice(0, 3), [44, 47.5, 50]);
+  // Con reps distintas el máximo sale del set con menos reps, donde la fórmula falla menos.
+  assert.equal(estimateOneRepMax([set({ repsMin: 25, repsMax: 25, loadValue: 15 }), set({ repsMin: 12, repsMax: 12, loadValue: 15 })], 'weight_reps'), 21);
 });
 
 test('por % de 1RM: las reps bajan a las que permite el peso', () => {

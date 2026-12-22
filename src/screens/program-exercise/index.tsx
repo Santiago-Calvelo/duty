@@ -97,6 +97,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
     if (changed.length) edits.push(Object.assign({ week: w.week }, ...parsed));
   }
   const stepKg = parseNumber(step);
+  const stepValid = stepKg != null && stepKg >= 1.25 && stepKg <= 50;
   const { oneRepMax } = plan;
   const maxText = max ?? (oneRepMax ? String(oneRepMax.kg) : '');
   const maxKg = parseNumber(maxText);
@@ -144,12 +145,12 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
         <Surface style={styles.card}>
           <SectionHeader title={assisted ? 'Reduction of assistance' : 'Weight increase'} subtitle={`Recalculates the weights after week ${from}. Deload weeks stay lighter.`} />
           <View style={styles.step}>
-            <TextField label="Kg per increase" value={step} onChangeText={setStep} inputMode="decimal" placeholder="2.5" invalid={stepKg === undefined || (stepKg ?? 0) > 50} style={styles.flex} />
+            <TextField label="Kg per jump" value={step} onChangeText={setStep} inputMode="decimal" placeholder="2.5" invalid={stepKg === undefined || (stepKg != null && !stepValid)} style={styles.flex} />
             <Button
               label="Apply"
               variant="secondary"
               loading={busy === 'step'}
-              disabled={busy != null || edits.length > 0 || stepKg == null || stepKg > 50}
+              disabled={busy != null || edits.length > 0 || !stepValid}
               onPress={() => run('step', { fromWeek: from, stepKg: stepKg! }, 'Weights recalculated.')}
             />
           </View>

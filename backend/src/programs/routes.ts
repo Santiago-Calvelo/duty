@@ -4,7 +4,7 @@ import { HevyDisconnected } from '../auth/hevy';
 import { requireSession } from '../auth/session';
 import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
-import { applyEdit, estimateOneRepMax, generate, repercent, restep, setsByMuscle, setsFromHevy, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule } from './plan';
+import { applyEdit, estimateOneRepMax, generate, raises, repercent, restep, setsByMuscle, setsFromHevy, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
@@ -37,7 +37,7 @@ const createBody = {
             required: ['stepKg', 'rirStart', 'rirEnd', 'deload', 'deloadLoadPct', 'deloadSetsPct'],
             properties: {
               mode: { type: 'string', enum: ['weight', 'reps', 'percent'], default: PROGRESSION.mode },
-              stepKg: num(0, 50),
+              stepKg: num(1.25, 50),
               stepReps: { ...int(1, 10), default: PROGRESSION.stepReps },
               stepWeeks: { ...int(1, 8), default: PROGRESSION.stepWeeks },
               pctStart: { ...num(30, 100), default: PROGRESSION.pctStart },
@@ -74,7 +74,7 @@ const editBody = {
   oneOf: [{ required: ['weeks'] }, { required: ['fromWeek', 'stepKg'] }, { required: ['fromWeek', 'oneRepMaxKg'] }],
   properties: {
     fromWeek: int(1, 128),
-    stepKg: num(0, 50),
+    stepKg: num(1.25, 50),
     oneRepMaxKg: num(1, 1000),
     weeks: {
       type: 'array',
@@ -118,9 +118,10 @@ const setRow = (userId: string, exerciseId: string) => (s: PlanSet, position: nu
   customMetric: s.customMetric,
 });
 
-/** 1RM de un ejercicio: el que escribió el usuario o una estimación desde su rutina. */
-function oneRepMaxOf(template: { type: string | null; oneRepMaxKg: number | null }, original: Parameters<typeof setsFromHevy>[0] | undefined) {
-  const estimated = original ? estimateOneRepMax(setsFromHevy(original), template.type) : null;
+/** 1RM de un ejercicio: el que escribió el usuario o una estimación, una sola para todas las rutinas del programa que lo tienen. */
+function oneRepMaxOf(template: { hevyId: string; type: string | null; oneRepMaxKg: number | null }, routines: HevyRoutineRaw[]) {
+  const own = routines.flatMap((r) => r.exercises ?? []).filter((e) => e.exercise_template_id === template.hevyId);
+  const estimated = estimateOneRepMax(own.flatMap(setsFromHevy), template.type);
   return { kg: usesOneRepMax(template.type) ? (template.oneRepMaxKg ?? estimated) : null, estimated: template.oneRepMaxKg == null };
 }
 
@@ -176,7 +177,7 @@ export async function programRoutes(app: FastifyInstance) {
     body.routines.forEach((r, i) => {
       const plan = raw.get(r.routineId)!.exercises!.map((e) => {
         const template = catalog.get(e.exercise_template_id!)!;
-        return { template, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, weeks: generate(setsFromHevy(e), rules, template.type, oneRepMaxOf(template, e).kg) };
+        return { template, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, weeks: generate(setsFromHevy(e), rules, template.type, oneRepMaxOf(template, [...raw.values()]).kg) };
       });
       weeks.forEach((week, w) => {
         for (const d of r.days) {
@@ -306,25 +307,27 @@ export async function programRoutes(app: FastifyInstance) {
     if (!program) return null;
     const rows = await prisma.plannedExercise.findMany({
       where: { position: p.position, session: { templateId: p.routineId, template: { programId: p.id } } },
-      include: { exerciseTemplate: { select: { id: true, title: true, type: true, oneRepMaxKg: true } }, sets: { orderBy: { position: 'asc' } }, session: { select: { title: true, template: { select: { content: true } }, microcycle: { select: { weekIndex: true } } } } },
+      include: { exerciseTemplate: { select: { id: true, hevyId: true, title: true, type: true, oneRepMaxKg: true } }, sets: { orderBy: { position: 'asc' } }, session: { select: { title: true, microcycle: { select: { weekIndex: true } } } } },
     });
     if (!rows.length) return null;
+    const routines = await prisma.routineTemplate.findMany({ where: { programId: p.id }, select: { content: true } });
     const rules = weekRules(blocksOf(program));
     const template = rows[0].exerciseTemplate;
-    const original = (rows[0].session.template!.content as unknown as HevyRoutineRaw).exercises?.[p.position];
-    return { program: summary(program), rules, byWeek: groupByWeek(rows, rules), template, oneRepMax: oneRepMaxOf(template, original), routine: rows[0].session.title };
+    return { program: summary(program), rules, byWeek: groupByWeek(rows, rules), template, oneRepMax: oneRepMaxOf(template, routines.map((r) => r.content as unknown as HevyRoutineRaw)), routine: rows[0].session.title };
   }
 
   app.get<{ Params: ExerciseParams }>(EXERCISE, { schema: { params: idParams } }, async (req, reply) => {
     const found = await loadExercise(req.userId, req.params);
     if (!found) return reply.code(404).send({ error: 'not_found' });
+    const plan = found.byWeek.map((rows) => rows[0].sets);
+    const up = raises(plan, found.rules);
     return {
       title: found.template.title,
       routine: found.routine,
       type: found.template.type,
       oneRepMax: found.oneRepMax.kg == null ? null : found.oneRepMax,
       startDate: found.program.startDate,
-      weeks: found.rules.map((w, i) => ({ week: w.week, mesocycle: found.program.mesocycles[w.block].name, deload: w.deload, mode: w.rules.mode, raise: w.raise, ...summarize(found.byWeek[i][0].sets) })),
+      weeks: found.rules.map((w, i) => ({ week: w.week, mesocycle: found.program.mesocycles[w.block].name, deload: w.deload, mode: w.rules.mode, raise: up[i], ...summarize(plan[i]) })),
     };
   });
 
