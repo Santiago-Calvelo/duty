@@ -43,6 +43,8 @@ npm run typecheck; npm run lint; npm test
 npm --prefix backend run typecheck; npm --prefix backend test
 ```
 
+Los tests del backend usan una base aparte (`duty_test`, en el mismo Postgres), que `npm test` crea y actualiza sola. La base de la app no se toca.
+
 ## Documentación
 
 | Documento | Contenido |

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "tsx watch --include .env --env-file=.env src/server.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --env-file=.env --import tsx --test src/**/*.test.ts",
+    "pretest": "node --env-file=.env --import tsx --import ./src/test-db.ts node_modules/prisma/build/index.js migrate deploy",
+    "test": "node --env-file=.env --import tsx --import ./src/test-db.ts --test src/**/*.test.ts",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "prisma migrate dev",
