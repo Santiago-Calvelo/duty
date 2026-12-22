@@ -3,7 +3,6 @@ import { test } from 'node:test';
 
 import { formatClock, formatKg, formatMuscle, formatRest, formatSignedPercent, setLabels } from './format.ts';
 import { niceAxisMax, nextSession, relativeChange, weeklyVolumeChange } from './metrics.ts';
-import { planMesocycle } from './planner.ts';
 import type { Program } from './types.ts';
 
 const program: Program = {
@@ -11,7 +10,7 @@ const program: Program = {
   name: 'P',
   objective: null,
   startDate: '2026-12-07',
-  mesocycles: planMesocycle('muscle', 5),
+  mesocycles: [],
   currentWeek: 3,
   phase: 'active',
   routines: [],

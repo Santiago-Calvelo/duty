@@ -24,6 +24,25 @@ export interface Progression {
   /** Reducción en la descarga, en porcentaje (RN-35). */
   deloadLoadPct: number;
   deloadSetsPct: number;
+  /** Cuántas semanas hay de cada tipo, en este orden, y cómo es cada una. Con esto no se usan `rir*`, `pct*`, `sets*`, `deload` ni `deloadSetsPct`. */
+  cycle?: Cycle;
+}
+
+export type WeekKind = 'normal' | 'load' | 'deload';
+
+/** Un tipo de semana. `setsPct`: sets, en % de los de la rutina. `pct`: % del 1RM, en modo `percent`. */
+export interface WeekType {
+  weeks: number;
+  setsPct: number;
+  rir: number;
+  pct: number;
+}
+
+/** Normal repite lo anterior; carga sube lo que indique `mode`; descarga baja. `pctStep`: lo que suma cada semana de carga después de la primera. */
+export interface Cycle {
+  normal: WeekType;
+  load: WeekType & { pctStep: number };
+  deload: WeekType;
 }
 
 export interface Block {
@@ -47,6 +66,8 @@ export interface WeekRule {
   week: number;
   block: number;
   deload: boolean;
+  /** Tipo de semana; `null` en los mesociclos sin `cycle`, donde el plan sube todas las de carga. */
+  kind: WeekKind | null;
   rir: number;
   /** Sets de la semana, en % de los de la rutina (en la descarga, antes de descargar). */
   setsPct: number;
@@ -81,13 +102,37 @@ const isAccessory = (base: PlanSet[], exerciseType: string | null) => !usesOneRe
 /** Las reglas de un ejercicio: con `mainOnly`, los accesorios progresan por reps mientras los principales van por %. */
 export function rulesFor(weeks: WeekRule[], base: PlanSet[], exerciseType: string | null): WeekRule[] {
   if (!isAccessory(base, exerciseType)) return weeks;
-  return weeks.map((w, i) => (w.rules.mode === 'percent' && w.rules.mainOnly ? { ...w, pct: null, raise: i > 0 && !w.deload && weeks[i - 1].block !== w.block, rules: { ...w.rules, mode: 'reps' } } : w));
+  return weeks.map((w, i) => (w.rules.mode === 'percent' && w.rules.mainOnly ? { ...w, pct: null, raise: i > 0 && !w.kind && !w.deload && weeks[i - 1].block !== w.block, rules: { ...w.rules, mode: 'reps' } } : w));
+}
+
+/** Las semanas de un mesociclo armado por tipos de semana. */
+function cycleRules(rules: Progression, cycle: Cycle, block: number, before: number): WeekRule[] {
+  const kinds = (['normal', 'load', 'deload'] as const).flatMap((kind) => Array.from({ length: cycle[kind].weeks }, (_, nth) => ({ kind, nth })));
+  return kinds.map(({ kind, nth }, i) => {
+    const deload = kind === 'deload';
+    const pct = cycle[kind].pct + (kind === 'load' ? nth * cycle.load.pctStep : 0);
+    return {
+      week: before + i + 1,
+      block,
+      deload,
+      kind,
+      rir: cycle[kind].rir,
+      setsPct: deload ? 100 : cycle[kind].setsPct,
+      raise: before + i > 0 && kind === 'load' && rules.mode === 'weight',
+      pct: rules.mode === 'percent' ? Math.min(100, pct) : null,
+      rules: { ...rules, deloadSetsPct: 100 - cycle.deload.setsPct },
+    };
+  });
 }
 
 /** Todas las semanas del programa; el RIR va de `rirStart` a `rirEnd` a lo largo de las semanas de carga. */
 export function weekRules(blocks: Block[]): WeekRule[] {
   const out: WeekRule[] = [];
   blocks.forEach(({ weeks, progression: rules }, block) => {
+    if (rules.cycle) {
+      out.push(...cycleRules(rules, rules.cycle, block, out.length));
+      return;
+    }
     const loading = rules.deload ? weeks - 1 : weeks;
     for (let i = 0; i < weeks; i++) {
       const deload = i >= loading;
@@ -96,6 +141,7 @@ export function weekRules(blocks: Block[]): WeekRule[] {
         week: out.length + 1,
         block,
         deload,
+        kind: null,
         rir: Math.round(between(rules.rirStart, rules.rirEnd)),
         setsPct: deload ? rules.setsEndPct : between(rules.setsStartPct, rules.setsEndPct),
         raise: out.length > 0 && !deload && (rules.mode === 'weight' || (rules.mode === 'reps' && i === 0)),
@@ -164,14 +210,16 @@ export function generate(base: PlanSet[], weeks: WeekRule[], exerciseType: strin
   let extra = 0; // reps ganadas desde la última subida de peso
   let held = 0; // semanas de carga con este peso
   let credit = 0; // kilos que el peso ya podría haber subido
-  return rulesFor(weeks, base, exerciseType).map(({ deload, rir, setsPct, raise, pct, rules }, i) => {
+  // Los sets que se agregan copian el último de la rutina.
+  const backToBase = (s: PlanSet, n: number) => ({ ...s, repsMin: (base[n] ?? base[base.length - 1]).repsMin, repsMax: (base[n] ?? base[base.length - 1]).repsMax });
+  return rulesFor(weeks, base, exerciseType).map(({ deload, kind, rir, setsPct, raise, pct, rules }, i) => {
     if (!deload) {
       held++;
       if (pct != null && oneRepMax != null) {
         // Por porcentaje, las reps parten siempre de las de la rutina: una semana más liviana las recupera.
         // El máximo crece con lo ganado en los bloques anteriores: si no, el bloque pesado empezaría más liviano que el previo.
         const max = Math.max(oneRepMax, (volume && estimateOneRepMax(volume, exerciseType)) ?? 0);
-        current = shiftTo(current, percentOf(max, pct, rules), plate(rules)).map((s, n) => fitReps({ ...s, repsMin: base[n].repsMin, repsMax: base[n].repsMax }, max, rir));
+        current = shiftTo(current, percentOf(max, pct, rules), plate(rules)).map((s, n) => fitReps(backToBase(s, n), max, rir));
         pending += (topLoad(volume ?? base) ?? 0) * WEEKLY_GROWTH;
         heavy = true;
         [extra, held, credit] = [0, 1, 0];
@@ -183,10 +231,12 @@ export function generate(base: PlanSet[], weeks: WeekRule[], exerciseType: strin
         const jump = jumped(top, rules, dir) - top;
         credit += top * WEEKLY_GROWTH;
         // Si el peso anotado no es toda la carga (asistidos, lastre), no hay con qué comparar el salto.
-        if (loaded && rules.mode !== 'hold' && (raise || held > rules.stepWeeks) && (credit >= jump || !usesOneRepMax(exerciseType))) {
+        // En una semana normal no sube nada, pero el tiempo cuenta para la próxima subida.
+        const grows = rules.mode !== 'hold' && kind !== 'normal';
+        if (loaded && grows && (raise || held > rules.stepWeeks) && (credit >= jump || !usesOneRepMax(exerciseType))) {
           current = current.map((s) => (isWork(s) && s.loadValue != null ? { ...s, loadValue: jumped(s.loadValue, rules, dir) } : s));
           [extra, held, credit] = [0, 1, Math.max(0, credit - jump)];
-        } else if (rules.mode === 'reps') extra += rules.stepReps;
+        } else if (grows && rules.mode === 'reps') extra += rules.stepReps;
       }
       if (pct == null || oneRepMax == null) [volume, pending, heavy] = [current, 0, false];
     }
@@ -195,8 +245,10 @@ export function generate(base: PlanSet[], weeks: WeekRule[], exerciseType: strin
     const withRir = (s: PlanSet) => ({ ...withReps(s), rir: s.setType === 'normal' && s.durationSeconds == null && s.distanceMeters == null ? rir : null });
     const count = Math.max(1, Math.round((workSets * setsPct) / 100));
     if (deload) {
-      return resize(current, Math.max(1, Math.ceil(count * (1 - rules.deloadSetsPct / 100))))
-        .map((s) => withRir(isWork(s) && s.loadValue != null ? { ...s, loadValue: deloaded(s.loadValue, rules, dir) } : s));
+      const light = resize(current, Math.max(1, Math.ceil(count * (1 - rules.deloadSetsPct / 100))));
+      // Con su propio % del 1RM, el peso sale de ahí y las reps vuelven a las de la rutina.
+      if (pct != null && oneRepMax != null) return shiftTo(light, percentOf(oneRepMax, pct, rules), plate(rules)).map((s, n) => withRir(fitReps(backToBase(s, n), oneRepMax, rir)));
+      return light.map((s) => withRir(isWork(s) && s.loadValue != null ? { ...s, loadValue: deloaded(s.loadValue, rules, dir) } : s));
     }
     return (workSets ? resize(current, count) : current).map(withRir);
   });
@@ -323,6 +375,37 @@ export function shiftWeeks(sets: PlanSet[][], weeks: WeekRule[], { week, onward,
     const reps = (n: number | null) => (n == null ? null : Math.max(1, n + by.reps));
     return by.reps ? moved.map((s) => (isWork(s) ? { ...s, repsMin: reps(s.repsMin), repsMax: reps(s.repsMax) } : s)) : moved;
   });
+}
+
+/** Un cambio a mano sobre la propuesta, con el valor final de la semana. Con `onward`, las siguientes se mueven la misma diferencia. */
+export interface PlanEdit {
+  week: number;
+  onward: boolean;
+  kg?: number;
+  /** Reps mínimas; el rango conserva su ancho. */
+  reps?: number;
+  sets?: number;
+  rir?: number;
+  /** Vuelve a la propuesta de DUTY; no se mira el resto. */
+  reset?: boolean;
+}
+
+/**
+ * Aplica los cambios, en orden, sobre la propuesta. Se guarda el valor y no la diferencia: si las reglas cambian,
+ * la semana editada conserva lo que el usuario escribió.
+ */
+export function applyPlanEdits(sets: PlanSet[][], weeks: WeekRule[], edits: PlanEdit[]): PlanSet[][] {
+  return edits.reduce((plan, { week, onward, kg, reps, sets: count, rir, reset }) => {
+    const at = weeks.findIndex((w) => w.week === week);
+    if (at < 0) return plan;
+    if (reset) return plan.map((own, i) => (i === at || (onward && i > at) ? sets[i] : own));
+    const now = summarize(plan[at]);
+    const by = (to: number | undefined, from: number | null) => (to == null || from == null ? 0 : to - from);
+    const moved = shiftWeeks(plan, weeks, { week, onward, kg: by(kg, now.kg), reps: by(reps, now.repsMin ?? now.repsMax), sets: by(count, now.sets) });
+    const dr = by(rir, now.rir);
+    if (!dr) return moved;
+    return moved.map((own, i) => (i === at || (onward && i > at && !weeks[i].deload) ? own.map((s) => (s.rir == null ? s : { ...s, rir: Math.min(10, Math.max(0, s.rir + dr)) })) : own));
+  }, sets);
 }
 
 export function summarize(sets: PlanSet[]) {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { planMesocycle } from './planner.ts';
+import type { Progression } from '@/api/programs';
+
 import { formatSetReps, mondayOf, nextLoad, parseNumber, parseReps, pendingRoutines, pickActive, prescription, programContext, programToday, toProgram, weekChange } from './program.ts';
 
-const { progression } = planMesocycle('muscle', 4)[0];
+const progression = {} as Progression;
 const summary = (id: string, startDate: string, weeks = 4) => ({ id, name: id, objective: null, startDate, mesocycles: [{ name: 'A', weeks, progression }, { name: 'B', weeks: 1, progression }] });
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
 

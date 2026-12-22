@@ -1,75 +1,103 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, View } from 'react-native';
 
 import { ApiError, UnauthorizedError } from '@/api/client';
-import { createProgram, type NewProgram } from '@/api/programs';
+import { createProgram, type CycleProgression, type NewProgram } from '@/api/programs';
 import { useAuth } from '@/auth/auth-context';
+import { Icon } from '@/components/icons/icon';
 import { AppHeader } from '@/components/ui/app-header';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
-import { LENGTHS, planMacrocycle, planMesocycle, planMicrocycle, type PlannedBlock } from '@/domain/planner';
-import { mondayOf } from '@/domain/program';
+import { SectionHeader } from '@/components/ui/section-header';
+import { Sheet } from '@/components/ui/sheet';
+import { formatShortDate } from '@/domain/format';
+import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, toPlanEdits, weekPlaces, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
+import { mondayOf, weekRange } from '@/domain/program';
 import { useHevyData } from '@/screens/hevy/use-hevy-data';
+import { spacing, useTheme } from '@/theme';
 
-import { toBlock, toDraft, type BlockDraft } from './block-card';
-import { PLAN_CHANGED, ReviewStep, type Start } from './review-step';
-import { EFFORTS, GOALS, ScopeStep, type Scope } from './scope-step';
-import { WeekStep, type WeekPlan } from './week-step';
+import { BlockPanel } from './block-panel';
+import { DaysPanel, type WeekPlan } from './days-panel';
+import { EditSheet } from './edit-sheet';
+import { GOALS, GoalStep, type Start } from './goal-step';
+import { LevelsStep, type Level } from './levels-step';
+import { PLAN_CHANGED, usePreview } from './use-preview';
+import { WeeksStep, type PreviewExercise } from './weeks-step';
 
-const TITLES = ['New plan', 'Your week', 'Review your plan'];
+const TITLES = ['New program', 'Your program', 'Every week'];
 
-function planOf({ level, goal, effort, weeks }: Scope): PlannedBlock[] {
-  return level === 'micro' ? planMicrocycle(effort) : level === 'meso' ? planMesocycle(goal, weeks.meso) : planMacrocycle(goal, weeks.macro);
-}
+/** Lo que se abre encima del paso 2: los días, o un mesociclo con sus reglas mientras se editan. */
+type Panel = { type: 'days' } | { type: 'block'; block: number; own: CycleProgression | null };
 
-/** Crear un plan en tres pasos: qué se planifica, con qué rutinas y revisar lo que armó Duty. */
+/** Crear un programa en tres pasos: objetivo y rutinas, los tres niveles, y todas las semanas antes de guardar. */
 export function NewProgramScreen() {
   const router = useRouter();
   const { signOut } = useAuth();
+  const { colors } = useTheme();
   const hevy = useHevyData();
   const [step, setStep] = useState(0);
-  const [scope, setScope] = useState<Scope>({ level: 'meso', goal: 'muscle', effort: 'normal', weeks: { meso: LENGTHS.meso.initial, macro: LENGTHS.macro.initial } });
-  const [drafts, setDrafts] = useState<BlockDraft[]>(() => planOf(scope).map(toDraft));
+  const [level, setLevel] = useState<Level>('micro');
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [goal, setGoal] = useState<Goal>('muscle');
+  const [draft, setDraft] = useState<ProgramDraft>(() => planProgram('muscle'));
   const [week, setWeek] = useState<WeekPlan>({ picked: [], days: {}, edited: false });
+  const [edits, setEdits] = useState<DraftEdit[]>([]);
+  // Un cambio de reglas que borraría semanas editadas espera la confirmación.
+  const [pending, setPending] = useState<{ lostWeeks: number[]; apply: () => void } | null>(null);
+  const [editing, setEditing] = useState<{ exercise: PreviewExercise; index: number } | null>(null);
   const [name, setName] = useState('');
   const [start, setStart] = useState<Start>('this');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const goBack = () => {
+    if (panel) setPanel(null);
+    else if (step) setStep(step - 1);
+    else if (router.canGoBack()) router.back();
+    else router.replace('/programs');
+  };
   // El botón atrás de Android vuelve un paso; en el primero, sale.
   useEffect(() => {
     if (!step) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      setStep(step - 1);
+      if (panel) setPanel(null);
+      else setStep(step - 1);
       return true;
     });
     return () => back.remove();
-  }, [step]);
+  }, [step, panel]);
 
-  const changeScope = (next: Scope) => {
-    setScope(next);
-    setDrafts(planOf(next).map(toDraft));
+  const change = (next: ProgramDraft, done?: () => void) => {
+    const { kept, lostWeeks } = splitEdits(draft, next, edits);
+    const apply = () => {
+      setDraft(next);
+      setEdits(kept);
+      setPending(null);
+      done?.();
+    };
+    if (lostWeeks.length) setPending({ lostWeeks, apply });
+    else apply();
   };
 
-  const goal = GOALS.find((g) => g.value === scope.goal)!.label;
-  const effort = EFFORTS.find((e) => e.value === scope.effort)!.label;
-  const micro = scope.level === 'micro';
-  const placeholder = micro ? `${effort} week` : `${goal} ${scope.level === 'meso' ? 'mesocycle' : 'macrocycle'}`;
-  const blocks = drafts.map((d, i) => toBlock(d, `Mesocycle ${i + 1}`));
-  const total = blocks.reduce((n, b) => n + (b?.weeks ?? 0), 0);
+  const label = GOALS.find((g) => g.value === goal)!.label;
+  const placeholder = `${label} program`;
   const withoutDays = week.picked.filter((r) => !week.days[r.id]?.length);
-  const complete = blocks.every((b) => b != null);
-  const body: NewProgram | null = complete
-    ? {
-        name: name.trim() || placeholder,
-        objective: micro ? '' : goal,
-        startDate: mondayOf(new Date(), start === 'this' ? 0 : 1),
-        mesocycles: blocks.map(({ why: _, ...m }) => m),
-        routines: week.picked.map((r) => ({ routineId: r.id, days: week.days[r.id] ?? [] })),
-      }
-    : null;
+  const startDate = mondayOf(new Date(), start === 'this' ? 0 : 1);
+  const body: NewProgram | null =
+    week.picked.length && !withoutDays.length
+      ? {
+          name: name.trim() || placeholder,
+          objective: label,
+          startDate,
+          mesocycles: toMesocycles(draft),
+          routines: week.picked.map((r) => ({ routineId: r.id, days: week.days[r.id] })),
+          edits: toPlanEdits(draft, edits).filter((e) => week.picked.some((r) => r.id === e.routineId)),
+        }
+      : null;
+  const { preview, stale, error: previewError } = usePreview(step ? body : null);
+  const hasEdits = edits.length > 0 && preview?.exercises.some((e) => e.weeks.some((w, i) => editedFields(w, e.planned?.[i]).length));
 
   const save = async () => {
     if (!body) return;
@@ -80,30 +108,44 @@ export function NewProgramScreen() {
       router.replace({ pathname: '/programs/[programId]', params: { programId: id } });
     } catch (err) {
       if (err instanceof UnauthorizedError) return signOut();
-      setError(err instanceof ApiError && err.status === 409 ? PLAN_CHANGED : 'Could not create the plan. Check your connection and try again.');
+      setError(err instanceof ApiError && err.status === 409 ? PLAN_CHANGED : 'Could not create the program. Check your connection and try again.');
       setSaving(false);
     }
   };
 
-  const goBack = () => (step ? setStep(step - 1) : router.canGoBack() ? router.back() : router.replace('/programs'));
-  const note = step === 1 && withoutDays.length ? `Choose a day for ${withoutDays.map((r) => r.title).join(', ')}, or remove it.` : step === 2 ? (error ?? (complete ? null : 'Complete the numbers of every mesocycle (1 to 8 weeks each).')) : null;
-  const action = [
-    <Button key={0} label="Choose routines" onPress={() => setStep(1)} />,
-    <Button key={1} label="Review plan" disabled={!week.picked.length || withoutDays.length > 0} onPress={() => setStep(2)} />,
-    <Button key={2} label="Create plan" loading={saving} disabled={!body} onPress={save} />,
-  ][step];
+  const blocks = toMesocycles(draft);
+  const saveBlock = ({ block, own }: Extract<Panel, { type: 'block' }>) => change({ ...draft, own: draft.own.map((o, i) => (i === block ? own : o)) }, () => setPanel(null));
+  const header = !panel
+    ? { title: TITLES[step], subtitle: `Step ${step + 1} of 3` }
+    : panel.type === 'days'
+      ? { title: 'Training days', subtitle: 'The same every week' }
+      : { title: blocks[panel.block].name, subtitle: weekRange(blocks.slice(0, panel.block).reduce((n, b) => n + b.weeks, 1), blocks[panel.block].weeks) };
 
+  const problem = error ?? (step ? previewError : null);
+  const missingDay = withoutDays.length ? `Choose a day for ${withoutDays.map((r) => r.title).join(', ')}.` : null;
+  const note = problem ?? (step && (!panel || panel.type === 'days') ? missingDay : null) ?? (step === 2 ? `Starts on Monday, ${formatShortDate(`${startDate}T00:00`)}. Nothing changes in Hevy until you send a week.` : null);
+  const action = panel ? (
+    <Button key="panel" label={panel.type === 'days' ? 'Done' : 'Save'} onPress={() => (panel.type === 'days' ? setPanel(null) : saveBlock(panel))} />
+  ) : step === 0 ? (
+    <Button key={0} label="Build my program" disabled={!week.picked.length} onPress={() => setStep(1)} />
+  ) : step === 1 ? (
+    <Button key={1} label="See every week" disabled={!body} onPress={() => setStep(2)} />
+  ) : (
+    <Button key={2} label="Create program" loading={saving} disabled={!body || !preview || stale} onPress={save} />
+  );
+
+  const place = editing && weekPlaces(draft)[editing.index];
   return (
     <>
       <Stack.Screen options={{ gestureEnabled: step === 0 }} />
       <Screen
-        key={step}
+        key={panel ? panel.type : step}
         includeBottomInset
-        header={<AppHeader variant="detail" title={TITLES[step]} subtitle={`Step ${step + 1} of 3`} onBack={goBack} />}
+        header={<AppHeader variant="detail" {...header} onBack={goBack} />}
         footer={
           <>
             {note ? (
-              <AppText variant="secondary" color={error ? 'error' : 'textMuted'} accessibilityLiveRegion="polite">
+              <AppText variant="secondary" color={problem ? 'error' : 'textMuted'} accessibilityLiveRegion="polite">
                 {note}
               </AppText>
             ) : null}
@@ -111,15 +153,15 @@ export function NewProgramScreen() {
           </>
         }
       >
-        {step === 0 ? <ScopeStep scope={scope} blocks={planOf(scope)} onChange={changeScope} /> : null}
-        {step === 1 ? <WeekStep hevy={hevy} week={week} onChange={setWeek} /> : null}
-        {step === 2 ? (
-          <ReviewStep
-            title={micro ? `One ${effort.toLowerCase()} week` : `${total} weeks for ${goal.toLowerCase()}`}
-            drafts={drafts}
-            blocks={blocks}
-            onDrafts={setDrafts}
-            body={body}
+        {panel?.type === 'days' ? <DaysPanel week={week} onChange={setWeek} /> : null}
+        {panel?.type === 'block' ? <BlockPanel general={draft.general} own={panel.own} onChange={(own) => setPanel({ ...panel, own })} /> : null}
+        {!panel && step === 0 ? (
+          <GoalStep
+            goal={goal}
+            onGoal={(next) => next !== goal && change(planProgram(next, draft.own.length), () => setGoal(next))}
+            hevy={hevy}
+            week={week}
+            onWeek={setWeek}
             name={name}
             placeholder={placeholder}
             onName={setName}
@@ -127,7 +169,67 @@ export function NewProgramScreen() {
             onStart={setStart}
           />
         ) : null}
+        {!panel && step === 1 ? (
+          <>
+            {hasEdits ? (
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <Icon name="info" size={22} color={colors.warning} />
+                <View style={{ flex: 1, gap: spacing.xs }}>
+                  <SectionHeader title="Your edits are kept" subtitle="If you change something here, the other weeks are calculated again." />
+                  <Button label="Discard my edits" variant="secondary" onPress={() => setEdits([])} />
+                </View>
+              </View>
+            ) : null}
+            <LevelsStep
+              level={level}
+              onLevel={setLevel}
+              draft={draft}
+              onGeneral={(general) => change({ ...draft, general })}
+              onMesocycles={(count) => change(resizeProgram(goal, draft, count))}
+              week={week}
+              onOpenDays={() => setPanel({ type: 'days' })}
+              onOpenBlock={(block) => setPanel({ type: 'block', block, own: draft.own[block] })}
+              preview={preview}
+            />
+          </>
+        ) : null}
+        {!panel && step === 2 ? (
+          // Si el plan calculado es de otra cantidad de semanas, tocar una cambiaría otra.
+          preview && preview.weeks.length === weekPlaces(draft).length ? (
+            <WeeksStep preview={preview} week={week} onEdit={(exercise, index) => setEditing({ exercise, index })} />
+          ) : previewError ? null : (
+            <AppText color="textMuted" accessibilityLiveRegion="polite">
+              Calculating every week…
+            </AppText>
+          )
+        ) : null}
       </Screen>
+      {editing && place ? (
+        <EditSheet
+          title={editing.exercise.title}
+          week={editing.index + 1}
+          now={editing.exercise.weeks[editing.index]}
+          planned={(editing.exercise.planned ?? editing.exercise.weeks)[editing.index]}
+          edited={editedFields(editing.exercise.weeks[editing.index], editing.exercise.planned?.[editing.index]).length > 0}
+          stepKg={blocks[place.block].progression.stepKg < 2.5 ? 1.25 : 2.5}
+          onSave={(values) => {
+            setEdits([...edits, { routineId: editing.exercise.routineId, position: editing.exercise.position, place, ...values }]);
+            setEditing(null);
+          }}
+          onReset={(onward) => {
+            setEdits(resetEdits(draft, edits, { routineId: editing.exercise.routineId, position: editing.exercise.position, place, onward }));
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+      {pending ? (
+        <Sheet onClose={() => setPending(null)}>
+          <SectionHeader title={pending.lostWeeks.length > 1 ? `Weeks ${pending.lostWeeks.join(', ')} go away` : `Week ${pending.lostWeeks[0]} goes away`} subtitle="You edited it by hand. This change removes the week and what you wrote there." />
+          <Button label="Remove it" onPress={pending.apply} />
+          <Button label="Keep it" variant="secondary" onPress={() => setPending(null)} />
+        </Sheet>
+      ) : null}
     </>
   );
 }

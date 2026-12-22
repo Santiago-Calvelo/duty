@@ -93,17 +93,20 @@ Los pesos que propone DUTY son múltiplos de 2,5 kg, o de 1,25 kg si el salto co
 
 Ejemplo matemático: con saltos de 2,5 kg, 80 kg generan 80; 80; 82,5; 85; 87,5 kg en cinco semanas, y 20 kg siguen en 20 hasta la sexta. No constituye recomendación de carga ni garantía de que sea apropiada.
 
-Al crear un plan, el usuario elige qué planifica, con qué objetivo y cuánto dura; DUTY propone el resto y el usuario lo revisa antes de crearlo. Todos los números se pueden cambiar: son puntos de partida, no recomendaciones (RN-18).
+Un programa se arma con los tres niveles juntos. El usuario elige un objetivo y sus rutinas; DUTY completa el resto y el usuario lo revisa. Todos los números se pueden cambiar: son puntos de partida, no recomendaciones (RN-18).
 
-| Ciclo | Duración | Propuesta |
+| Nivel | Qué se configura | Propuesta |
 |---|---|---|
-| Microciclo | 1 semana | Las rutinas como están, con RIR 1 (exigente) o 2 (normal); o descarga: mitad de series y 10 % menos de peso. |
-| Mesociclo | 4 a 8 semanas | Un objetivo, algo más exigente cada semana (RIR 3 a 1) y descarga al final. Fuerza: 75 a 85 % de 1RM. Músculo: más reps y del 100 al 120 % de las series. Mantenimiento: mismo peso y 60 % de las series. |
-| Macrociclo | 10 a 52 semanas | Mesociclos en orden. Fuerza: acumulación (más series) y fuerza (más peso), repetidas cada 12 semanas o menos, y un pico final de 3 o 4 semanas (85 a 92 % de 1RM, 60 % de las series). Músculo: bloques de hasta 6 semanas; desde el segundo, del 110 al 130 % de las series. Mantenimiento: el mismo bloque repetido. |
+| Microciclo | Cómo es cada tipo de semana: qué sube en las de carga (reps, peso o % de 1RM) y, por tipo, series y RIR. | Normal: RIR 3 y las series de la rutina. Carga: RIR 1 y 120 % de las series. Descarga: RIR 4, 50 % de las series y 10 % menos de peso. Por % de 1RM: 75, 80 y 65 %, y cada semana de carga después de la primera suma 2,5 %. |
+| Mesociclo | Cuántas semanas hay de cada tipo, siempre en el orden normal, carga y descarga; hasta 8 en total. | 1 normal, 3 de carga y 1 de descarga. |
+| Macrociclo | Cuántos mesociclos, hasta 12. Cualquiera puede tener sus propias reglas y su propia cantidad de semanas. | 3. Músculo repite el mismo. Mantenimiento repite 4 semanas normales, con 60 % de las series, y una descarga. Fuerza va por % de 1RM y termina en un pico (2 semanas de carga desde 87,5 % y 60 % de las series); antes, alterna con mesociclos por reps. |
 
-- En los bloques por % de 1RM, los ejercicios de 12 reps o más progresan por reps (supuesto de DUTY para reconocer accesorios).
+- Una semana normal repite el peso y las reps alcanzados; una de carga sube; la descarga baja y no cuenta como avance. Cada mesociclo sigue desde el peso al que llegó el anterior.
+- Antes de crear el programa se ven todas las semanas y se pueden editar peso, reps, series y RIR, en una semana o también en las siguientes. Lo editado se conserva si después cambian las reglas y sigue a su semana aunque cambie de número. Si un cambio quita una semana editada, se pregunta antes.
+- Los programas creados antes de los tipos de semana conservan su progresión.
+- En los mesociclos por % de 1RM, los ejercicios de 12 reps o más progresan por reps (supuesto de DUTY para reconocer accesorios).
 - El reparto en días busca que cada músculo entrene dos veces por semana y que no se repita en días seguidos. Si uno entrena una sola vez, se avisa y se sugiere un día libre.
-- Referencias: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (carga, series y frecuencia), [consenso sobre descargas](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) y [revisión sobre la puesta a punto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7552788/). La evidencia no muestra que periodizar dé siempre mejores resultados: la app no lo promete. El largo de los bloques, el 60 % de las series y los topes son elecciones de DUTY.
+- Referencias: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (carga, series y frecuencia), [consenso sobre descargas](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) y [revisión sobre la puesta a punto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7552788/). La evidencia no muestra que periodizar dé siempre mejores resultados: la app no lo promete. El largo de los mesociclos, los porcentajes de series y los topes son elecciones de DUTY.
 
 Cada semana se muestra lo que cambia en Hevy respecto a la anterior (en la primera, respecto a la rutina original). Un ajuste rápido suma la misma diferencia a esa semana o también a las siguientes; las descargas conservan sus series.
 

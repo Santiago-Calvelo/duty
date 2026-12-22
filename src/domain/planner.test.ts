@@ -1,36 +1,60 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { arrangeWeek, describeProgression, LENGTHS, planMacrocycle, planMesocycle, planMicrocycle, suggestDay, trainedOnce, type Goal } from './planner.ts';
+import type { CycleProgression } from '@/api/programs';
 
-const shape = (blocks: { name: string; weeks: number }[]) => blocks.map((b) => `${b.name} ${b.weeks}`);
+import { arrangeWeek, describeProgression, editedFields, planProgram, resetEdits, resizeProgram, splitEdits, suggestDay, toMesocycles, toPlanEdits, trainedOnce, type DraftEdit, type ProgramDraft } from './planner.ts';
+
 const routine = (id: string, ...muscles: string[]) => ({ id, title: id, muscles: muscles.map((muscle) => ({ muscle, sets: 4 })) });
 const push = routine('push', 'chest', 'shoulders', 'triceps');
 const pull = routine('pull', 'lats', 'biceps');
 const legs = routine('legs', 'quadriceps', 'hamstrings');
 
-test('macrociclo de fuerza: acumulación, fuerza y pico; más largo, repite el par', () => {
-  assert.deepEqual(shape(planMacrocycle('strength', 14)), ['Accumulation 5', 'Strength 5', 'Peak 4']);
-  assert.deepEqual(shape(planMacrocycle('strength', 10)), ['Accumulation 4', 'Strength 3', 'Peak 3']);
-  assert.deepEqual(shape(planMacrocycle('strength', 24)), ['Accumulation 1 5', 'Strength 1 5', 'Accumulation 2 5', 'Strength 2 5', 'Peak 4']);
+const modes = (d: ProgramDraft) => toMesocycles(d).map((m) => `${m.progression.mode} ${m.weeks}`);
+const longer = (s: CycleProgression, weeks: number): CycleProgression => ({ ...s, cycle: { ...s.cycle, load: { ...s.cycle.load, weeks } } });
+
+test('la propuesta: fuerza alterna sets y peso y termina en un pico; las otras repiten', () => {
+  assert.deepEqual(modes(planProgram('strength')), ['reps 5', 'percent 5', 'percent 4']);
+  assert.deepEqual(modes(planProgram('strength', 5)), ['reps 5', 'percent 5', 'reps 5', 'percent 5', 'percent 4']);
+  assert.deepEqual(modes(planProgram('strength', 1)), ['percent 5']);
+  assert.deepEqual(modes(planProgram('muscle')), ['reps 5', 'reps 5', 'reps 5']);
+  assert.equal(describeProgression(planProgram('strength').general, 5), '80% of 1RM in load weeks');
+  assert.equal(describeProgression(planProgram('maintenance').general, 5), 'same weight and reps');
 });
 
-test('cualquier duración suma sus semanas, entra en los límites y termina en descarga', () => {
-  for (const goal of ['strength', 'muscle', 'maintenance'] satisfies Goal[]) {
-    for (let n = LENGTHS.macro.min; n <= LENGTHS.macro.max; n++) {
-      const blocks = planMacrocycle(goal, n);
-      assert.equal(blocks.reduce((sum, b) => sum + b.weeks, 0), n);
-      assert.ok(blocks.length > 1 && blocks.length <= 13, `${goal} ${n}: ${blocks.length} bloques`);
-      assert.ok(blocks.every((b) => b.weeks >= 3 && b.weeks <= 8 && b.progression.deload && b.progression.setsEndPct <= 130));
-    }
-  }
+test('cambiar la cantidad de mesociclos rearma la propuesta, salvo que alguno se haya tocado', () => {
+  const strength = planProgram('strength');
+  assert.deepEqual(modes(resizeProgram('strength', strength, 2)), ['percent 5', 'percent 4']);
+  const touched = { ...strength, own: [longer(strength.general, 1), ...strength.own.slice(1)] };
+  assert.deepEqual(modes(resizeProgram('strength', touched, 4)), ['percent 3', 'percent 5', 'percent 4', 'percent 5']);
 });
 
-test('mesociclo y microciclo', () => {
-  assert.deepEqual(planMesocycle('muscle', 6).map((b) => [b.weeks, b.progression.mode, b.progression.setsEndPct]), [[6, 'reps', 120]]);
-  assert.equal(describeProgression(planMesocycle('strength', 6)[0].progression, 6), '75 to 85% of 1RM');
-  assert.deepEqual(planMicrocycle('hard').map((b) => [b.weeks, b.progression.rirStart, b.progression.deload]), [[1, 1, false]]);
-  assert.equal(describeProgression(planMicrocycle('deload')[0].progression, 1), '10% less weight, 50% fewer sets');
+test('los cambios a mano siguen a su semana y avisan si desaparece', () => {
+  const draft = planProgram('muscle', 2);
+  const edit = (block: number, kind: 'normal' | 'load', nth: number, onward = false): DraftEdit => ({ routineId: 'push', position: 0, place: { block, kind, nth }, onward, kg: 90 });
+  const edits = [edit(0, 'load', 2), edit(1, 'normal', 0)];
+  assert.deepEqual(toPlanEdits(draft, edits).map((e) => e.week), [4, 6]);
+  const more = { ...draft, general: longer(draft.general, 4) };
+  assert.deepEqual(toPlanEdits(more, edits).map((e) => e.week), [4, 7]);
+  assert.deepEqual(splitEdits(draft, more, edits).lostWeeks, []);
+  assert.deepEqual(splitEdits(draft, { ...draft, general: longer(draft.general, 2) }, edits), { kept: [edits[1]], lostWeeks: [4] });
+});
+
+test('volver a la propuesta anula también lo que venía de una semana anterior', () => {
+  const draft = planProgram('muscle', 2);
+  const at = (nth: number, onward: boolean): DraftEdit => ({ routineId: 'push', position: 0, place: { block: 0, kind: 'load', nth }, onward, kg: 90 });
+  const target = (nth: number, onward = false) => ({ routineId: 'push', position: 0, place: { block: 0, kind: 'load' as const, nth }, onward });
+  assert.deepEqual(resetEdits(draft, [at(1, false)], target(1)), []);
+  assert.deepEqual(resetEdits(draft, [at(0, true), at(1, false)], target(1)), [at(0, true), { ...target(1), reset: true }]);
+  assert.deepEqual(resetEdits(draft, [at(0, true), at(1, false)], target(0, true)), []);
+  assert.equal(resetEdits(draft, [{ ...at(1, false), routineId: 'pull' }], target(1)).length, 1);
+});
+
+test('qué se marca como editado', () => {
+  const week = { sets: 3, kg: 80, rir: 1, setReps: [{ min: 6, max: 8 }] };
+  assert.deepEqual(editedFields(week, undefined), []);
+  assert.deepEqual(editedFields({ ...week, kg: 90, setReps: [{ min: 5, max: 7 }] }, week), ['kg', 'reps']);
+  assert.deepEqual(editedFields({ ...week, sets: 4, setReps: [...week.setReps, { min: 6, max: 8 }] }, week), ['sets']);
 });
 
 test('la semana: dos veces por músculo y sin repetirlo en días seguidos', () => {

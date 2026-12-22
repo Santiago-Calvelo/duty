@@ -4,7 +4,7 @@ import { HevyDisconnected } from '../auth/hevy';
 import { requireSession } from '../auth/session';
 import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
-import { applyEdit, estimateOneRepMax, generate, isWork, plate, raises, repercent, restep, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
+import { applyEdit, applyPlanEdits, estimateOneRepMax, generate, isWork, plate, raises, repercent, restep, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanEdit, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
@@ -14,6 +14,12 @@ const orNull = <T extends { type: string }>(s: T) => ({ ...s, type: [s.type, 'nu
 
 // Lo que no traía un programa creado antes de tener varios modos de progresión.
 const PROGRESSION = { mode: 'weight', stepReps: 1, stepWeeks: 2, pctStart: 70, pctEnd: 80, mainOnly: false, setsStartPct: 100, setsEndPct: 100 } as const;
+
+const weekType = {
+  type: 'object',
+  required: ['weeks', 'setsPct', 'rir', 'pct'],
+  properties: { weeks: int(0, 16), setsPct: num(10, 200), rir: int(0, 10), pct: num(30, 100), pctStep: { ...num(0, 10), default: 0 } },
+} as const;
 
 const createBody = {
   type: 'object',
@@ -34,7 +40,8 @@ const createBody = {
           weeks: int(1, 16),
           progression: {
             type: 'object',
-            required: ['stepKg', 'rirStart', 'rirEnd', 'deload', 'deloadLoadPct', 'deloadSetsPct'],
+            required: ['stepKg', 'deloadLoadPct'],
+            anyOf: [{ required: ['cycle'] }, { required: ['rirStart', 'rirEnd', 'deload', 'deloadSetsPct'] }],
             properties: {
               mode: { type: 'string', enum: ['weight', 'reps', 'percent', 'hold'], default: PROGRESSION.mode },
               stepKg: num(1.25, 50),
@@ -50,6 +57,7 @@ const createBody = {
               deload: { type: 'boolean' },
               deloadLoadPct: num(0, 90),
               deloadSetsPct: num(0, 90),
+              cycle: { type: 'object', required: ['normal', 'load', 'deload'], properties: { normal: weekType, load: weekType, deload: weekType } },
             },
           },
         },
@@ -61,6 +69,16 @@ const createBody = {
       maxItems: 14,
       items: { type: 'object', required: ['routineId', 'days'], properties: { routineId: uuid, days: { type: 'array', minItems: 1, maxItems: 7, uniqueItems: true, items: int(1, 7) } } },
     },
+    // Cambios a mano sobre la propuesta, en el orden en que se hicieron.
+    edits: {
+      type: 'array',
+      maxItems: 2000,
+      items: {
+        type: 'object',
+        required: ['routineId', 'position', 'week', 'onward'],
+        properties: { routineId: uuid, position: int(0, 200), week: int(1, 128), onward: { type: 'boolean' }, kg: num(0, 1000), reps: int(1, 500), sets: int(1, 20), rir: int(0, 10), reset: { type: 'boolean' } },
+      },
+    },
   },
 } as const;
 
@@ -70,6 +88,7 @@ interface CreateBody {
   startDate: string;
   mesocycles: { name: string; weeks: number; progression: Progression }[];
   routines: { routineId: string; days: number[] }[];
+  edits?: (PlanEdit & { routineId: string; position: number })[];
 }
 
 const editBody = {
@@ -158,6 +177,7 @@ export async function programRoutes(app: FastifyInstance) {
   /** Las semanas de cada rutina, o el motivo por el que no se pueden planificar. */
   async function planOf(userId: string, body: CreateBody) {
     if (new Set(body.routines.map((r) => r.routineId)).size < body.routines.length) return { code: 400, error: 'duplicated_routine' } as const;
+    if (body.mesocycles.some(({ weeks, progression: { cycle: c } }) => c && c.normal.weeks + c.load.weeks + c.deload.weeks !== weeks)) return { code: 400, error: 'weeks_mismatch' } as const;
     const routines = await prisma.hevyRoutine.findMany({ where: { userId, deletedAt: null, id: { in: body.routines.map((r) => r.routineId) } } });
     if (routines.length < body.routines.length) return { code: 409, error: 'routine_missing' } as const;
     const raw = new Map(routines.map((r) => [r.id, r.raw as unknown as HevyRoutineRaw]));
@@ -165,27 +185,41 @@ export async function programRoutes(app: FastifyInstance) {
       (
         await prisma.exerciseTemplate.findMany({
           where: { userId, hevyId: { in: [...raw.values()].flatMap((r) => (r.exercises ?? []).flatMap((e) => e.exercise_template_id ?? [])) } },
-          select: { id: true, hevyId: true, type: true, oneRepMaxKg: true },
+          select: { id: true, hevyId: true, title: true, type: true, oneRepMaxKg: true },
         })
       ).map((t) => [t.hevyId, t]),
     );
     if ([...raw.values()].some((r) => !r.exercises?.length || r.exercises.some((e) => !catalog.has(e.exercise_template_id ?? '')))) return { code: 409, error: 'routine_not_ready' } as const;
     const rules = weekRules(body.mesocycles);
     const plans = body.routines.map((r) =>
-      raw.get(r.routineId)!.exercises!.map((e) => {
+      raw.get(r.routineId)!.exercises!.map((e, position) => {
         const template = catalog.get(e.exercise_template_id!)!;
-        return { template, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, weeks: generate(setsFromHevy(e), rules, template.type, oneRepMaxOf(template, [...raw.values()]).kg) };
+        const planned = generate(setsFromHevy(e), rules, template.type, oneRepMaxOf(template, [...raw.values()]).kg);
+        const edits = body.edits?.filter((x) => x.routineId === r.routineId && x.position === position) ?? [];
+        return { template, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, planned, edited: edits.length > 0, weeks: applyPlanEdits(planned, rulesFor(rules, setsFromHevy(e), template.type), edits) };
       }),
     );
     return { routines, rules, plans };
   }
 
-  // Los sets de cada semana, antes de crear nada: para revisar el plan.
+  // El plan completo antes de crear nada: el usuario lo recorre y lo ajusta semana a semana.
   app.post<{ Body: CreateBody }>('/programs/preview', { schema: { body: createBody } }, async (req, reply) => {
     const plan = await planOf(req.userId, req.body);
     if ('error' in plan) return reply.code(plan.code!).send({ error: plan.error });
     const setsIn = (i: number) => plan.plans.reduce((n, exercises, r) => n + req.body.routines[r].days.length * exercises.reduce((m, e) => m + e.weeks[i].filter(isWork).length, 0), 0);
-    return { weeks: plan.rules.map((w, i) => ({ week: w.week, mesocycle: w.block, deload: w.deload, plannedSets: setsIn(i) })) };
+    return {
+      weeks: plan.rules.map((w, i) => ({ week: w.week, mesocycle: w.block, deload: w.deload, kind: w.kind, plannedSets: setsIn(i) })),
+      exercises: plan.plans.flatMap((exercises, r) =>
+        exercises.map((e, position) => ({
+          routineId: req.body.routines[r].routineId,
+          position,
+          title: e.template.title,
+          weeks: e.weeks.map(summarize),
+          // Lo que propuso DUTY, para marcar lo editado y poder volver.
+          planned: e.edited ? e.planned.map(summarize) : null,
+        })),
+      ),
+    };
   });
 
   app.post<{ Body: CreateBody }>('/programs', { schema: { body: createBody } }, async (req, reply) => {

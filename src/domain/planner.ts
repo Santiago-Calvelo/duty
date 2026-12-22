@@ -1,70 +1,118 @@
-import type { NewMesocycle, Progression } from '@/api/programs';
+import type { CycleProgression, NewMesocycle, PlanEdit, Progression, WeekKind, WeekSummary } from '@/api/programs';
 
-/** Qué se planifica: una semana, un bloque o varios bloques en orden. */
-export type PlanLevel = 'micro' | 'meso' | 'macro';
 export type Goal = 'strength' | 'muscle' | 'maintenance';
-export type Effort = 'hard' | 'normal' | 'deload';
-
-/** Un mesociclo propuesto y por qué está ahí. */
-export interface PlannedBlock extends NewMesocycle {
-  why: string;
-}
-
-export const LENGTHS = { meso: { min: 4, max: 8, initial: 6 }, macro: { min: 10, max: 52, initial: 14 } } as const;
-
-// Puntos de partida editables, no recomendaciones (RN-18). Fuentes y supuestos: docs/05-business-rules.md.
-const BASE: Progression = { mode: 'reps', stepKg: 2.5, stepReps: 1, stepWeeks: 2, pctStart: 75, pctEnd: 85, mainOnly: false, setsStartPct: 100, setsEndPct: 100, rirStart: 3, rirEnd: 1, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
-
-const accumulation = (weeks: number, setsStartPct = 100, why = 'More sets, to prepare for heavy weights'): PlannedBlock => ({ name: 'Accumulation', weeks, why, progression: { ...BASE, setsStartPct, setsEndPct: setsStartPct + 20 } });
-const strength = (weeks: number): PlannedBlock => ({ name: 'Strength', weeks, why: 'Fewer reps, heavier weights', progression: { ...BASE, mode: 'percent', mainOnly: true } });
-const peak = (weeks: number): PlannedBlock => ({ name: 'Peak', weeks, why: '40% fewer sets, to arrive rested', progression: { ...BASE, mode: 'percent', mainOnly: true, pctStart: 85, pctEnd: 92, setsStartPct: 60, setsEndPct: 60, rirStart: 2 } });
-const maintenance = (weeks: number): PlannedBlock => ({ name: 'Maintenance', weeks, why: '40% fewer sets, enough to keep your level', progression: { ...BASE, mode: 'hold', setsStartPct: 60, setsEndPct: 60, rirStart: 2, rirEnd: 2 } });
-
-/** `total` semanas en `count` bloques lo más parejos posible; los primeros llevan las que sobran. */
-const split = (total: number, count: number) => Array.from({ length: count }, (_, i) => Math.floor(total / count) + (i < total % count ? 1 : 0));
-
-/** `Strength 1`, `Strength 2`… cuando un nombre se repite. */
-function numbered(blocks: PlannedBlock[]): PlannedBlock[] {
-  const seen: Record<string, number> = {};
-  return blocks.map((b) => {
-    seen[b.name] = (seen[b.name] ?? 0) + 1;
-    return blocks.filter((x) => x.name === b.name).length > 1 ? { ...b, name: `${b.name} ${seen[b.name]}` } : b;
-  });
-}
-
-/** Microciclo: una semana con las rutinas como están, o de descarga. */
-export function planMicrocycle(effort: Effort): PlannedBlock[] {
-  const rir = effort === 'hard' ? 1 : effort === 'normal' ? 2 : 3;
-  const name = { hard: 'Hard week', normal: 'Normal week', deload: 'Deload week' }[effort];
-  const why = effort === 'deload' ? 'Less work, to recover' : 'Your routines as they are';
-  return [{ name, weeks: 1, why, progression: { ...BASE, mode: 'hold', rirStart: rir, rirEnd: rir, deload: effort === 'deload' } }];
-}
-
-/** Mesociclo: un bloque con un objetivo, algo más exigente cada semana y con descarga al final. */
-export function planMesocycle(goal: Goal, weeks: number): PlannedBlock[] {
-  if (goal === 'strength') return [strength(weeks)];
-  return [goal === 'maintenance' ? maintenance(weeks) : { ...accumulation(weeks, 100, 'More sets and reps each week'), name: 'Muscle' }];
-}
 
 /**
- * Macrociclo: bloques en orden. Fuerza alterna acumulación (más sets) y fuerza (más peso) y termina en un pico;
- * músculo acumula en bloques que empiezan con más sets que el anterior, hasta un tope; mantenimiento repite el mismo.
+ * Un programa mientras se arma. `general` dice cómo funcionan las semanas (microciclo) y cuántas hay de cada tipo
+ * (mesociclo); `own` tiene un lugar por mesociclo, con sus propias reglas o `null` si sigue las generales (macrociclo).
  */
-export function planMacrocycle(goal: Goal, weeks: number): PlannedBlock[] {
-  if (goal === 'strength') {
-    const last = weeks <= 12 ? 3 : 4;
-    const pairs = Math.ceil((weeks - last) / 12);
-    return numbered([...split(weeks - last, pairs * 2).map((n, i) => (i % 2 ? strength(n) : accumulation(n))), peak(last)]);
-  }
-  const lengths = split(weeks, Math.ceil(weeks / 6));
-  return numbered(goal === 'maintenance' ? lengths.map(maintenance) : lengths.map((n, i) => accumulation(n, i ? 110 : 100, i ? 'More sets than the first block' : 'Adds sets and reps from your current level')));
+export interface ProgramDraft {
+  general: CycleProgression;
+  own: (CycleProgression | null)[];
 }
 
-/** `+1 rep each week`, `75 to 85% of 1RM`… */
-export function describeProgression(p: Progression, weeks: number): string {
+export const KINDS: WeekKind[] = ['normal', 'load', 'deload'];
+export const KIND_LABEL: Record<WeekKind, string> = { normal: 'Normal', load: 'Load', deload: 'Deload' };
+/** Más de 8 semanas no entran con su valor en el gráfico de un mesociclo. */
+export const MAX_WEEKS = 8;
+export const MAX_MESOCYCLES = 12;
+
+// Puntos de partida editables, no recomendaciones (RN-18). Fuentes y supuestos: docs/05-business-rules.md.
+const MUSCLE: CycleProgression = {
+  mode: 'reps',
+  stepKg: 2.5,
+  stepReps: 1,
+  stepWeeks: 2,
+  mainOnly: true,
+  deloadLoadPct: 10,
+  cycle: { normal: { weeks: 1, setsPct: 100, rir: 3, pct: 75 }, load: { weeks: 3, setsPct: 120, rir: 1, pct: 80, pctStep: 2.5 }, deload: { weeks: 1, setsPct: 50, rir: 4, pct: 65 } },
+};
+const { normal, load, deload } = MUSCLE.cycle;
+const STRENGTH: CycleProgression = { ...MUSCLE, mode: 'percent', cycle: { normal, load: { ...load, setsPct: 100 }, deload } };
+const PEAK: CycleProgression = { ...STRENGTH, cycle: { normal: { ...normal, setsPct: 60, rir: 2, pct: 85 }, load: { ...load, weeks: 2, setsPct: 60, pct: 87.5 }, deload: { ...deload, setsPct: 40 } } };
+const MAINTENANCE: CycleProgression = { ...MUSCLE, cycle: { normal: { ...normal, weeks: 4, setsPct: 60, rir: 2 }, load: { ...load, weeks: 0, setsPct: 100 }, deload: { ...deload, setsPct: 40 } } };
+
+/**
+ * El programa que propone DUTY. Fuerza termina en un pico (pocos sets y mucho peso) y, antes, alterna
+ * mesociclos de más sets con los de más peso; los otros objetivos repiten el mismo mesociclo.
+ */
+export function planProgram(goal: Goal, mesocycles = 3): ProgramDraft {
+  if (goal !== 'strength') return { general: goal === 'muscle' ? MUSCLE : MAINTENANCE, own: Array(mesocycles).fill(null) };
+  // Contando desde el final: pico, peso, sets, peso, sets…
+  return { general: STRENGTH, own: Array.from({ length: mesocycles }, (_, i) => mesocycles - 1 - i).map((left) => (left === 0 && mesocycles > 1 ? PEAK : left && left % 2 === 0 ? MUSCLE : null)) };
+}
+
+/** Cambia la cantidad de mesociclos. Si ninguno se tocó, la propuesta se arma de nuevo; si no, se suman o quitan al final. */
+export function resizeProgram(goal: Goal, draft: ProgramDraft, mesocycles: number): ProgramDraft {
+  const { own } = draft;
+  if (JSON.stringify(own) === JSON.stringify(planProgram(goal, own.length).own)) return { ...draft, own: planProgram(goal, mesocycles).own };
+  return { ...draft, own: Array.from({ length: mesocycles }, (_, i) => own[i] ?? null) };
+}
+
+export const cycleWeeks = ({ cycle }: CycleProgression) => KINDS.reduce((n, kind) => n + cycle[kind].weeks, 0);
+const settings = (draft: ProgramDraft) => draft.own.map((own) => own ?? draft.general);
+export const toMesocycles = (draft: ProgramDraft): NewMesocycle[] => settings(draft).map((s, i) => ({ name: `Mesocycle ${i + 1}`, weeks: cycleWeeks(s), progression: s }));
+
+/** Una semana por su lugar y no por su número: al agregar o quitar semanas antes, sigue siendo la misma. */
+export interface WeekPlace {
+  block: number;
+  kind: WeekKind;
+  /** Desde 0, entre las de su tipo en el mesociclo. */
+  nth: number;
+}
+/** El lugar de cada semana del programa, en orden. */
+export const weekPlaces = (draft: ProgramDraft): WeekPlace[] => settings(draft).flatMap((s, block) => KINDS.flatMap((kind) => Array.from({ length: s.cycle[kind].weeks }, (_, nth) => ({ block, kind, nth }))));
+
+/** Un cambio a mano, atado al lugar de su semana. */
+export type DraftEdit = Omit<PlanEdit, 'week'> & { place: WeekPlace };
+const samePlace = (a: WeekPlace, b: WeekPlace) => a.block === b.block && a.kind === b.kind && a.nth === b.nth;
+const weekOf = (places: WeekPlace[], place: WeekPlace) => places.findIndex((p) => samePlace(p, place)) + 1;
+
+/** Los cambios con el número de semana que les toca ahora. */
+export function toPlanEdits(draft: ProgramDraft, edits: DraftEdit[]): PlanEdit[] {
+  const places = weekPlaces(draft);
+  return edits.map(({ place, ...e }) => ({ ...e, week: weekOf(places, place) })).filter((e) => e.week > 0);
+}
+
+/** Separa los cambios cuya semana ya no está en `next`, con los números que esas semanas tenían en `draft`. */
+export function splitEdits(draft: ProgramDraft, next: ProgramDraft, edits: DraftEdit[]): { kept: DraftEdit[]; lostWeeks: number[] } {
+  const [before, after] = [weekPlaces(draft), weekPlaces(next)];
+  const kept = edits.filter((e) => weekOf(after, e.place));
+  return { kept, lostWeeks: [...new Set(edits.filter((e) => !kept.includes(e)).map((e) => weekOf(before, e.place)))].sort((a, b) => a - b) };
+}
+
+/** Vuelve a la propuesta en una semana, o también en las siguientes. */
+export function resetEdits(draft: ProgramDraft, edits: DraftEdit[], target: Pick<DraftEdit, 'routineId' | 'position' | 'place' | 'onward'>): DraftEdit[] {
+  const places = weekPlaces(draft);
+  const week = weekOf(places, target.place);
+  const own = (e: DraftEdit) => e.routineId === target.routineId && e.position === target.position;
+  const kept = edits.filter((e) => !own(e) || (target.onward ? weekOf(places, e.place) < week : e.onward || !samePlace(e.place, target.place)));
+  // Un cambio anterior que también mueve esta semana sigue valiendo para las otras: acá se anula.
+  return kept.some((e) => own(e) && e.onward && weekOf(places, e.place) <= week) ? [...kept, { ...target, reset: true }] : kept;
+}
+
+export type EditedField = 'sets' | 'kg' | 'reps' | 'rir';
+/** Qué cambió el usuario en una semana de un ejercicio. */
+export function editedFields(now: WeekSummary, planned: WeekSummary | undefined): EditedField[] {
+  if (!planned) return [];
+  // Sumar o quitar sets no cuenta como cambiar las reps.
+  const reps = now.setReps.some((r, i) => planned.setReps[i] && (r.min !== planned.setReps[i].min || r.max !== planned.setReps[i].max));
+  return [...(['sets', 'kg', 'rir'] as const).filter((f) => now[f] !== planned[f]), ...(reps ? (['reps'] as const) : [])];
+}
+
+const reps = (n: number) => `${n} ${n === 1 ? 'rep' : 'reps'}`;
+
+/** `+1 rep in each load week`, `80% of 1RM in load weeks`, `75 to 85% of 1RM`… */
+export function describeProgression(p: Pick<Progression, 'mode' | 'stepKg' | 'stepReps'> & Partial<Progression>, weeks: number): string {
+  if (p.cycle) {
+    const { load } = p.cycle;
+    if (p.mode === 'percent') return load.weeks ? `${load.pct}% of 1RM in load weeks` : `${p.cycle.normal.pct}% of 1RM`;
+    if (!load.weeks) return 'same weight and reps';
+    return p.mode === 'reps' ? `+${reps(p.stepReps)} in each load week` : `+${p.stepKg} kg in load weeks`;
+  }
   if (weeks === 1 && p.deload) return `${p.deloadLoadPct}% less weight, ${p.deloadSetsPct}% fewer sets`;
   if (p.mode === 'percent') return p.pctStart === p.pctEnd ? `${p.pctStart}% of 1RM` : `${p.pctStart} to ${p.pctEnd}% of 1RM`;
-  if (p.mode === 'reps') return `+${p.stepReps} ${p.stepReps === 1 ? 'rep' : 'reps'} each week`;
+  if (p.mode === 'reps') return `+${reps(p.stepReps)} each week`;
   return p.mode === 'hold' ? 'same weight' : `weight goes up ${p.stepKg} kg at a time`;
 }
 

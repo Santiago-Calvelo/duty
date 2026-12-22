@@ -249,6 +249,26 @@ test('por % de 1RM: se estima desde la rutina y el del usuario vale para todas l
   await call('DELETE', `/programs/${body.id}`);
 });
 
+test('un programa por tipos de semana se ve entero y se edita antes de guardarlo', async () => {
+  const type = (weeks: number, setsPct: number, rir: number, pct: number) => ({ weeks, setsPct, rir, pct });
+  const cycle = { normal: type(1, 100, 3, 75), load: { ...type(2, 150, 1, 80), pctStep: 2.5 }, deload: type(1, 50, 4, 65) };
+  const body = {
+    ...payload(),
+    mesocycles: [{ name: 'Mesocycle 1', weeks: 4, progression: { mode: 'reps', stepKg: 2.5, deloadLoadPct: 10, cycle } }],
+    edits: [{ routineId: routineIds[0], position: 0, week: 2, onward: true, kg: 90 }],
+  };
+  const preview = (await call('POST', '/programs/preview', body)).body;
+  assert.deepEqual(preview.weeks.map((w: any) => [w.kind, w.plannedSets]), [['normal', 9], ['load', 15], ['load', 15], ['deload', 6]]);
+  const [bench, plank] = preview.exercises;
+  assert.deepEqual([bench.title, bench.weeks.map((w: any) => w.kg), bench.planned.map((w: any) => w.kg)], ['Bench Press', [80, 90, 92.5, 85], [80, 80, 82.5, 75]]);
+  assert.deepEqual([plank.title, plank.planned], ['Plank', null]);
+  const created = await call('POST', '/programs', body);
+  const saved = (await call('GET', `/programs/${created.body.id}/weeks/2`)).body.exercises;
+  assert.deepEqual(saved.filter((e: any) => e.title === 'Bench Press').map((e: any) => [e.routine, e.kg]).sort(), [['Pull', 80], ['Push', 90]]);
+  assert.equal((await call('POST', '/programs', { ...body, mesocycles: [{ ...body.mesocycles[0], weeks: 5 }] })).body.error, 'weeks_mismatch');
+  await call('DELETE', `/programs/${created.body.id}`);
+});
+
 test('un programa del tamaño máximo cabe en una petición', async () => {
   const p = payload();
   const big = await call('POST', '/programs', { ...p, mesocycles: Array.from({ length: 8 }, () => ({ name: 'B', weeks: 16, progression })), routines: routineIds.map((routineId) => ({ routineId, days: [1, 2, 3, 4, 5, 6, 7] })) });

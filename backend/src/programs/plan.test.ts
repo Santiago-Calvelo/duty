@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
+import { applyEdit, applyPlanEdits, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
 const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, mainOnly: false, setsStartPct: 100, setsEndPct: 100, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
@@ -65,6 +65,51 @@ test('microciclo de descarga y mantenimiento: ni sube el peso ni quedan ejercici
   assert.deepEqual([...new Set(tops(keep))], [100]);
   assert.ok(keep.every((s) => summarize(s).sets === 1));
   assert.deepEqual(restep([easy], weekRules([{ weeks: 1, progression: rules }]), 1, 2.5, 'weight_reps'), [easy]);
+});
+
+const cycle: Progression = {
+  ...rules,
+  mode: 'reps',
+  stepWeeks: 2,
+  cycle: { normal: { weeks: 1, setsPct: 100, rir: 3, pct: 75 }, load: { weeks: 3, setsPct: 120, rir: 1, pct: 80, pctStep: 2.5 }, deload: { weeks: 1, setsPct: 50, rir: 4, pct: 65 } },
+};
+const four = Array(4).fill(set({ loadValue: 80 }));
+
+test('tipos de semana: la normal repite, la carga sube y la descarga baja; el mesociclo siguiente continúa', () => {
+  const w = weekRules([{ weeks: 5, progression: cycle }, { weeks: 5, progression: cycle }]);
+  assert.deepEqual(w.slice(0, 5).map((r) => [r.kind, r.rir]), [['normal', 3], ['load', 1], ['load', 1], ['load', 1], ['deload', 4]]);
+  const plan = generate(four, w, 'weight_reps', null);
+  assert.deepEqual(tops(plan), [80, 80, 82.5, 82.5, 75, 82.5, 85, 85, 87.5, 80]);
+  assert.deepEqual(reps(plan).slice(0, 7), [[6, 8], [7, 9], [6, 8], [7, 9], [6, 8], [7, 9], [6, 8]]);
+  assert.deepEqual(plan.slice(0, 5).map((s) => summarize(s).sets), [4, 5, 5, 5, 2]);
+  // Por peso, solo suben las semanas de carga; 2,5 kg en 100 es un salto realista cada semana.
+  const hundred = four.map((s) => ({ ...s, loadValue: 100 }));
+  assert.deepEqual(tops(generate(hundred, weekRules([{ weeks: 5, progression: { ...cycle, mode: 'weight' } }]), 'weight_reps', null)), [100, 102.5, 105, 107.5, 97.5]);
+  // Por %, cada tipo tiene el suyo, también la descarga.
+  const pct = weekRules([{ weeks: 5, progression: { ...cycle, mode: 'percent' } }]);
+  assert.deepEqual(pct.map((r) => r.pct), [75, 80, 82.5, 85, 65]);
+  const heavy = generate(four, pct, 'weight_reps', 100);
+  assert.deepEqual(tops(heavy), [75, 80, 82.5, 85, 65]);
+  assert.deepEqual(reps(heavy)[4], [6, 8]);
+  // Un accesorio va por reps, y su semana normal también repite.
+  const lateral = generate(Array(3).fill(set({ loadValue: 10, repsMin: 12, repsMax: 15 })), weekRules([{ weeks: 5, progression: cycle }, { weeks: 5, progression: { ...cycle, mode: 'percent', mainOnly: true } }]), 'weight_reps', 15);
+  assert.deepEqual(reps(lateral).slice(4, 7), [[12, 15], [15, 18], [16, 19]]);
+});
+
+test('cambios antes de guardar: valen para una semana o las siguientes, y se conservan si cambian las reglas', () => {
+  const w = weekRules([{ weeks: 5, progression: cycle }]);
+  const plan = generate(four, w, 'weight_reps', null);
+  assert.deepEqual(tops(applyPlanEdits(plan, w, [{ week: 3, onward: false, kg: 90 }])), [80, 80, 90, 82.5, 75]);
+  const onward = applyPlanEdits(plan, w, [{ week: 3, onward: true, kg: 90, reps: 5, sets: 4, rir: 0 }]);
+  assert.deepEqual(tops(onward), [80, 80, 90, 90, 82.5]);
+  assert.deepEqual(reps(onward), [[6, 8], [7, 9], [5, 7], [6, 8], [5, 7]]);
+  assert.deepEqual(onward.map((s) => summarize(s).sets), [4, 5, 4, 4, 2]);
+  assert.deepEqual(onward.map((s) => summarize(s).rir), [3, 1, 0, 0, 4]);
+  const other = weekRules([{ weeks: 5, progression: { ...cycle, mode: 'weight' } }]);
+  assert.equal(tops(applyPlanEdits(generate(four, other, 'weight_reps', null), other, [{ week: 3, onward: false, kg: 90 }]))[2], 90);
+  const back = (onward: boolean) => tops(applyPlanEdits(plan, w, [{ week: 2, onward: true, kg: 90 }, { week: 4, onward, reset: true }]));
+  assert.deepEqual([back(false), back(true)], [[80, 90, 92.5, 82.5, 85], [80, 90, 92.5, 82.5, 75]]);
+  assert.equal(applyPlanEdits(plan, w, [{ week: 9, onward: true, kg: 90 }]), plan);
 });
 
 test('ajuste rápido: una semana o todas las que siguen, sin perder pirámides ni descargas', () => {

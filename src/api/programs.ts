@@ -6,7 +6,7 @@ export interface ProgramSummary {
   name: string;
   objective: string | null;
   startDate: string;
-  mesocycles: NewMesocycle[];
+  mesocycles: { name: string; weeks: number; progression: Progression }[];
 }
 
 export interface ProgramDetail extends ProgramSummary {
@@ -43,12 +43,52 @@ export interface Progression {
   deload: boolean;
   deloadLoadPct: number;
   deloadSetsPct: number;
+  /** Los tipos de semana. Los programas anteriores no lo tienen. */
+  cycle?: Cycle;
+}
+
+export type WeekKind = 'normal' | 'load' | 'deload';
+
+/** Un tipo de semana. `setsPct`: sets, en % de los de la rutina. `pct`: % del 1RM, en modo `percent`. */
+export interface WeekType {
+  weeks: number;
+  setsPct: number;
+  rir: number;
+  pct: number;
+}
+
+/** Cuántas semanas hay de cada tipo, en este orden, y cómo es cada una. `pctStep`: lo que suma cada semana de carga después de la primera. */
+export interface Cycle {
+  normal: WeekType;
+  load: WeekType & { pctStep: number };
+  deload: WeekType;
+}
+
+/** Cómo funciona un mesociclo nuevo. */
+export interface CycleProgression extends Pick<Progression, 'stepKg' | 'stepReps' | 'stepWeeks' | 'mainOnly' | 'deloadLoadPct'> {
+  mode: 'reps' | 'weight' | 'percent';
+  cycle: Cycle;
 }
 
 export interface NewMesocycle {
   name: string;
   weeks: number;
-  progression: Progression;
+  progression: CycleProgression;
+}
+
+/** Un cambio a mano sobre la propuesta, con el valor final de esa semana. `reps`: las mínimas; el rango conserva su ancho. */
+export interface PlanEdit {
+  routineId: string;
+  position: number;
+  week: number;
+  /** Las semanas siguientes se mueven la misma diferencia. */
+  onward: boolean;
+  kg?: number;
+  reps?: number;
+  sets?: number;
+  rir?: number;
+  /** Vuelve a la propuesta de DUTY. */
+  reset?: boolean;
 }
 
 export interface NewProgram {
@@ -57,6 +97,7 @@ export interface NewProgram {
   startDate: string;
   mesocycles: NewMesocycle[];
   routines: { routineId: string; days: number[] }[];
+  edits: PlanEdit[];
 }
 
 /** Una sesión planificada tiene la forma de una rutina de Hevy, para mostrarla igual. */
@@ -95,7 +136,7 @@ export interface ExercisePlan {
 
 export type WeekEdit = { week: number } & Partial<Pick<ExerciseWeek, 'sets' | 'kg' | 'repsMin' | 'repsMax' | 'rir'>>;
 
-type WeekSummary = Pick<ExerciseWeek, 'sets' | 'kg' | 'setReps' | 'rir'>;
+export type WeekSummary = Pick<ExerciseWeek, 'sets' | 'kg' | 'setReps' | 'rir'>;
 
 /** Un ejercicio en una semana, con lo que tenía en la anterior (en la primera, lo que tenía la rutina). */
 export interface WeekExercise extends WeekSummary {
@@ -105,6 +146,13 @@ export interface WeekExercise extends WeekSummary {
   routine: string;
   days: number[];
   previous: WeekSummary;
+}
+
+/** El plan entero antes de crearlo. `mesocycle` empieza en 0. */
+export interface ProgramPreview {
+  weeks: { week: number; mesocycle: number; deload: boolean; kind: WeekKind; plannedSets: number }[];
+  /** `planned`: lo que propuso DUTY, si el usuario cambió algo del ejercicio. */
+  exercises: { routineId: string; position: number; title: string; weeks: WeekSummary[]; planned: WeekSummary[] | null }[];
 }
 
 /** `stepKg`: salto de peso mínimo de la semana. */
@@ -136,8 +184,8 @@ const exercise = (id: string, routineId: string, position: number) => `${program
 export const getPrograms = () => api<{ programs: ProgramSummary[] }>('/programs?pageSize=50').then((r) => r.programs);
 export const getProgram = (id: string) => api<ProgramDetail>(program(id));
 export const getWeekReview = (id: string, week: number) => api<WeekReview>(`${program(id)}/weeks/${week}`);
-/** Los sets de cada semana, sin crear nada. `mesocycle` empieza en 0. */
-export const previewProgram = (body: NewProgram) => send<{ weeks: { week: number; mesocycle: number; deload: boolean; plannedSets: number }[] }>('POST', '/programs/preview', body).then((r) => r.weeks);
+/** Calcula el plan sin crear nada. */
+export const previewProgram = (body: NewProgram) => send<ProgramPreview>('POST', '/programs/preview', body);
 export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', '/programs', body);
 export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
 export const getSession = (id: string, sessionId: string) => api<SessionDetail>(`${program(id)}/sessions/${encodeURIComponent(sessionId)}`);
