@@ -1,45 +1,106 @@
-# 06 — Plan de validaciones técnicas y decisiones abiertas
+# 06 — Validaciones técnicas y decisiones abiertas
 
-**Estado:** pendiente. No se han ejecutado solicitudes autenticadas.
+**Estado:** en curso. Revisado el 21 de diciembre de 2026 contra la documentación oficial de Hevy (ver [Fuentes](#fuentes)).
 
-Objetivo: cerrar incertidumbres de integración antes de seleccionar arquitectura o comprometer funcionalidad dependiente de Hevy. Las pruebas pueden realizarse con una aplicación OAuth de desarrollo y cuentas de prueba autorizadas, sin construir frontend ni sistemas de autenticación definitivos.
+Con una cuenta real Free están aprobadas V-01 (conexión y lectura) y V-14 (revocación); ver [Evidencias](#evidencias).
+
+**Decisión de producto (21 de diciembre de 2026):** DUTY no solicita el historial de entrenamientos de Hevy. Es intencional. Las pruebas que dependían de él quedan descartadas.
+
+## Estados
+
+| Estado | Significado |
+|---|---|
+| Aprobada | Ensayada con una cuenta real y con evidencia registrada |
+| Documentada | La fuente oficial la responde; no hace falta ensayo para decidir |
+| Pendiente | Requiere ensayo con una cuenta de Hevy |
+| Consultar a Hevy | La documentación no cubre el caso |
+| Descartada | Ya no aplica por decisión de producto |
 
 ## Matriz
 
-| ID | Prueba | Criterio esperado / dato a obtener | Criticidad | Estado |
-|---|---|---|---|---|
-| V-01 | OAuth con cuenta Free | Obtener acceso autorizado y comprobar operaciones permitidas | Crítica | Pendiente |
-| V-02 | OAuth con cuenta Pro | Obtener acceso autorizado y contrastar permisos | Alta | Pendiente |
-| V-03 | Crear rutina en cuenta Free | Rutina visible en Hevy dentro de cuota | Crítica | Pendiente |
-| V-04 | Límite de rutinas Free | Confirmar rechazo al intentar crear por encima de la cuota y error devuelto, sin sortear el límite | Alta | Pendiente |
-| V-05 | Actualizar rutina con PUT | Cambios visibles en Hevy conservando su ID | Crítica | Pendiente |
-| V-06 | PUT cuando cuenta Free alcanzó cuota | Confirmar si actualización está permitida y en qué condiciones | Crítica | Pendiente |
-| V-07 | Actualizar prescripción | Confirmar ejercicios, series, carga, repeticiones y descansos | Crítica | Pendiente |
-| V-08 | Actualizar rutina previamente usada | Confirmar integridad de entrenamientos históricos | Crítica | Pendiente |
-| V-09 | Consultar entrenamiento ejecutado desde rutina | Identificar qué referencia a la rutina y qué contexto expone | Crítica | Pendiente |
-| V-10 | Reutilizar rutina autorizada en dos sesiones de prueba, si permitido | Distinguir ambos entrenamientos sin asociaciones erróneas | Crítica | Pendiente |
-| V-11 | Campos RPE, RIR, rangos y tipos de series | Identificar campos compatibles en escritura y lectura | Alta | Pendiente |
-| V-12 | Eventos de edición y eliminación | Reflejar el historial local con paginación correcta | Alta | Pendiente |
-| V-13 | Webhook tras completar entrenamiento | Confirmar acceso para OAuth, contrato y recepción | Media | Pendiente |
-| V-14 | Revocar OAuth | Detectar revocación y proteger los datos disponibles | Alta | Pendiente |
-| V-15 | Términos de Hevy Labs y modalidad de reutilización | Confirmar que la publicación selectiva cumple condiciones, sin eludir cuotas | Crítica | Pendiente |
-| V-16 | Términos de almacenamiento y retención | Determinar datos que se pueden conservar, duración y tratamiento de bajas/revocación | Alta | Pendiente |
+| ID | Prueba | Qué se sabe | Qué falta | Criticidad | Estado |
+|---|---|---|---|---|---|
+| V-01 | OAuth con cuenta Free | Los usuarios de Hevy pueden usar una integración aprobada sin Pro (Términos §4). Antes de la aprobación, la app admite hasta 10 cuentas. | Nada | Crítica | Aprobada |
+| V-02 | OAuth con cuenta Pro | Mismo flujo y mismos permisos documentados. `is_pro` se lee en `GET /v1/user/info` con `read-profile`. | Conectar una cuenta Pro y registrar evidencia | Alta | Pendiente |
+| V-03 | Crear rutina en cuenta Free | `POST /v1/routines` responde 201 con la rutina creada. | Ensayo; DUTY actualiza rutinas existentes, todavía no crea | Crítica | Pendiente |
+| V-04 | Límite de rutinas Free | Máximo 4 rutinas; las que están dentro de programas de Hevy no cuentan. Al superarlo: 403 con `error: "routine-limit-exceeded"`. | Nada para decidir | Alta | Documentada |
+| V-05 | Actualizar rutina con PUT | `PUT /v1/routines/{routineId}` responde 200 con la rutina; 404 si no existe o no es del usuario. | Comprobar que conserva el ID y se ve en Hevy | Crítica | Pendiente |
+| V-06 | PUT con la cuota Free alcanzada | La referencia declara el 403 por cuota solo en POST, no en PUT. Es un indicio, no una confirmación. | Ensayo con una cuenta Free con 4 rutinas | Crítica | Pendiente |
+| V-07 | Actualizar prescripción | Campos admitidos: ver [Campos de una rutina](#campos-de-una-rutina). | Comprobar que lo enviado es lo que Hevy muestra | Crítica | Pendiente |
+| V-08 | Actualizar rutina previamente usada | No cubierto por la documentación. | Comparar en la app de Hevy un entrenamiento anterior, antes y después del cambio. No requiere leer el historial por API | Crítica | Pendiente |
+| V-09 | Consultar entrenamiento ejecutado desde rutina | — | — | — | Descartada |
+| V-10 | Distinguir dos entrenamientos de una misma rutina | — | — | — | Descartada |
+| V-11 | RPE, RIR, rangos y tipos de series | Rangos de repeticiones: sí. Tipos: `warmup`, `normal`, `failure`, `dropset`. RPE: no existe en las rutinas, solo en entrenamientos. RIR: no existe en la API. | Nada para decidir | Alta | Documentada |
+| V-12 | Eventos de edición y eliminación de entrenamientos | — | — | — | Descartada |
+| V-13 | Webhook tras completar entrenamiento | Existe para OAuth y no requiere Pro, pero exige `read-workout` o `modify-workout` y solo avisa de entrenamientos nuevos. | — | — | Descartada |
+| V-14 | Revocar OAuth | La revocación corta el acceso de inmediato (Términos §7) y obliga a borrar los datos obtenidos (§9). Ensayado: DUTY detecta la revocación, borra la cuenta y cierra la sesión. | Nada | Crítica | Aprobada |
+| V-15 | Reutilizar (rotar) una rutina remota | Los Términos no la mencionan. Prohíben eludir límites (§6.f), y la sincronización continua que replica rutinas tiene menos probabilidad de aprobarse (§5). | Preguntar a Hevy antes de construirla | Crítica | Consultar a Hevy |
+| V-16 | Almacenamiento y retención | Conservar los datos solo mientras sean necesarios; al desconectar, borrarlos de los sistemas activos sin demora indebida (Términos §9). Las copias de seguridad pueden esperar a su ciclo de purga. | Nada para decidir; la implementación va con V-14 | Alta | Documentada |
+
+V-14 sube de Alta a Crítica porque el borrado es una obligación de los Términos, no solo un caso de error.
+
+### Las que necesitan una cuenta de Hevy
+
+| Cuándo | Pruebas | Qué hace falta |
+|---|---|---|
+| Ya | V-02 | Iniciar sesión en DUTY con una cuenta Pro y ver las rutinas |
+| Cuando exista publicación | V-03, V-05, V-06, V-07 y V-08 | Una cuenta Free con rutinas de prueba, no las personales |
+
+## Campos de una rutina
+
+Según el esquema OpenAPI oficial, en lectura y escritura:
+
+| Nivel | Campos |
+|---|---|
+| Rutina | título, carpeta. Las notas de la rutina solo figuran en escritura |
+| Ejercicio | plantilla, superserie, descanso en segundos (`rest_seconds`), notas (`pinned_notes`) |
+| Serie | tipo, peso en kg, repeticiones o rango, distancia, duración, métrica propia (pasos o pisos) |
+
+Consecuencias para DUTY:
+
+- El descanso es **por ejercicio**, no por serie. Un descanso distinto en cada serie se queda en DUTY (RN-27).
+- RPE, RIR y % de 1RM se quedan en DUTY (RN-27).
+- `notes` está obsoleto: usar `pinned_notes`. En un PUT reemplaza todas las notas del ejercicio.
+
+## Cómo publica DUTY un programa
+
+- Actualiza con `PUT` la misma rutina de Hevy, semana a semana. No crea rutinas. Solo envía cuando el usuario pulsa el botón (decisión del 22 de diciembre de 2026): los Términos dan menos probabilidad de aprobación a la sincronización continua (§5) y la prohíben sin aprobación expresa a las apps que reemplazan a Hevy (§6.a).
+- Antes de escribir lee la rutina: si cambió en Hevy desde el último envío, no la reemplaza hasta que el usuario lo permite en la app. Las notas del usuario se conservan.
+- El RIR viaja como nota (`Duty · Week 3 · RIR 2`), porque Hevy no tiene ese campo.
+- Guarda la rutina original y puede restaurarla.
+- **Sin confirmar:** si un `PUT` sin `notes` conserva las notas generales de la rutina (la API no las devuelve al leer). Comprobarlo junto con V-05 y V-07.
+- V-15 sigue abierta: la reutilización semanal de una rutina no está descrita en los Términos. Preguntar a Hevy antes de pedir la aprobación.
 
 ## Comprobaciones complementarias
 
-- Alcance del historial accesible mediante OAuth Free y Pro; confirmar cómo se aplica el límite de tres meses de la app.
-- Preferencias de unidades e identidad estable en respuesta del usuario.
-- Paginación, datos incompletos y tipos de errores en endpoints relevantes.
-- Límites de frecuencia para operaciones de lectura y escritura; comportamiento al recibir 429 e instrucciones de reintento.
-- Cambios de cuenta/plan (por ejemplo, cuenta que mantiene rutinas tras bajar de Pro).
-- Efecto de modificaciones concurrentes en Hevy, disponibilidad de marcas temporales/versiones y estrategia de detección de conflictos.
-- Respuesta ante éxito incierto de POST: cómo verificar que no se crea duplicado.
+| Tema | Estado | Detalle |
+|---|---|---|
+| Unidades e identidad | Documentada | `GET /v1/user/info` devuelve `id`, `weight_unit`, `distance_unit` e `is_pro` |
+| Límites de frecuencia | Documentada | 1.000 peticiones / 5 min por IP; crear rutinas 40 / 5 min y actualizar 20 / 5 min por cuenta. Tabla completa en [07](07-database-schema.md) |
+| Respuesta 429 | Documentada | Ventana fija, cuerpo vacío y **sin** `Retry-After`: hay que esperar a que termine la ventana |
+| Paginación de rutinas | Documentada | Máximo 10 por página |
+| Cuenta que baja de Pro | Pendiente | La ayuda de Hevy indica que puede conservar más de 4 rutinas; falta ver el efecto en PUT (junto con V-06) |
+| Cambios simultáneos en Hevy | Pendiente | Hay `updated_at`, pero PUT no documenta ningún control de versión |
+| POST con resultado incierto | Consultar a Hevy | No se documenta idempotencia; se asume que no existe |
+| Alcance del historial | Descartada | DUTY no lo solicita |
+
+## Comprobado sin cuenta real
+
+El 21 de diciembre de 2026 se ejecutaron las pruebas automáticas del backend (`npm --prefix backend test`): 12 de 12 correctas. Usan un **Hevy simulado**, así que validan el código de DUTY y no el comportamiento de Hevy. Cubren el flujo OAuth, el refresco único del token, la importación paginada, las bajas, el 429, el borrado al revocar y el acceso a rutinas solo por su dueño.
+
+## Diferencias encontradas en el código
+
+Estado de cada una:
+
+1. **Permiso `modify-workout`: se mantiene**, por decisión de producto, pensando en Programs. Permite leer, registrar y editar entrenamientos; crear y editar rutinas solo requiere `modify-routine`. Los Términos (§7) piden solicitar solo los permisos esenciales, así que conviene revisarlo antes de pedir la aprobación.
+2. **Borrado al desconectar: implementado.** Si Hevy indica que el acceso fue revocado, se elimina la cuenta de DUTY con sus rutinas, catálogo y tokens. Se detecta al usar la app o, en cuentas sin uso, en una revisión cada hora de las que llevan más de un día inactivas. También borra los programas: contienen una copia de las rutinas de Hevy y los Términos (§9) obligan a borrar esos datos.
+3. **Reintentos ante 429: sin corregir.** `backend/src/hevy/client.ts` reintenta a los 1, 2 y 4 segundos, pero la ventana de Hevy puede durar hasta 5 minutos. Esos reintentos casi siempre fallarán.
 
 ## Riesgo principal
 
-La planificación es independiente de Hevy y viable como dominio propio. El riesgo de integración más considerable es vincular una sesión planificada con un entrenamiento importado cuando la misma rutina remota ha cambiado o se ha reutilizado.
+Era vincular una sesión planificada con un entrenamiento importado; al no importar historial, ya no aplica.
 
-Evidencia posible a comprobar: identificador de entrenamiento, referencia a la rutina, marcas temporales, contenido de la prescripción y contexto de publicación. No se debe definir un algoritmo definitivo hasta conocer el contrato real. Mantener asociación manual cuando haya ambigüedad.
+Ahora es la **aprobación de Hevy**: sin ella DUTY queda limitada a 10 cuentas. La favorecen pedir solo los permisos necesarios (ver `modify-workout`), borrar los datos al desconectar (V-14) y no parecer una réplica de las rutinas de Hevy (V-15).
 
 ## Registro de evidencias
 
@@ -59,15 +120,44 @@ Veredicto: aprobada / fallida / bloqueada
 Implicaciones en MVP y reglas:
 ```
 
+### Evidencias
+
+```text
+ID: V-01
+Fecha: 21 de diciembre de 2026
+Cuenta de prueba / plan: cuenta real de Santiago / Free
+Endpoint y método: OAuth; GET /v1/exercise_templates y GET /v1/routines
+Condiciones previas: acceso revocado antes (V-14); se volvió a autorizar DUTY
+Resultado / código HTTP: conexión correcta y sincronización terminada sin recargar
+Evidencia: observación de Santiago. La sincronización solo termina bien si Hevy responde
+  a la lectura del catálogo y de las rutinas
+Veredicto: aprobada
+Implicaciones en MVP y reglas: una cuenta Free puede conectarse y leer sus rutinas. La
+  escritura sigue pendiente (V-03 a V-07)
+```
+
+```text
+ID: V-14
+Fecha: 21 de diciembre de 2026
+Cuenta de prueba / plan: cuenta real de Santiago / Free
+Endpoint y método: POST https://hevy.com/api/token (refresh_token)
+Condiciones previas: sesión iniciada en DUTY; acceso revocado desde Hevy
+Resultado / código HTTP: DUTY cerró la sesión. No se capturó la respuesta de Hevy
+Evidencia: observación de Santiago. El cierre de sesión se produce cuando la cuenta ya no
+  existe en DUTY, y DUTY solo la borra si Hevy responde `invalid_grant`. La base de datos
+  no se inspeccionó directamente
+Veredicto: aprobada
+Implicaciones en MVP y reglas: decidir qué se conserva de la planificación al crear Programs
+```
+
 ## Criterios de cierre
 
-1. Confirmar funcionamiento de OAuth, publicación y actualización en cuentas objetivo.
-2. Resolver V-15 antes de utilizar cualquier rotación de rutinas; si no está permitida, redefinir la publicación.
-3. Verificar que modificar una rutina no compromete el historial.
-4. Determinar cómo asociar sesiones y resultados de forma fiable o manual.
-5. Identificar los campos de prescripción realmente soportados.
-6. Confirmar límites de frecuencia, historial y retención.
-7. Actualizar requisitos MVP y reglas afectadas con resultados reales.
+1. Confirmar OAuth en cuentas Free y Pro (V-01 cumplida; falta V-02).
+2. Confirmar publicación y actualización (V-03, V-05 a V-07).
+3. Verificar que modificar una rutina no altera entrenamientos anteriores (V-08).
+4. Tener respuesta de Hevy sobre V-15 antes de usar cualquier rotación; si no está permitida, redefinir la publicación.
+5. Detectar la revocación y borrar los datos (V-14). **Cumplido.**
+6. Actualizar los requisitos MVP y las reglas afectadas con resultados reales.
 
 ## Decisiones pendientes de producto
 
@@ -76,20 +166,19 @@ Implicaciones en MVP y reglas:
 | Programas activos | Uno | Validar con equipo |
 | Microciclo | Siete días | Validar con equipo |
 | Progresión | Manual y reglas deterministas con aprobación | Validar con equipo |
-| Rutinas remotas | Publicación individual P0; semanal P1 | Depende de pruebas y términos |
+| Rutinas remotas | Publicación individual P0; semanal P1 | Depende de V-03 a V-08 y V-15 |
 | Registro en vivo | Delegado a Hevy | Dirección propuesta |
-| Asociación | Automática con evidencia suficiente; alternativa manual | Detalles pendientes |
-| Campos no compatibles | Mantener en DUTY e informar diferencia | Contrato pendiente |
-| Retención | No asumir almacenamiento indefinido del historial remoto | Depende de términos |
+| Historial de entrenamientos | No solicitarlo | **Decidido** (21 de diciembre de 2026) |
+| Seguimiento sin historial | Sin definir | MVP-25 a MVP-31 y RN-51 a RN-62 suponen resultados importados: decidir si se eliminan o si el usuario marca las sesiones a mano |
+| Campos no compatibles | Mantener en DUTY e informar la diferencia | Contrato conocido (V-11) |
+| Retención | Borrar los datos de Hevy al desconectar | Exigido por los Términos (§9) |
 
-## Estado de las primeras cinco etapas
+## Fuentes
 
-| Etapa | Estado |
-|---|---|
-| Investigación | Documentalmente avanzada; validación pendiente |
-| Definición del producto | Propuesta disponible |
-| Definición MVP | 33 requisitos priorizados, sujetos a validación de integración |
-| Modelado conceptual | Propuesta disponible |
-| Reglas de negocio | 62 reglas iniciales, sujetas a ajustes |
+Consultadas el 21 de diciembre de 2026:
 
-Próximo paso: realizar las validaciones críticas; luego avanzar con diseño y arquitectura. No producir implementación de autenticación ni elegir stack solo para ejecutar estas pruebas.
+- [Authentication](https://developers.hevy.com/authentication): permisos, tokens y webhooks.
+- [API reference](https://developers.hevy.com/docs) y su [esquema OpenAPI](https://developers.hevy.com/openapi.json): campos y errores.
+- [Rate limits](https://developers.hevy.com/rate-limits)
+- [Developer terms](https://developers.hevy.com/terms): Pro, permisos, aprobación, revocación y retención.
+- [Hevy Labs](https://developers.hevy.com/labs)

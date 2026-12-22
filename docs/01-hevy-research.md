@@ -1,6 +1,6 @@
 # 01 — Investigación de Hevy e integración
 
-**Estado:** investigación documental; pruebas autenticadas pendientes.  
+**Estado:** investigación documental, revisada con la documentación oficial; estado de las pruebas en [06](06-hevy-validation.md).  
 **Consulta:** 21 de diciembre de 2026.
 
 ## 1. Objetivo de la integración
@@ -12,7 +12,7 @@ DUTY debe diseñar, organizar y evaluar ciclos completos, aprovechando Hevy para
 | Característica | API key personal | OAuth |
 |---|---|---|
 | Uso previsto | Scripts e integraciones personales | Aplicaciones para terceros |
-| Hevy Pro | Necesario | Elegibilidad de usuarios gratuitos por verificar |
+| Hevy Pro | Necesario | No lo necesitan los usuarios de una integración aprobada (Términos §4); ensayo en V-01 |
 | Cuenta | Una | Varias |
 | Consentimiento y scopes | No granular | Sí |
 | Acceso inicial | Titular de la clave | Hasta 10 cuentas |
@@ -27,15 +27,16 @@ Flujo conceptual: redirigir al consentimiento de Hevy, recibir código de autori
 
 | Scope | MVP | Uso |
 |---|---|---|
-| `read-workout` | Sí | Historial, eventos y rendimiento |
+| `read-workout` | No | DUTY no solicita el historial, por decisión de producto (21 de diciembre de 2026) |
 | `modify-routine` | Sí | Leer, crear y actualizar rutinas y carpetas |
 | `read-routine` | Incluido en modify-routine | Consultas de rutinas |
 | `read-exercise` | Sí | Catálogo y notas disponibles |
-| `modify-workout` | No | No modificar ni registrar entrenamientos en Hevy desde DUTY |
+| `read-profile` | Sí | Unidades preferidas y si la cuenta es Pro |
+| `modify-workout` | Se mantiene | Decisión de producto, pensando en Programs. Sin uso hoy; editar rutinas solo requiere `modify-routine` |
 | Modificación de ejercicios | No inicialmente | Usar catálogo disponible |
 | Mediciones corporales | No inicialmente | Fuera del alcance central |
 
-Los scopes se eligen al crear la aplicación OAuth. La identidad básica del usuario está disponible según la documentación; las preferencias de unidades requieren verificar el payload.
+Los scopes se eligen al crear la aplicación OAuth. El nombre de usuario y la foto se reciben siempre; las unidades y el plan requieren `read-profile`. Los Términos (§7) obligan a pedir solo los permisos esenciales.
 
 ## 3. Superficie de la API
 
@@ -51,11 +52,11 @@ Base: `https://api.hevyapp.com`. Contrastar la referencia OpenAPI antes de imple
 | GET | `/v1/exercise_templates` | Catálogo de ejercicios |
 | GET | `/v1/exercise_templates/{exerciseTemplateId}` | Detalle de ejercicio |
 | POST | `/v1/exercise_templates` | Crear ejercicio personalizado (fuera de MVP) |
-| GET | `/v1/workouts` | Historial paginado |
-| GET | `/v1/workouts/{workoutId}` | Detalle de entrenamiento |
-| GET | `/v1/workouts/count` | Cantidad de entrenamientos |
-| GET | `/v1/workouts/events` | Actualizaciones y eliminaciones desde una fecha |
-| GET | `/v1/exercise_history/{exerciseTemplateId}` | Progresión por ejercicio |
+| GET | `/v1/workouts` | Historial paginado (fuera de alcance) |
+| GET | `/v1/workouts/{workoutId}` | Detalle de entrenamiento (fuera de alcance) |
+| GET | `/v1/workouts/count` | Cantidad de entrenamientos (fuera de alcance) |
+| GET | `/v1/workouts/events` | Actualizaciones y eliminaciones desde una fecha (fuera de alcance) |
+| GET | `/v1/exercise_history/{exerciseTemplateId}` | Progresión por ejercicio (fuera de alcance) |
 | POST | `/v1/workouts` | Crear entrenamiento (fuera de MVP) |
 | PUT | `/v1/workouts/{workoutId}` | Modificar entrenamiento (fuera de MVP) |
 | GET | `/v1/routine_folders` | Consultar carpetas |
@@ -66,25 +67,26 @@ Base: `https://api.hevyapp.com`. Contrastar la referencia OpenAPI antes de imple
 | POST | `/v1/body_measurements` | Crear mediciones (fuera de MVP) |
 | PUT | `/v1/body_measurements/{date}` | Editar mediciones (fuera de MVP; confirmar ruta) |
 
-La escritura de rutinas está documentada. Todavía hay que verificar payloads exactos para carga, repeticiones/rangos, tipo de serie, esfuerzo, descansos, notas y asociación a entrenamientos. DUTY conserva las variables no representables en la API.
+La escritura de rutinas está documentada: carga, repeticiones o rangos, tipo de serie, descanso por ejercicio y notas. No admite RPE ni RIR. Falta ensayarla (V-07). DUTY conserva las variables no representables en la API.
 
 ## 4. Límites y consecuencias
 
 | Restricción o condición | Impacto |
 |---|---|
-| Hevy gratuito: 4 rutinas; Pro: ilimitadas | Publicación selectiva, sin sobrescribir rutinas ajenas |
+| Hevy gratuito: 4 rutinas (sin contar las de programas de Hevy); Pro: ilimitadas | Publicación selectiva, sin sobrescribir rutinas ajenas |
 | Hevy gratuito: 7 ejercicios personalizados; Pro: ilimitados | Priorizar catálogo |
-| Hevy gratuito: historial visible limitado a 3 meses | Verificar alcance del API; no asumir acceso total ni usarlo para evadir límites |
+| Hevy gratuito: historial visible limitado a 3 meses | Sin efecto: DUTY no solicita el historial |
 | Cuenta que baja de Pro | Puede conservar más de 4 rutinas sin poder crear más; no inferir cuota solo contando |
-| API key y webhooks personales requieren Pro | OAuth como objetivo; webhooks OAuth pendientes |
+| API key y webhooks personales requieren Pro | OAuth como objetivo; sus webhooks no requieren Pro, pero sí permiso sobre entrenamientos, así que no se usan |
 | OAuth: 10 cuentas inicialmente | Revisión antes de distribución pública |
 | No hay endpoints documentados para eliminar rutinas o entrenamientos | No depender de borrado remoto |
-| No hay API documentada de periodización ni registro de entrenamientos en vivo | DUTY periodiza; importa resultados finalizados |
+| No hay API documentada de periodización ni registro de entrenamientos en vivo | DUTY periodiza; Hevy registra la ejecución |
 | No hay gestión de suscripciones ni acceso a wearables en la superficie analizada | Fuera del alcance |
 | API pública con contrato susceptible de cambios | Aislar las dependencias y validar versiones al diseñar |
-| Límites de frecuencia | Gestionar rate limiting y reintentos; confirmar con Hevy |
+| Límites de frecuencia | Gestionar rate limiting; un 429 no trae `Retry-After`, hay que esperar a que termine la ventana |
+| Al desconectar una cuenta hay que borrar sus datos (Términos §9) | Implementado y ensayado con una cuenta real (V-14) |
 
-Valores reportados en la investigación inicial por una implementación comunitaria, **sin fuente recuperada ni verificación oficial**: crear rutinas 40/5 min; actualizar rutinas 20/5 min; crear carpetas 20/5 min; registrar entrenamientos 1.000/24 h. No son garantías ni requisitos de implementación; obtener límites vigentes antes de producción.
+Límites oficiales principales: 1.000 peticiones/5 min por IP; crear rutinas 40/5 min, actualizar rutinas 20/5 min y crear carpetas 20/5 min por cuenta. Tabla completa en [07](07-database-schema.md).
 
 ## 5. Publicación bajo demanda
 
@@ -100,17 +102,13 @@ No fijar cuatro espacios como restricción del dominio. El usuario puede tener m
 
 Antes de publicar: comprobar permisos y estado remoto, identificar destino, obtener autorización, informar conflictos y conservar una instantánea de lo enviado. Una rutina remota puede representar diferentes sesiones en diferentes momentos, pero ello no debe destruir la trazabilidad.
 
-**Condición de cumplimiento:** respetar cuotas, permisos y reglas de Hevy Labs. La reutilización debe servir a una planificación legítima y nunca prometer eludir restricciones comerciales. Confirmar explícitamente la modalidad de rotación y las condiciones de almacenamiento/retención con Hevy (V-15 y V-16). Si no está autorizada, limitar publicación a los usos permitidos y mantener la planificación local independiente.
+**Condición de cumplimiento:** respetar cuotas, permisos y reglas de Hevy Labs. La reutilización debe servir a una planificación legítima y nunca prometer eludir restricciones comerciales. Los Términos no mencionan la rotación: confirmarla con Hevy (V-15). La retención sí está definida (V-16). Si no está autorizada, limitar publicación a los usos permitidos y mantener la planificación local independiente.
 
 ## 6. Seguimiento
 
-- Importar entrenamientos paginados y detalle.
-- Utilizar eventos de cambios y bajas para mantener el historial consistente.
-- Consultar historial por ejercicio cuando resulte útil.
-- Identificar cada entrenamiento por su ID de Hevy.
-- Vincular los resultados con la sesión original mediante referencias disponibles y contexto de publicación; no asumir que el ID de rutina distingue todas las sesiones.
-- Ante evidencia insuficiente, ofrecer asociación manual.
-- Webhooks como mejora P1 solo si el acceso OAuth y las condiciones los admiten.
+DUTY no importa entrenamientos ni consulta el historial de Hevy: es una decisión de producto (21 de diciembre de 2026). Tampoco usa webhooks, porque solo avisan de entrenamientos nuevos y exigen permiso sobre ellos.
+
+Cómo se hará el seguimiento sin esos datos está sin definir (ver [06](06-hevy-validation.md)).
 
 ## 7. Referencias de mercado
 
@@ -127,6 +125,8 @@ La diferenciación es la planificación contextual integrada al registro que el 
 - [Hevy Developers — Overview](https://developers.hevy.com/)
 - [Hevy Developers — Authentication](https://developers.hevy.com/authentication)
 - [Hevy Developers — API reference](https://developers.hevy.com/docs)
+- [Hevy Developers — Rate limits](https://developers.hevy.com/rate-limits)
+- [Hevy Developers — Developer terms](https://developers.hevy.com/terms)
 - [Hevy Labs](https://developers.hevy.com/labs) — revisar reglas y restricciones completas antes del lanzamiento.
 - [Hevy Help Centre — API personal](https://help.hevyapp.com/hc/en-us/articles/44834585028375-How-to-Access-and-Use-the-Hevy-API)
 - [Hevy Help Centre — límites Free/Pro](https://help.hevyapp.com/hc/en-us/articles/35119778922263-Hevy-Pro-Subscription-How-to-get-Pro-and-What-Does-It-Include)
@@ -134,4 +134,4 @@ La diferenciación es la planificación contextual integrada al registro que el 
 - [Boostcamp — Program Builder](https://www.boostcamp.app/features/program-builder)
 - [RP Hypertrophy — Building a Mesocycle](https://hypertrophy.zendesk.com/hc/en-us/articles/43746811808023-Building-a-Mesocycle)
 
-No se ejecutaron solicitudes autenticadas ni se inspeccionaron todos los esquemas de respuesta. Los límites reportados por terceros, el alcance efectivo OAuth Free y la compatibilidad de campos siguen pendientes. Ver [validaciones](06-hevy-validation.md).
+Esta investigación es documental: no incluye solicitudes autenticadas. El funcionamiento real de OAuth Free y de la escritura de rutinas sigue pendiente de ensayo. Ver [validaciones](06-hevy-validation.md).
