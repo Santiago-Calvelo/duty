@@ -97,12 +97,12 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
     if (changed.length) edits.push(Object.assign({ week: w.week }, ...parsed));
   }
   const stepKg = parseNumber(step);
-  const stepValid = stepKg != null && stepKg >= 1.25 && stepKg <= 50;
+  const stepValid = stepKg != null && stepKg >= 1 && stepKg <= 50;
   const { oneRepMax } = plan;
   const maxText = max ?? (oneRepMax ? String(oneRepMax.kg) : '');
   const maxKg = parseNumber(maxText);
   const maxValid = maxKg != null && maxKg >= 1 && maxKg <= 1000;
-  const mixedReps = plan.weeks.find((w) => saved(w).reps.includes('/'));
+  const mixedReps = plan.weeks.find((w) => saved(w).reps.includes('×'));
   const percent = plan.weeks.some((w) => w.mode === 'percent' && w.week >= from);
 
   const run = async (kind: 'weeks' | 'step' | 'max', body: Parameters<typeof save>[0], done: string) => {
@@ -145,7 +145,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
         <Surface style={styles.card}>
           <SectionHeader title={assisted ? 'Reduction of assistance' : 'Weight increase'} subtitle={`Recalculates the weights after week ${from}. Deload weeks stay lighter.`} />
           <View style={styles.step}>
-            <TextField label="Kg per jump" value={step} onChangeText={setStep} inputMode="decimal" placeholder="2.5" invalid={stepKg === undefined || (stepKg != null && !stepValid)} style={styles.flex} />
+            <TextField label="Kg per jump" value={step} onChangeText={setStep} inputMode="decimal" placeholder="1" invalid={stepKg === undefined || (stepKg != null && !stepValid)} style={styles.flex} />
             <Button
               label="Apply"
               variant="secondary"

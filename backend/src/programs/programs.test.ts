@@ -173,7 +173,7 @@ test('editar un ejercicio cambia todos sus días y marca la semana enviada como 
   assert.equal((await call('PUT', url, { weeks: [{ week: 2, repsMin: 9, repsMax: 5 }] })).status, 400);
 
   await call('PUT', url, { fromWeek: 2, stepKg: 1.25 });
-  assert.equal((await call('PUT', url, { fromWeek: 2, stepKg: 1 })).status, 400);
+  assert.equal((await call('PUT', url, { fromWeek: 2, stepKg: 0.5 })).status, 400);
   assert.deepEqual((await call('GET', url)).body.weeks.map((w: any) => w.kg), [80, 85, 86.25, 77.5, 87.5, 88.75]);
 });
 

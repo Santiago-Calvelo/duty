@@ -114,8 +114,18 @@ export function parseReps(text: string): { min: number; max: number } | null | u
 
 export const formatReps = (min: number | null, max: number | null) => (min == null && max == null ? '' : min === max ? String(min) : `${min ?? '?'}-${max ?? '?'}`);
 
-/** Reps de los sets de una semana: `8`, `6-8` o, si cambian de un set a otro, `10/8/6`. */
-export const formatSetReps = (sets: { min: number | null; max: number | null }[]) => [...new Set(sets.map((s) => formatReps(s.min, s.max)))].filter(Boolean).join('/');
+/** Reps de los sets de una semana: `8`, `6-8` o, si cambian de un set a otro, `1×5 + 2×9-11`. */
+export function formatSetReps(sets: { min: number | null; max: number | null }[]): string {
+  const groups: { reps: string; count: number }[] = [];
+  for (const s of sets) {
+    const reps = formatReps(s.min, s.max);
+    if (!reps) continue;
+    const last = groups.at(-1);
+    if (last?.reps === reps) last.count++;
+    else groups.push({ reps, count: 1 });
+  }
+  return groups.length > 1 ? groups.map((g) => `${g.count}×${g.reps}`).join(' + ') : (groups[0]?.reps ?? '');
+}
 /** Las reps más bajas de la semana; `null` si el ejercicio no lleva reps. */
 export function lowestReps({ setReps }: Pick<WeekExercise, 'setReps'>): number | null {
   const all = setReps.flatMap((r) => r.min ?? r.max ?? []);

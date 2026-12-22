@@ -276,3 +276,10 @@ test('series por músculo y kilos de la semana: sin calentamiento ni pesos que n
   assert.deepEqual(setsByMuscle(week), [{ muscle: 'chest', sets: 5 }, { muscle: 'other', sets: 1 }, { muscle: 'triceps', sets: 1 }]);
   assert.equal(tonnage(week), 60 * 7 + (60 + 60 + 50 + 50) * 7 + 60 * 5);
 });
+
+test('salto de 1 kg: sube exacto desde medios kilos y el % se redondea a 1 kg', () => {
+  const weeks = weekRules([{ weeks: 3, progression: { ...rules, stepKg: 1, deload: false } }]);
+  assert.deepEqual(tops(generate([set({ loadValue: 82.5 })], weeks, 'weight_reps', null)), [82.5, 83.5, 84.5]);
+  const byPercent = weekRules([{ weeks: 2, progression: { ...rules, mode: 'percent', stepKg: 1, pctStart: 75, pctEnd: 80, deload: false } }]);
+  assert.deepEqual(tops(generate([set({ loadValue: 15, repsMin: 8, repsMax: 8 })], byPercent, 'weight_reps', 21)), [16, 17]);
+});

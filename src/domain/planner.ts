@@ -24,13 +24,16 @@ export const MAX_MESOCYCLES = 12;
 // Puntos de partida editables, no recomendaciones (RN-18). Fuentes y supuestos: docs/05-business-rules.md.
 const MUSCLE: CycleProgression = {
   mode: 'reps',
-  stepKg: 2.5,
+  stepKg: 1,
   stepReps: 1,
   stepWeeks: 2,
   mainOnly: true,
   deloadLoadPct: 10,
   cycle: { normal: { weeks: 1, setsPct: 100, rir: 3, pct: 75 }, load: { weeks: 3, setsPct: 120, rir: 1, pct: 80, pctStep: 2.5, reps: 1 }, deload: { weeks: 1, setsPct: 50, rir: 4, pct: 65, reps: -2 } },
 };
+
+/** El múltiplo de los pesos para un salto: la misma regla que `plate` del backend. */
+export const plate = (stepKg: number) => (stepKg % 2.5 === 0 ? 2.5 : stepKg % 1.25 === 0 ? 1.25 : 1);
 
 /** Otra cosa que sube en las semanas de carga, con las reps y los sets que le tocan: los extra son solo para `reps`. */
 export function withMode(p: CycleProgression, mode: CycleProgression['mode']): CycleProgression {

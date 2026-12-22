@@ -96,7 +96,7 @@ function Example({ draft, preview }: { draft: ProgramDraft; preview: ProgramPrev
                 {`${w.week}. ${KIND_LABEL[w.kind]}`}
               </AppText>
               <AppText variant="data" color={w.kind === 'load' ? 'success' : 'textMuted'}>
-                {[`${sets} × ${reps || '1'}`, kg == null ? null : `${kg} kg`].filter(Boolean).join(', ')}
+                {[reps.includes('×') ? reps : `${sets} × ${reps || '1'}`, kg == null ? null : `${kg} kg`].filter(Boolean).join(', ')}
               </AppText>
             </View>
           );

@@ -89,7 +89,7 @@ No confundir carga nula, desconocida o no aplicable (por ejemplo, ejercicios bas
 | Por % de 1RM | La carga de cada semana es un porcentaje del 1RM, que el usuario escribe o DUTY estima desde la rutina (fórmula de Epley sobre la serie con menos repeticiones; una sola estimación por ejercicio en todo el programa). Si las repeticiones de la rutina no son posibles con ese peso y el RIR de la semana, DUTY las baja; nunca las sube. Solo en ejercicios de peso y repeticiones. |
 | De volumen | Propone aumentar series según regla configurada. Sin implementar. |
 
-Los pesos que propone DUTY son múltiplos de 2,5 kg, o de 1,25 kg si el salto configurado es menor que 2,5. El peso inicial es el de la rutina y lo que escribe el usuario no se redondea.
+El salto propuesto es de 1 kg y el usuario lo cambia (mínimo 1 kg). Los pesos que propone DUTY son múltiplos de 1 kg (al sumar un salto se conserva el medio kilo); con saltos de 2,5 o 1,25 kg, del salto. El peso inicial es el de la rutina y lo que escribe el usuario no se redondea.
 
 Ejemplo matemático: con saltos de 2,5 kg y tres semanas de carga, 100 kg generan 100; 102,5; 105; 107,5 kg, y el mesociclo siguiente empieza en 102,5. Con 80 kg, la primera semana de carga espera: suma una rep y el salto llega en la segunda. No constituye recomendación de carga ni garantía de que sea apropiada.
 
@@ -97,7 +97,7 @@ Un programa se arma con los tres niveles juntos. El usuario elige un objetivo y 
 
 | Nivel | Qué se configura | Propuesta |
 |---|---|---|
-| Microciclo | Cómo es cada tipo de semana: qué sube en las de carga (reps, peso o % de 1RM) y, por tipo, reps, series y RIR. | Normal: RIR 3 y las series de la rutina. Carga: RIR 1. Descarga: RIR 4 y 50 % de las series. Por reps: +1 rep y 120 % de las series en carga, −2 reps en descarga. Por peso: +2,5 kg y −1 rep en carga, 10 % menos de peso en descarga. Por % de 1RM: 75, 80 y 65 %, y cada semana de carga después de la primera suma 2,5 %. |
+| Microciclo | Cómo es cada tipo de semana: qué sube en las de carga (reps, peso o % de 1RM) y, por tipo, reps, series y RIR. | Normal: RIR 3 y las series de la rutina. Carga: RIR 1. Descarga: RIR 4 y 50 % de las series. Por reps: +1 rep y 120 % de las series en carga, −2 reps en descarga. Por peso: +1 kg y −1 rep en carga, 10 % menos de peso en descarga. Por % de 1RM: 75, 80 y 65 %, y cada semana de carga después de la primera suma 2,5 %. |
 | Mesociclo | Cuántas semanas hay de cada tipo, siempre en el orden normal, carga y descarga; hasta 8 en total. | 1 normal, 3 de carga y 1 de descarga. |
 | Macrociclo | Cuántos mesociclos, hasta 12. Cualquiera puede tener sus propias reglas y su propia cantidad de semanas. | 3. Músculo repite el mismo. Mantenimiento repite 4 semanas normales, con 60 % de las series, y una descarga. Fuerza va por % de 1RM y termina en un pico (2 semanas de carga desde 87,5 % y 60 % de las series); antes, alterna con mesociclos por reps. |
 

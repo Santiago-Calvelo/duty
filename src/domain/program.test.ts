@@ -67,8 +67,8 @@ test('toProgram: estados por fecha y rutinas pendientes de enviar', () => {
 test('formatSetReps distingue un rango de sets con reps distintas', () => {
   const s = (min: number | null, max = min) => ({ min, max });
   assert.equal(formatSetReps([s(7, 8), s(7, 8)]), '7-8');
-  assert.equal(formatSetReps([s(8), s(7)]), '8/7');
-  assert.equal(formatSetReps([s(15), s(12), s(12), s(10)]), '15/12/10');
+  assert.equal(formatSetReps([s(8), s(7)]), '1×8 + 1×7');
+  assert.equal(formatSetReps([s(5), s(9, 11), s(9, 11)]), '1×5 + 2×9-11');
   assert.equal(formatSetReps([s(null)]), '');
   assert.equal(parseReps('8/7'), undefined); // solo se muestra: al editar, un valor vale para todos
 });

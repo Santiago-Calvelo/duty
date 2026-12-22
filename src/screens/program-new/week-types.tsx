@@ -124,7 +124,7 @@ function WeekTypeSheet({ kind, value, onChange, onClose }: { kind: WeekKind; val
         </>
       ) : (
         <>
-          {mode === 'weight' && kind === 'load' ? stepper('Add weight', 'Each load week', draft.stepKg, 1.25, [1.25, 20], (n) => `${n} kg`, (stepKg) => ({ ...draft, stepKg })) : null}
+          {mode === 'weight' && kind === 'load' ? stepper('Add weight', 'Each load week', draft.stepKg, 0.5, [1, 20], (n) => `${n} kg`, (stepKg) => ({ ...draft, stepKg })) : null}
           {mode === 'weight' && kind === 'deload' ? stepper('Less weight', undefined, draft.deloadLoadPct, 5, [0, 50], (n) => (n ? `−${n}%` : 'Same'), (deloadLoadPct) => ({ ...draft, deloadLoadPct })) : null}
           {kind === 'load' ? stepper('Reps', mode === 'reps' ? 'Each load week' : 'Compared with your routine', reps, 1, [-5, 5], repsText, (n) => patch({ reps: n })) : null}
           {kind === 'deload' ? stepper('Reps', 'Compared with your routine', reps, 1, [-10, 10], repsText, (n) => patch({ reps: n })) : null}

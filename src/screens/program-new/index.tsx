@@ -13,7 +13,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Sheet } from '@/components/ui/sheet';
 import { formatShortDate } from '@/domain/format';
-import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, toPlanEdits, weekPlaces, weekWarning, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
+import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, plate, toPlanEdits, weekPlaces, weekWarning, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
 import { mondayOf, weekRange } from '@/domain/program';
 import { useHevyData } from '@/screens/hevy/use-hevy-data';
 import { spacing, useTheme } from '@/theme';
@@ -219,7 +219,7 @@ export function NewProgramScreen() {
           warn={(next) => weekWarning(editing.exercise.weeks, weekPlaces(draft), editing.index, next, (editing.exercise.planned ?? editing.exercise.weeks)[editing.index], editing.exercise.type)}
           planned={(editing.exercise.planned ?? editing.exercise.weeks)[editing.index]}
           edited={editedFields(editing.exercise.weeks[editing.index], editing.exercise.planned?.[editing.index]).length > 0}
-          stepKg={blocks[place.block].progression.stepKg < 2.5 ? 1.25 : 2.5}
+          stepKg={plate(blocks[place.block].progression.stepKg)}
           onSave={(values) => {
             setEdits([...edits, { routineId: editing.exercise.routineId, position: editing.exercise.position, place, ...values }]);
             setEditing(null);

@@ -44,7 +44,7 @@ const createBody = {
             anyOf: [{ required: ['cycle'] }, { required: ['rirStart', 'rirEnd', 'deload', 'deloadSetsPct'] }],
             properties: {
               mode: { type: 'string', enum: ['weight', 'reps', 'percent', 'hold'], default: PROGRESSION.mode },
-              stepKg: num(1.25, 50),
+              stepKg: num(1, 50),
               stepReps: { ...int(1, 10), default: PROGRESSION.stepReps },
               stepWeeks: { ...int(1, 8), default: PROGRESSION.stepWeeks },
               pctStart: { ...num(30, 100), default: PROGRESSION.pctStart },
@@ -97,7 +97,7 @@ const editBody = {
   oneOf: [{ required: ['weeks'] }, { required: ['fromWeek', 'stepKg'] }, { required: ['fromWeek', 'oneRepMaxKg'] }, { required: ['shift'] }],
   properties: {
     fromWeek: int(1, 128),
-    stepKg: num(1.25, 50),
+    stepKg: num(1, 50),
     oneRepMaxKg: num(1, 1000),
     shift: {
       type: 'object',
