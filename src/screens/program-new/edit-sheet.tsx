@@ -1,14 +1,17 @@
 import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import type { WeekSummary } from '@/api/programs';
-import { adjustmentOf, ExerciseSteppers, lowestReps } from '@/components/program/exercise-steppers';
+import { Icon } from '@/components/icons/icon';
+import { adjustmentOf, ExerciseSteppers } from '@/components/program/exercise-steppers';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet } from '@/components/ui/sheet';
-import type { DraftEdit } from '@/domain/planner';
-import { prescription } from '@/domain/program';
+import type { DraftEdit, WeekWarning } from '@/domain/planner';
+import { lowestReps, moveReps, prescription } from '@/domain/program';
+import { borderWidth, createStyles, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export interface EditSheetProps {
   title: string;
@@ -18,13 +21,17 @@ export interface EditSheetProps {
   /** La semana está distinta de lo que propuso DUTY. */
   edited: boolean;
   stepKg: number;
+  /** Lo que no cierra de cómo quedaría la semana. */
+  warn: (next: WeekSummary) => WeekWarning | null;
   onSave: (change: Pick<DraftEdit, 'onward' | 'kg' | 'reps' | 'sets' | 'rir'>) => void;
   onReset: (onward: boolean) => void;
   onClose: () => void;
 }
 
 /** Cambia un ejercicio en una semana, o también en las que siguen, antes de crear el programa. */
-export function EditSheet({ title, week, now, planned, edited, stepKg, onSave, onReset, onClose }: EditSheetProps) {
+export function EditSheet({ title, week, now, planned, edited, stepKg, warn, onSave, onReset, onClose }: EditSheetProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [value, setValue] = useState(() => adjustmentOf(now));
   const [scope, setScope] = useState<'week' | 'onward'>('week');
   const onward = scope === 'onward';
@@ -34,10 +41,31 @@ export function EditSheet({ title, week, now, planned, edited, stepKg, onSave, o
     ...(value.sets !== now.sets && { sets: value.sets }),
     ...(value.rir !== now.rir && value.rir != null && { rir: value.rir }),
   };
+  const warning = warn({ ...value, setReps: moveReps(now.setReps, value.reps) });
+  const fix = () => {
+    const { label: _, reps, ...rest } = warning!.fix;
+    setValue({ ...value, ...rest, ...(reps != null && { reps: reps - lowestReps(now)! }) });
+  };
   return (
     <Sheet onClose={onClose}>
       <SectionHeader title={title} subtitle={`Week ${week}. Duty planned ${prescription(planned)}${planned.rir == null ? '' : `, RIR ${planned.rir}`}.`} />
       <ExerciseSteppers exercise={now} value={value} onChange={setValue} stepKg={stepKg} withRir />
+      {warning ? (
+        <View accessibilityLiveRegion="polite" style={styles.warning}>
+          <Icon name="warning" size={22} color={colors.warning} />
+          <View style={styles.texts}>
+            <AppText variant="bodyStrong">{warning.title}</AppText>
+            <AppText variant="secondary" color="textMuted">
+              {warning.detail}
+            </AppText>
+            <Pressable accessibilityRole="button" onPress={fix} style={({ pressed }) => [styles.link, pressed && { opacity: 0.8 }]}>
+              <AppText variant="bodyStrong" color="primary">
+                {warning.fix.label}
+              </AppText>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       <SegmentedControl
         options={[
           { value: 'week', label: `Only week ${week}` },
@@ -50,8 +78,14 @@ export function EditSheet({ title, week, now, planned, edited, stepKg, onSave, o
       <AppText variant="secondary" color="textMuted" accessibilityLiveRegion="polite">
         {onward ? 'The next weeks move by the same amount.' : 'The next weeks stay as planned.'}
       </AppText>
-      <Button label="Save" disabled={!Object.keys(change).length} onPress={() => onSave({ onward, ...change })} />
+      <Button label={warning ? 'Save anyway' : 'Save'} disabled={!Object.keys(change).length} onPress={() => onSave({ onward, ...change })} />
       {edited ? <Button label="Back to what Duty planned" variant="secondary" onPress={() => onReset(onward)} /> : null}
     </Sheet>
   );
 }
+
+const useStyles = createStyles((t) => ({
+  warning: { flexDirection: 'row', gap: spacing.sm, padding: spacing.sm, paddingBottom: 0, borderRadius: radius.sm, borderWidth: borderWidth.hairline, borderColor: t.colors.warning },
+  texts: { flex: 1 },
+  link: { minHeight: minTouchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
+}));

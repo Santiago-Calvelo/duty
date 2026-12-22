@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { CycleProgression } from '@/api/programs';
 
-import { arrangeWeek, describeProgression, editedFields, planProgram, resetEdits, resizeProgram, splitEdits, suggestDay, toMesocycles, toPlanEdits, trainedOnce, type DraftEdit, type ProgramDraft } from './planner.ts';
+import { arrangeWeek, describeProgression, editedFields, maxReps, planProgram, resetEdits, resizeProgram, rulesProblem, splitEdits, suggestDay, toMesocycles, toPlanEdits, trainedOnce, weekPlaces, weekWarning, withMode, type DraftEdit, type ProgramDraft } from './planner.ts';
 
 const routine = (id: string, ...muscles: string[]) => ({ id, title: id, muscles: muscles.map((muscle) => ({ muscle, sets: 4 })) });
 const push = routine('push', 'chest', 'shoulders', 'triceps');
@@ -20,6 +20,56 @@ test('la propuesta: fuerza alterna sets y peso y termina en un pico; las otras r
   assert.deepEqual(modes(planProgram('muscle')), ['reps 5', 'reps 5', 'reps 5']);
   assert.equal(describeProgression(planProgram('strength').general, 5), '80% of 1RM in load weeks');
   assert.equal(describeProgression(planProgram('maintenance').general, 5), 'same weight and reps');
+});
+
+test('cada modo propone reglas que tienen sentido juntas', () => {
+  const muscle = planProgram('muscle').general;
+  for (const goal of ['strength', 'muscle', 'maintenance'] as const) for (const m of toMesocycles(planProgram(goal, 6))) assert.equal(rulesProblem(m.progression), null);
+  const at = (mode: CycleProgression['mode']) => withMode(muscle, mode).cycle;
+  assert.deepEqual((['reps', 'weight', 'percent'] as const).map((m) => [at(m).load.reps, at(m).deload.reps, at(m).load.setsPct]), [[1, -2, 120], [-1, 0, 100], [0, 0, 100]]);
+  // Muchas semanas de carga: por % suma menos cada semana, para que la última tenga reps posibles.
+  const long = withMode(longer(muscle, 6), 'percent');
+  assert.ok(long.cycle.load.pctStep <= 2.5 && rulesProblem(long) === null);
+  assert.equal(describeProgression({ ...muscle, cycle: { ...muscle.cycle, load: { ...muscle.cycle.load, reps: -2 } } }, 5), '−2 reps in each load week');
+});
+
+test('los límites de las reglas: qué combinaciones no se permiten', () => {
+  const muscle = planProgram('muscle').general;
+  const why = (mode: CycleProgression['mode'], kind: 'normal' | 'load' | 'deload', change: object) => {
+    const p = withMode(muscle, mode);
+    return rulesProblem({ ...p, cycle: { ...p.cycle, [kind]: { ...p.cycle[kind], ...change } } });
+  };
+  assert.equal(why('reps', 'load', { reps: -3 }), null);
+  assert.match(why('reps', 'load', { rir: 4 })!, /never easier/);
+  assert.match(why('reps', 'deload', { setsPct: 110 })!, /never harder/);
+  assert.match(why('reps', 'deload', { rir: 2 })!, /never harder/);
+  assert.match(why('reps', 'deload', { reps: 1 })!, /never adds reps/);
+  assert.match(why('weight', 'load', { reps: 1 })!, /never go up/);
+  assert.match(why('weight', 'load', { setsPct: 110 })!, /Extra sets/);
+  assert.match(why('percent', 'load', { setsPct: 110 })!, /Extra sets/);
+  assert.match(why('percent', 'load', { pct: 72.5 })!, /lighter to heavier/);
+  assert.match(why('percent', 'deload', { pct: 77.5 })!, /lighter to heavier/);
+  assert.equal(why('percent', 'load', { pct: 95, pctStep: 0 }), 'At 95% there are no reps left with RIR 1. The highest RIR that fits is 0.');
+  assert.deepEqual([maxReps(75, 3), maxReps(80, 1), maxReps(65, 4), maxReps(100, 0)], [7, 6, 12, 1]);
+});
+
+test('aviso al escribir una semana: qué no cierra y con qué se arregla', () => {
+  const places = weekPlaces(planProgram('muscle', 1)); // normal, carga x3, descarga
+  const w = (kg: number | null, min: number, sets = 4, rir = 1) => ({ kg, sets, rir, setReps: [{ min, max: min + 2 }] });
+  const weeks = [w(80, 6, 4, 3), w(80, 6), w(82.5, 5), w(85, 5), w(77.5, 6, 2, 4)];
+  const warn = (i: number, next: ReturnType<typeof w>, type = 'weight_reps', from = weeks) => weekWarning(from, places, i, next, from[i], type);
+  assert.deepEqual(warn(2, w(82.5, 8)), { title: 'More weight and more reps than week 2', detail: 'Week 2 is 4 sets, 80 kg, 6-8 reps, RIR 1.', fix: { label: 'Use 6-8 reps', reps: 6 } });
+  assert.equal(warn(2, w(82.5, 6)), null);
+  assert.equal(warn(2, w(80, 9)), null);
+  assert.equal(warn(2, w(82.5, 5, 5))!.fix.sets, 4);
+  assert.equal(warn(2, w(82.5, 5, 4, 5))!.fix.rir, 3);
+  assert.deepEqual([warn(4, w(90, 6, 2, 4))!.fix.kg, warn(4, w(77.5, 6, 5, 4))!.fix.sets, warn(4, w(77.5, 6, 2, 1))!.fix.rir], [77.5, 2, 4]);
+  assert.equal(warn(0, w(100, 12, 4, 3)), null);
+  // En asistidos, menos kilos es más carga.
+  const assisted = [w(20, 6, 4, 3), w(20, 6), w(17.5, 5), w(15, 5), w(20, 6, 2, 4)];
+  assert.equal(warn(2, w(17.5, 8), 'bodyweight_assisted_reps', assisted)!.title, 'Less help and more reps than week 2');
+  assert.equal(warn(2, w(22.5, 8), 'bodyweight_assisted_reps', assisted), null);
+  assert.equal(warn(4, w(10, 6, 2, 4), 'bodyweight_assisted_reps', assisted)!.title, 'A deload with less help than week 1');
 });
 
 test('cambiar la cantidad de mesociclos rearma la propuesta, salvo que alguno se haya tocado', () => {

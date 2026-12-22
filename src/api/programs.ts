@@ -55,6 +55,8 @@ export interface WeekType {
   setsPct: number;
   rir: number;
   pct: number;
+  /** Reps que cambian respecto a las de la rutina. En las de carga del modo `reps`, cada semana suma las suyas. */
+  reps?: number;
 }
 
 /** Cuántas semanas hay de cada tipo, en este orden, y cómo es cada una. `pctStep`: lo que suma cada semana de carga después de la primera. */
@@ -62,6 +64,8 @@ export interface Cycle {
   normal: WeekType;
   load: WeekType & { pctStep: number };
   deload: WeekType;
+  /** Complementarios en las semanas de carga: siguen como en una normal o solo suman reps. */
+  accessories?: 'same' | 'reps';
 }
 
 /** Cómo funciona un mesociclo nuevo. */
@@ -96,7 +100,8 @@ export interface NewProgram {
   objective: string;
   startDate: string;
   mesocycles: NewMesocycle[];
-  routines: { routineId: string; days: number[] }[];
+  /** `accessories`: posiciones de los complementarios; sin él, los que propone DUTY. */
+  routines: { routineId: string; days: number[]; accessories?: number[] }[];
   edits: PlanEdit[];
 }
 
@@ -151,8 +156,8 @@ export interface WeekExercise extends WeekSummary {
 /** El plan entero antes de crearlo. `mesocycle` empieza en 0. */
 export interface ProgramPreview {
   weeks: { week: number; mesocycle: number; deload: boolean; kind: WeekKind; plannedSets: number }[];
-  /** `planned`: lo que propuso DUTY, si el usuario cambió algo del ejercicio. */
-  exercises: { routineId: string; position: number; title: string; weeks: WeekSummary[]; planned: WeekSummary[] | null }[];
+  /** `routine`: lo que tiene la rutina. `planned`: lo que propuso DUTY, si el usuario cambió algo del ejercicio. */
+  exercises: { routineId: string; position: number; title: string; type: string | null; accessory: boolean; routine: WeekSummary; weeks: WeekSummary[]; planned: WeekSummary[] | null }[];
 }
 
 /** `stepKg`: salto de peso mínimo de la semana. */

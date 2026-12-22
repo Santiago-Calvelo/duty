@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { CycleProgression, ProgramPreview } from '@/api/programs';
+import type { CycleProgression, NewMesocycle, ProgramPreview } from '@/api/programs';
 import { WeekBars } from '@/components/charts/week-bars';
 import { AppText } from '@/components/ui/app-text';
 import { ListRow } from '@/components/ui/list-row';
@@ -14,6 +14,7 @@ import { formatSetReps, weekRange, weeksText } from '@/domain/program';
 import { spacing } from '@/theme';
 
 import { onceText, type WeekPlan } from './days-panel';
+import { tagsText, type Tags } from './tags-panel';
 import { WeekCounts } from './week-counts';
 import { WeekTypes } from './week-types';
 
@@ -32,6 +33,8 @@ export interface LevelsStepProps {
   onMesocycles: (count: number) => void;
   week: WeekPlan;
   onOpenDays: () => void;
+  tags: Tags;
+  onOpenTags: () => void;
   onOpenBlock: (block: number) => void;
   /** `null` mientras se calcula. */
   preview: ProgramPreview | null;
@@ -45,7 +48,7 @@ function ownText({ own }: ProgramDraft): string | null {
 }
 
 /** Paso 2: los tres niveles juntos. Vienen completos desde el objetivo. */
-export function LevelsStep({ level, onLevel, draft, onGeneral, onMesocycles, week, onOpenDays, onOpenBlock, preview }: LevelsStepProps) {
+export function LevelsStep({ level, onLevel, draft, onGeneral, onMesocycles, week, onOpenDays, tags, onOpenTags, onOpenBlock, preview }: LevelsStepProps) {
   const own = ownText(draft);
   return (
     <>
@@ -54,6 +57,7 @@ export function LevelsStep({ level, onLevel, draft, onGeneral, onMesocycles, wee
         <>
           <SectionHeader title="How each type of week works" subtitle="Already filled in. Tap a number to change it." />
           <WeekTypes value={draft.general} onChange={onGeneral} />
+          {preview ? <ListRow title="Main and accessory exercises" lines={[tagsText(preview, tags, draft.accessories ?? 'same')]} end="chevronRight" onPress={onOpenTags} /> : null}
           <ListRow title="Training days" lines={[...week.picked.map((r) => `${r.title}: ${(week.days[r.id] ?? []).map(weekday).join(', ') || 'no day'}`), onceText(week)]} icon="calendar" end="chevronRight" onPress={onOpenDays} />
         </>
       ) : null}
@@ -102,6 +106,13 @@ function Example({ draft, preview }: { draft: ProgramDraft; preview: ProgramPrev
   );
 }
 
+/** Con qué peso empieza cada mesociclo. Si se mezclan modos, los que van por % no siguen a los otros. */
+function startsText(blocks: NewMesocycle[]): string {
+  if (!blocks.some((b) => b.progression.cycle.load.weeks)) return 'Without load weeks, every mesocycle repeats the same weight.';
+  const byPercent = blocks.filter((b) => b.progression.mode === 'percent').length;
+  return `Each mesocycle starts a little heavier than the previous one started, with your first reps again.${byPercent && byPercent < blocks.length ? ' Those by % of 1RM take their weight from the percentage.' : ''}`;
+}
+
 function Macro({ draft, onMesocycles, onOpenBlock, preview }: Pick<LevelsStepProps, 'draft' | 'onMesocycles' | 'onOpenBlock' | 'preview'>) {
   const blocks = toMesocycles(draft);
   const count = blocks.length;
@@ -139,7 +150,7 @@ function Macro({ draft, onMesocycles, onOpenBlock, preview }: Pick<LevelsStepPro
       </View>
       {count > 1 ? (
         <AppText variant="secondary" color="textMuted">
-          Each mesocycle continues from the weight the previous one reached.
+          {startsText(blocks)}
         </AppText>
       ) : null}
     </>

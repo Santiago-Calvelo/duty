@@ -251,20 +251,33 @@ test('por % de 1RM: se estima desde la rutina y el del usuario vale para todas l
 
 test('un programa por tipos de semana se ve entero y se edita antes de guardarlo', async () => {
   const type = (weeks: number, setsPct: number, rir: number, pct: number) => ({ weeks, setsPct, rir, pct });
-  const cycle = { normal: type(1, 100, 3, 75), load: { ...type(2, 150, 1, 80), pctStep: 2.5 }, deload: type(1, 50, 4, 65) };
+  const cycle = { normal: type(1, 100, 3, 75), load: { ...type(2, 150, 1, 80), pctStep: 2.5, reps: 1 }, deload: { ...type(1, 50, 4, 65), reps: -2 } };
   const body = {
     ...payload(),
     mesocycles: [{ name: 'Mesocycle 1', weeks: 4, progression: { mode: 'reps', stepKg: 2.5, deloadLoadPct: 10, cycle } }],
     edits: [{ routineId: routineIds[0], position: 0, week: 2, onward: true, kg: 90 }],
   };
   const preview = (await call('POST', '/programs/preview', body)).body;
-  assert.deepEqual(preview.weeks.map((w: any) => [w.kind, w.plannedSets]), [['normal', 9], ['load', 15], ['load', 15], ['deload', 6]]);
+  assert.deepEqual(preview.weeks.map((w: any) => [w.kind, w.plannedSets]), [['normal', 9], ['load', 11], ['load', 11], ['deload', 6]]);
   const [bench, plank] = preview.exercises;
-  assert.deepEqual([bench.title, bench.weeks.map((w: any) => w.kg), bench.planned.map((w: any) => w.kg)], ['Bench Press', [80, 90, 92.5, 85], [80, 80, 82.5, 75]]);
+  assert.deepEqual([bench.title, bench.weeks.map((w: any) => w.kg), bench.planned.map((w: any) => w.kg)], ['Bench Press', [80, 90, 90, 90], [80, 80, 80, 80]]);
   assert.deepEqual([plank.title, plank.planned], ['Plank', null]);
   const created = await call('POST', '/programs', body);
   const saved = (await call('GET', `/programs/${created.body.id}/weeks/2`)).body.exercises;
   assert.deepEqual(saved.filter((e: any) => e.title === 'Bench Press').map((e: any) => [e.routine, e.kg]).sort(), [['Pull', 80], ['Push', 90]]);
+  assert.deepEqual([bench.accessory, plank.accessory], [false, true]);
+  const bySplit = { ...body, edits: [], routines: [{ ...body.routines[0], accessories: [0, 1] }, body.routines[1]] };
+  const tagged = (await call('POST', '/programs/preview', bySplit)).body.exercises[0];
+  assert.deepEqual([tagged.accessory, tagged.weeks.map((w: any) => w.repsMin)], [true, [6, 6, 6, 4]]);
+  // Cambiar el salto o el 1RM después usa la etiqueta y las reglas del programa.
+  const detail = (await call('GET', `/programs/${created.body.id}`)).body;
+  const url = `/programs/${created.body.id}/routines/${detail.routines.find((r: any) => r.title === 'Push').id}/exercises/0`;
+  assert.equal((await call('PUT', url, { fromWeek: 1, stepKg: 1.25 })).status, 200);
+  assert.deepEqual((await call('GET', url)).body.weeks.map((w: any) => [w.kg, w.repsMin]), [[80, 6], [80, 7], [80, 8], [80, 4]]);
+  // Una app anterior no manda las reps de la carga: valen las que sumaba el modo.
+  const { reps: _, ...oldLoad } = cycle.load;
+  const older = await call('POST', '/programs/preview', { ...body, edits: [], mesocycles: [{ ...body.mesocycles[0], progression: { ...body.mesocycles[0].progression, cycle: { ...cycle, load: oldLoad } } }] });
+  assert.deepEqual(older.body.exercises[0].weeks.map((w: any) => w.repsMin), [6, 7, 8, 4]);
   assert.equal((await call('POST', '/programs', { ...body, mesocycles: [{ ...body.mesocycles[0], weeks: 5 }] })).body.error, 'weeks_mismatch');
   await call('DELETE', `/programs/${created.body.id}`);
 });

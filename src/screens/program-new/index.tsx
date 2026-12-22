@@ -13,7 +13,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Sheet } from '@/components/ui/sheet';
 import { formatShortDate } from '@/domain/format';
-import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, toPlanEdits, weekPlaces, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
+import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, toPlanEdits, weekPlaces, weekWarning, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
 import { mondayOf, weekRange } from '@/domain/program';
 import { useHevyData } from '@/screens/hevy/use-hevy-data';
 import { spacing, useTheme } from '@/theme';
@@ -23,13 +23,14 @@ import { DaysPanel, type WeekPlan } from './days-panel';
 import { EditSheet } from './edit-sheet';
 import { GOALS, GoalStep, type Start } from './goal-step';
 import { LevelsStep, type Level } from './levels-step';
+import { TagsPanel, type Tags } from './tags-panel';
 import { PLAN_CHANGED, usePreview } from './use-preview';
 import { WeeksStep, type PreviewExercise } from './weeks-step';
 
 const TITLES = ['New program', 'Your program', 'Every week'];
 
-/** Lo que se abre encima del paso 2: los días, o un mesociclo con sus reglas mientras se editan. */
-type Panel = { type: 'days' } | { type: 'block'; block: number; own: CycleProgression | null };
+/** Lo que se abre encima del paso 2: los días, los ejercicios complementarios, o un mesociclo con sus reglas mientras se editan. */
+type Panel = { type: 'days' } | { type: 'tags' } | { type: 'block'; block: number; own: CycleProgression | null };
 
 /** Crear un programa en tres pasos: objetivo y rutinas, los tres niveles, y todas las semanas antes de guardar. */
 export function NewProgramScreen() {
@@ -43,6 +44,7 @@ export function NewProgramScreen() {
   const [goal, setGoal] = useState<Goal>('muscle');
   const [draft, setDraft] = useState<ProgramDraft>(() => planProgram('muscle'));
   const [week, setWeek] = useState<WeekPlan>({ picked: [], days: {}, edited: false });
+  const [tags, setTags] = useState<Tags>({});
   const [edits, setEdits] = useState<DraftEdit[]>([]);
   // Un cambio de reglas que borraría semanas editadas espera la confirmación.
   const [pending, setPending] = useState<{ lostWeeks: number[]; apply: () => void } | null>(null);
@@ -92,7 +94,7 @@ export function NewProgramScreen() {
           objective: label,
           startDate,
           mesocycles: toMesocycles(draft),
-          routines: week.picked.map((r) => ({ routineId: r.id, days: week.days[r.id] })),
+          routines: week.picked.map((r) => ({ routineId: r.id, days: week.days[r.id], accessories: tags[r.id] })),
           edits: toPlanEdits(draft, edits).filter((e) => week.picked.some((r) => r.id === e.routineId)),
         }
       : null;
@@ -119,13 +121,15 @@ export function NewProgramScreen() {
     ? { title: TITLES[step], subtitle: `Step ${step + 1} of 3` }
     : panel.type === 'days'
       ? { title: 'Training days', subtitle: 'The same every week' }
+      : panel.type === 'tags'
+        ? { title: 'Exercises', subtitle: 'Main or accessory' }
       : { title: blocks[panel.block].name, subtitle: weekRange(blocks.slice(0, panel.block).reduce((n, b) => n + b.weeks, 1), blocks[panel.block].weeks) };
 
   const problem = error ?? (step ? previewError : null);
   const missingDay = withoutDays.length ? `Choose a day for ${withoutDays.map((r) => r.title).join(', ')}.` : null;
-  const note = problem ?? (step && (!panel || panel.type === 'days') ? missingDay : null) ?? (step === 2 ? `Starts on Monday, ${formatShortDate(`${startDate}T00:00`)}. Nothing changes in Hevy until you send a week.` : null);
+  const note = problem ?? (step && (!panel || panel.type !== 'block') ? missingDay : null) ?? (step === 2 ? `Starts on Monday, ${formatShortDate(`${startDate}T00:00`)}. Nothing changes in Hevy until you send a week.` : null);
   const action = panel ? (
-    <Button key="panel" label={panel.type === 'days' ? 'Done' : 'Save'} onPress={() => (panel.type === 'days' ? setPanel(null) : saveBlock(panel))} />
+    <Button key="panel" label={panel.type === 'block' ? 'Save' : 'Done'} onPress={() => (panel.type === 'block' ? saveBlock(panel) : setPanel(null))} />
   ) : step === 0 ? (
     <Button key={0} label="Build my program" disabled={!week.picked.length} onPress={() => setStep(1)} />
   ) : step === 1 ? (
@@ -154,11 +158,12 @@ export function NewProgramScreen() {
         }
       >
         {panel?.type === 'days' ? <DaysPanel week={week} onChange={setWeek} /> : null}
+        {panel?.type === 'tags' && preview ? <TagsPanel routines={week.picked} preview={preview} tags={tags} onTags={setTags} accessories={draft.accessories ?? 'same'} onAccessories={(accessories) => setDraft({ ...draft, accessories })} /> : null}
         {panel?.type === 'block' ? <BlockPanel general={draft.general} own={panel.own} onChange={(own) => setPanel({ ...panel, own })} /> : null}
         {!panel && step === 0 ? (
           <GoalStep
             goal={goal}
-            onGoal={(next) => next !== goal && change(planProgram(next, draft.own.length), () => setGoal(next))}
+            onGoal={(next) => next !== goal && change({ ...planProgram(next, draft.own.length), accessories: draft.accessories }, () => setGoal(next))}
             hevy={hevy}
             week={week}
             onWeek={setWeek}
@@ -188,6 +193,8 @@ export function NewProgramScreen() {
               onMesocycles={(count) => change(resizeProgram(goal, draft, count))}
               week={week}
               onOpenDays={() => setPanel({ type: 'days' })}
+              tags={tags}
+              onOpenTags={() => setPanel({ type: 'tags' })}
               onOpenBlock={(block) => setPanel({ type: 'block', block, own: draft.own[block] })}
               preview={preview}
             />
@@ -209,6 +216,7 @@ export function NewProgramScreen() {
           title={editing.exercise.title}
           week={editing.index + 1}
           now={editing.exercise.weeks[editing.index]}
+          warn={(next) => weekWarning(editing.exercise.weeks, weekPlaces(draft), editing.index, next, (editing.exercise.planned ?? editing.exercise.weeks)[editing.index], editing.exercise.type)}
           planned={(editing.exercise.planned ?? editing.exercise.weeks)[editing.index]}
           edited={editedFields(editing.exercise.weeks[editing.index], editing.exercise.planned?.[editing.index]).length > 0}
           stepKg={blocks[place.block].progression.stepKg < 2.5 ? 1.25 : 2.5}

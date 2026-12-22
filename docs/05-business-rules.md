@@ -85,26 +85,45 @@ No confundir carga nula, desconocida o no aplicable (por ejemplo, ejercicios bas
 |---|---|
 | Manual | El usuario ajusta prescripciones semana a semana. |
 | Por peso (lineal) | Propone subir la carga en saltos de un valor configurado, cuando el crecimiento acumulado (2,5 % por semana) alcanza para el salto. |
-| Por reps (doble progresión) | Suma repeticiones cada semana. Tras un mínimo de semanas configurado, y si el salto de carga es realista (mismo criterio), sube la carga y las repeticiones vuelven al inicio. |
+| Por reps (doble progresión) | Suma repeticiones cada semana con el mismo peso. El mesociclo siguiente sube la carga, si el salto es realista (mismo criterio), y las repeticiones vuelven al inicio. |
 | Por % de 1RM | La carga de cada semana es un porcentaje del 1RM, que el usuario escribe o DUTY estima desde la rutina (fórmula de Epley sobre la serie con menos repeticiones; una sola estimación por ejercicio en todo el programa). Si las repeticiones de la rutina no son posibles con ese peso y el RIR de la semana, DUTY las baja; nunca las sube. Solo en ejercicios de peso y repeticiones. |
 | De volumen | Propone aumentar series según regla configurada. Sin implementar. |
 
 Los pesos que propone DUTY son múltiplos de 2,5 kg, o de 1,25 kg si el salto configurado es menor que 2,5. El peso inicial es el de la rutina y lo que escribe el usuario no se redondea.
 
-Ejemplo matemático: con saltos de 2,5 kg, 80 kg generan 80; 80; 82,5; 85; 87,5 kg en cinco semanas, y 20 kg siguen en 20 hasta la sexta. No constituye recomendación de carga ni garantía de que sea apropiada.
+Ejemplo matemático: con saltos de 2,5 kg y tres semanas de carga, 100 kg generan 100; 102,5; 105; 107,5 kg, y el mesociclo siguiente empieza en 102,5. Con 80 kg, la primera semana de carga espera: suma una rep y el salto llega en la segunda. No constituye recomendación de carga ni garantía de que sea apropiada.
 
 Un programa se arma con los tres niveles juntos. El usuario elige un objetivo y sus rutinas; DUTY completa el resto y el usuario lo revisa. Todos los números se pueden cambiar: son puntos de partida, no recomendaciones (RN-18).
 
 | Nivel | Qué se configura | Propuesta |
 |---|---|---|
-| Microciclo | Cómo es cada tipo de semana: qué sube en las de carga (reps, peso o % de 1RM) y, por tipo, series y RIR. | Normal: RIR 3 y las series de la rutina. Carga: RIR 1 y 120 % de las series. Descarga: RIR 4, 50 % de las series y 10 % menos de peso. Por % de 1RM: 75, 80 y 65 %, y cada semana de carga después de la primera suma 2,5 %. |
+| Microciclo | Cómo es cada tipo de semana: qué sube en las de carga (reps, peso o % de 1RM) y, por tipo, reps, series y RIR. | Normal: RIR 3 y las series de la rutina. Carga: RIR 1. Descarga: RIR 4 y 50 % de las series. Por reps: +1 rep y 120 % de las series en carga, −2 reps en descarga. Por peso: +2,5 kg y −1 rep en carga, 10 % menos de peso en descarga. Por % de 1RM: 75, 80 y 65 %, y cada semana de carga después de la primera suma 2,5 %. |
 | Mesociclo | Cuántas semanas hay de cada tipo, siempre en el orden normal, carga y descarga; hasta 8 en total. | 1 normal, 3 de carga y 1 de descarga. |
 | Macrociclo | Cuántos mesociclos, hasta 12. Cualquiera puede tener sus propias reglas y su propia cantidad de semanas. | 3. Músculo repite el mismo. Mantenimiento repite 4 semanas normales, con 60 % de las series, y una descarga. Fuerza va por % de 1RM y termina en un pico (2 semanas de carga desde 87,5 % y 60 % de las series); antes, alterna con mesociclos por reps. |
 
-- Una semana normal repite el peso y las reps alcanzados; una de carga sube; la descarga baja y no cuenta como avance. Cada mesociclo sigue desde el peso al que llegó el anterior.
+- Cada mesociclo empieza un paso más pesado que como empezó el anterior, con las reps de la rutina, también por % de 1RM. No sigue desde el peso máximo, porque con el RIR de una semana normal no saldría. Si el salto todavía no es realista, empieza con el mismo peso y una rep más. Sin semanas de carga, repite.
+
+Combinaciones que DUTY no propone:
+
+| Caso | Qué hace |
+|---|---|
+| En una semana sube el peso | Las reps quedan iguales o bajan, y no se suman series. Las series extra son solo del modo por reps. |
+| Suben las reps | El peso no se mueve en todo el mesociclo. |
+| El salto de peso es muy grande para el ejercicio | El peso espera y suben las reps. Cuando salta, las reps vuelven al inicio. |
+| Carga más fácil que una semana normal (más RIR) | No se permite. |
+| Descarga con más peso, series o reps, o con menos RIR que una normal | No se permite. |
+| El % y el RIR no permiten las reps de la rutina | Bajan las reps, no el peso. Nunca suben hasta el máximo posible. |
+| No queda ninguna repetición posible (95 % con RIR 4) | No se permite: se muestra el RIR más alto que entra. |
+| % de descarga, normal y carga desordenados | No se permite: siempre de menor a mayor. |
+| Asistidos | Progresar es quitar ayuda; la descarga la devuelve. |
+| Peso corporal sin kilos | Suben las reps en los tres modos. |
+| Por tiempo o distancia | Se mantienen; solo bajan las series en la descarga. |
+
+En las reglas, los botones se frenan en el límite y explican por qué. Al editar una semana a mano se avisa y se ofrece el arreglo, pero se puede guardar igual.
+
+- Cada ejercicio de una rutina es principal o complementario. DUTY propone complementario con 12 reps o más, y el usuario lo cambia. En las semanas de carga, los complementarios siguen como en una normal o solo suman una rep, según elija; la descarga vale para todos.
 - Antes de crear el programa se ven todas las semanas y se pueden editar peso, reps, series y RIR, en una semana o también en las siguientes. Lo editado se conserva si después cambian las reglas y sigue a su semana aunque cambie de número. Si un cambio quita una semana editada, se pregunta antes.
-- Los programas creados antes de los tipos de semana conservan su progresión.
-- En los mesociclos por % de 1RM, los ejercicios de 12 reps o más progresan por reps (supuesto de DUTY para reconocer accesorios).
+- Los programas ya creados conservan la progresión con la que se armaron.
 - El reparto en días busca que cada músculo entrene dos veces por semana y que no se repita en días seguidos. Si uno entrena una sola vez, se avisa y se sugiere un día libre.
 - Referencias: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (carga, series y frecuencia), [consenso sobre descargas](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) y [revisión sobre la puesta a punto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7552788/). La evidencia no muestra que periodizar dé siempre mejores resultados: la app no lo promete. El largo de los mesociclos, los porcentajes de series y los topes son elecciones de DUTY.
 

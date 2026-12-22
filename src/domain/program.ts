@@ -116,6 +116,13 @@ export const formatReps = (min: number | null, max: number | null) => (min == nu
 
 /** Reps de los sets de una semana: `8`, `6-8` o, si cambian de un set a otro, `10/8/6`. */
 export const formatSetReps = (sets: { min: number | null; max: number | null }[]) => [...new Set(sets.map((s) => formatReps(s.min, s.max)))].filter(Boolean).join('/');
+/** Las reps más bajas de la semana; `null` si el ejercicio no lleva reps. */
+export function lowestReps({ setReps }: Pick<WeekExercise, 'setReps'>): number | null {
+  const all = setReps.flatMap((r) => r.min ?? r.max ?? []);
+  return all.length ? Math.min(...all) : null;
+}
+/** Suma lo mismo a todos los sets, para no perder rangos ni pirámides. */
+export const moveReps = (sets: WeekExercise['setReps'], by: number) => sets.map((r) => ({ min: r.min == null ? null : r.min + by, max: r.max == null ? null : r.max + by }));
 
 // ---------- Cambios de una semana ----------
 
@@ -130,7 +137,7 @@ export function weekChange(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps' | 'pr
   const changes: string[] = [];
   const [from, to] = [formatSetReps(was.setReps), formatSetReps(e.setReps)];
   if (e.kg !== was.kg) changes.push(was.kg == null || e.kg == null ? `${e.kg ?? 0} kg` : `${was.kg} to ${e.kg} kg`);
-  else if (from !== to) {
+  if (from !== to) {
     // Se comparan los sets que están en las dos semanas.
     const by = e.setReps.slice(0, was.setReps.length).flatMap((r, i) => [(r.min ?? 0) - (was.setReps[i].min ?? 0), (r.max ?? 0) - (was.setReps[i].max ?? 0)]);
     if (!by.length || by.some((n) => n !== by[0])) changes.push(`${from || '0'} to ${to || '0'} reps`);
