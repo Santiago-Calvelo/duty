@@ -15,6 +15,7 @@ const FILE = {
   calendar: 'calendar',
   calendarToday: 'calendar-today',
   dumbbell: 'dumbbell',
+  clock: 'clock',
   play: 'play',
   check: 'check',
   checkCircle: 'check-circle',

@@ -36,6 +36,7 @@ export interface RoutineSet {
 export interface RoutineExercise {
   index: number;
   title: string;
+  thumbnailUrl: string | null;
   restSeconds: number | null;
   supersetId: number | null;
   notes: string[];

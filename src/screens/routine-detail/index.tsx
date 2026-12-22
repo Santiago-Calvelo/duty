@@ -2,60 +2,25 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { getRoutine, type RoutineDetail, type RoutineExercise, type RoutineSet } from '@/api/hevy';
+import { getRoutine, type RoutineDetail } from '@/api/hevy';
 import { UnauthorizedError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
-import { Icon } from '@/components/icons/icon';
+import { RoutineExercise } from '@/components/routine/routine-exercise';
 import { AppHeader } from '@/components/ui/app-header';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
-import { Surface } from '@/components/ui/surface';
 import { UnavailableState } from '@/components/ui/unavailable-state';
-import { formatRest } from '@/domain/format';
-import { createStyles, spacing, useTheme } from '@/theme';
+import { borderWidth, createStyles, spacing } from '@/theme';
 
-const SET_LABEL: Record<string, string> = { warmup: 'Warm-up', dropset: 'Drop set', failure: 'To failure' };
-
-const num = (n: number) => String(Math.round(n * 100) / 100);
-
-/** `Set 2 · 6–8 reps · 80 kg`; los valores ausentes no se muestran (nunca como 0). */
-function setLine(s: RoutineSet, position: number): string {
-  const parts = [`Set ${position}`];
-  if (SET_LABEL[s.type]) parts.push(SET_LABEL[s.type]);
-  if (s.repRange) parts.push(`${s.repRange.start ?? '?'}–${s.repRange.end ?? '?'} reps`);
-  else if (s.reps != null) parts.push(`${s.reps} reps`);
-  if (s.weightKg != null) parts.push(`${num(s.weightKg)} kg`);
-  if (s.durationSeconds != null) parts.push(formatRest(s.durationSeconds));
-  if (s.distanceMeters != null) parts.push(`${num(s.distanceMeters)} m`);
-  if (s.rpe != null) parts.push(`RPE ${num(s.rpe)}`);
-  return parts.join(' · ');
-}
-
-function ExerciseCard({ exercise }: { exercise: RoutineExercise }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
+function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <Surface tone="inset" style={styles.exercise}>
-      <AppText variant="section">{exercise.title}</AppText>
-      <View style={styles.meta}>
-        <Icon name="inProgress" size={16} color={colors.highlight} />
-        <AppText variant="secondary" color="textMuted">
-          {exercise.restSeconds != null ? `Rest ${formatRest(exercise.restSeconds)}` : 'No rest set'}
-          {exercise.supersetId != null ? ` · Superset ${exercise.supersetId + 1}` : ''}
-        </AppText>
-      </View>
-      {exercise.sets.map((s, i) => (
-        <AppText key={s.index} variant="body">
-          {setLine(s, i + 1)}
-        </AppText>
-      ))}
-      {exercise.notes.map((n, i) => (
-        <AppText key={i} variant="secondary" color="textMuted">
-          {n}
-        </AppText>
-      ))}
-    </Surface>
+    <View>
+      <AppText variant="secondary" color="textMuted">
+        {label}
+      </AppText>
+      <AppText variant="section">{value}</AppText>
+    </View>
   );
 }
 
@@ -85,19 +50,25 @@ export function RoutineDetailScreen({ routineId }: { routineId: string }) {
     );
   }
 
+  // RN-13: el calentamiento no cuenta como serie de trabajo.
+  const workSets = routine.exercises.flatMap((e) => e.sets).filter((s) => s.type !== 'warmup').length;
+
   return (
-    <Screen includeBottomInset header={<AppHeader variant="detail" title={routine.title} subtitle={`${routine.exercises.length} exercises · read-only from Hevy`} onBack={goBack} />}>
+    <Screen includeBottomInset header={<AppHeader variant="detail" title={routine.title} subtitle="From Hevy" onBack={goBack} />}>
+      <View style={styles.stats}>
+        <Stat label="Exercises" value={routine.exercises.length} />
+        <Stat label="Work sets" value={workSets} />
+      </View>
       <View style={styles.list}>
         {routine.exercises.map((e) => (
-          <ExerciseCard key={e.index} exercise={e} />
+          <RoutineExercise key={e.index} exercise={e} />
         ))}
       </View>
     </Screen>
   );
 }
 
-const useStyles = createStyles(() => ({
-  list: { gap: spacing.sm },
-  exercise: { gap: spacing.xs },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+const useStyles = createStyles((t) => ({
+  stats: { flexDirection: 'row', gap: spacing.xxl, paddingBottom: spacing.md, borderBottomWidth: borderWidth.hairline, borderColor: t.colors.border },
+  list: { gap: spacing.xl },
 }));

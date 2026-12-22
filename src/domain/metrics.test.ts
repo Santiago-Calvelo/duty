@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatRest, formatSignedPercent } from './format.ts';
+import { formatClock, formatRest, formatSignedPercent, setLabels } from './format.ts';
 import { niceAxisMax, nextSession, relativeChange, totalPlannedSets, weeklyVolumeChange } from './metrics.ts';
 import type { Program } from './types.ts';
 
@@ -62,8 +62,17 @@ test('niceAxisMax parte de cero y redondea hacia arriba', () => {
   assert.equal(niceAxisMax([]), 25);
 });
 
-test('formatRest: minutos, minutos con segundos y solo segundos', () => {
-  assert.equal(formatRest(240), '4m');
-  assert.equal(formatRest(90), '1m 30s');
+test('formatRest: minutos con segundos y solo segundos', () => {
+  assert.equal(formatRest(120), '2min 0s');
+  assert.equal(formatRest(90), '1min 30s');
   assert.equal(formatRest(45), '45s');
+});
+
+test('formatClock: minutos y horas', () => {
+  assert.equal(formatClock(90), '1:30');
+  assert.equal(formatClock(3605), '1:00:05');
+});
+
+test('setLabels: solo los sets normales llevan número', () => {
+  assert.deepEqual(setLabels(['warmup', 'warmup', 'normal', 'normal', 'dropset', 'failure']), ['W', 'W', '1', '2', 'D', 'F']);
 });

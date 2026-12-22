@@ -10,6 +10,7 @@ interface HevyRoutineRaw {
   exercises?: {
     index: number;
     title: string;
+    exercise_template_id?: string;
     rest_seconds?: number | null;
     superset_id?: number | null;
     pinned_notes?: { content: string }[];
@@ -76,6 +77,11 @@ export async function hevyRoutes(app: FastifyInstance) {
       : null;
     if (!row) return reply.code(404).send({ error: 'not_found' });
     const raw = row.raw as unknown as HevyRoutineRaw;
+    const templates = await prisma.exerciseTemplate.findMany({
+      where: { userId: req.userId, hevyId: { in: (raw.exercises ?? []).flatMap((e) => e.exercise_template_id ?? []) } },
+      select: { hevyId: true, raw: true },
+    });
+    const thumbnails = new Map(templates.map((t) => [t.hevyId, (t.raw as { thumbnail_url?: string | null }).thumbnail_url]));
     return {
       id: row.id,
       title: row.title,
@@ -84,6 +90,7 @@ export async function hevyRoutes(app: FastifyInstance) {
       exercises: (raw.exercises ?? []).map((e) => ({
         index: e.index,
         title: e.title,
+        thumbnailUrl: thumbnails.get(e.exercise_template_id ?? '') ?? null,
         restSeconds: e.rest_seconds ?? null,
         supersetId: e.superset_id ?? null,
         notes: (e.pinned_notes ?? []).map((n) => n.content),

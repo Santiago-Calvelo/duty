@@ -30,9 +30,24 @@ export function formatShortDate(iso: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** Descanso entre sets: 240 → `4m`, 90 → `1m 30s`, 45 → `45s`. */
+/** Descanso entre sets, como en Hevy: 120 → `2min 0s`, 45 → `45s`. */
 export function formatRest(seconds: number): string {
   const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return m === 0 ? `${s}s` : s === 0 ? `${m}m` : `${m}m ${s}s`;
+  return m === 0 ? `${seconds}s` : `${m}min ${seconds % 60}s`;
+}
+
+/** Duración de un set: 90 → `1:30`, 3600 → `1:00:00`. */
+export function formatClock(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = pad2(seconds % 60);
+  return h > 0 ? `${h}:${pad2(m)}:${s}` : `${m}:${s}`;
+}
+
+const SET_LETTER: Record<string, string> = { warmup: 'W', dropset: 'D', failure: 'F' };
+
+/** Etiqueta de cada set, como en Hevy: letra si es especial; solo los normales llevan número (`W W 1 2 3`). */
+export function setLabels(types: string[]): string[] {
+  let n = 0;
+  return types.map((t) => SET_LETTER[t] ?? String(++n));
 }

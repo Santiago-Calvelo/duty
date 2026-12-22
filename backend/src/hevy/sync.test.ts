@@ -70,7 +70,7 @@ before(async () => {
       return Response.json({
         page: 1,
         page_count: 1,
-        exercise_templates: [{ id: 'tpl-bench', title: 'Bench Press', type: 'weight_reps', primary_muscle_group: 'chest', is_custom: false }],
+        exercise_templates: [{ id: 'tpl-bench', title: 'Bench Press', type: 'weight_reps', primary_muscle_group: 'chest', is_custom: false, thumbnail_url: 'https://example.com/bench.png' }],
       });
     }
     const size = 10;
@@ -164,6 +164,7 @@ test('/routines paginado y /routines/:id con descansos y sets; todo exige sesió
 
   const detail = (await app.inject({ url: `/routines/${p1.routines[0].id}`, headers })).json();
   assert.equal(detail.exercises[0].restSeconds, 120);
+  assert.equal(detail.exercises[0].thumbnailUrl, 'https://example.com/bench.png');
   assert.deepEqual(detail.exercises[0].notes, ['Elbows tucked']);
   assert.equal(detail.exercises[0].sets[0].type, 'warmup');
   assert.deepEqual(detail.exercises[0].sets[1].repRange, { start: 6, end: 8 });
