@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#03111C",
     "android": {
+      "package": "com.duty.planner",
       "adaptiveIcon": {
         "backgroundColor": "#03111C",
         "backgroundImage": "./duty-assets/app-icon/duty-adaptive-background-432.png",
