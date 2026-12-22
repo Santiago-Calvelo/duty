@@ -158,6 +158,7 @@ test('/routines paginado y /routines/:id con descansos y sets; todo exige sesió
   assert.equal(p1.routines.length, 5);
   assert.equal(p1.pageCount, 3);
   assert.equal(p1.routines[0].exerciseCount, 1);
+  assert.equal(p1.routines[0].muscles.length, 1);
   const ids = new Set<string>();
   for (const page of [1, 2, 3]) for (const r of (await app.inject({ url: `/routines?pageSize=5&page=${page}`, headers })).json().routines) ids.add(r.id);
   assert.equal(ids.size, 11); // las páginas no se solapan

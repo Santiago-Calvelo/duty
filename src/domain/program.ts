@@ -54,6 +54,7 @@ export function toProgram(detail: ProgramDetail, today: Date): Program {
       w.sessions.map((s) => ({
         id: s.id,
         weekIndex: w.week,
+        routineId: s.routineId,
         day: s.day,
         title: s.title,
         exerciseCount: s.exerciseCount,
@@ -77,15 +78,16 @@ export function currentMesocycle(program: Program): Program {
   return { ...program, weeks: program.weeks.filter((w) => w.mesocycle === block) };
 }
 
-/** `Accumulation · Week 3 of 8`, o cuándo empieza o que terminó. */
-export function programContext(p: ProgramSummary, today: Date, formatDate: (iso: string) => string): string {
+/** `Accumulation, week 3 of 8`, contando las semanas del programa o las del mesociclo; o cuándo empieza, o que terminó. */
+export function programContext(p: ProgramSummary, today: Date, formatDate: (iso: string) => string, scope: 'program' | 'mesocycle' = 'program'): string {
   const { week } = programToday(p.startDate, today);
   const total = totalWeeks(p);
-  if (week < 1) return `${total} weeks · Starts ${formatDate(`${p.startDate}T00:00`)}`;
-  if (week > total) return `${total} weeks · Finished`;
+  if (week < 1) return `${weeksText(total)}, starts ${formatDate(`${p.startDate}T00:00`)}`;
+  if (week > total) return `${weeksText(total)}, finished`;
   let end = 0;
   const block = p.mesocycles.find((m) => week <= (end += m.weeks))!;
-  return `${block.name} · Week ${week} of ${total}`;
+  if (total === 1) return 'This week';
+  return scope === 'program' ? `${block.name}, week ${week} of ${total}` : `${block.name}, week ${week - end + block.weeks} of ${block.weeks}`;
 }
 
 /** Rutinas que no tienen en Hevy la semana actual tal como está planificada. */
@@ -117,25 +119,31 @@ export const formatSetReps = (sets: { min: number | null; max: number | null }[]
 
 // ---------- Cambios de una semana ----------
 
+export const weeksText = (n: number) => `${n} ${n === 1 ? 'week' : 'weeks'}`;
+/** `Weeks 6 to 10`, o `Week 1` si es una sola. */
+export const weekRange = (first: number, weeks: number) => (weeks > 1 ? `Weeks ${first} to ${first + weeks - 1}` : `Week ${first}`);
 const setsText = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`;
 
-/** Lo que cambia en Hevy respecto a la semana anterior: `80 → 82.5 kg`, `+1 rep`, `4 → 2 sets`. `null`: sigue igual. */
-export function weekChange(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps' | 'previous'>): string | null {
+/** Lo que cambia en Hevy respecto a la semana anterior: `80 to 82.5 kg`, `+1 rep`, `4 to 2 sets`, o dos de ellos. Vacío: sigue igual. */
+export function weekChange(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps' | 'previous'>): string[] {
   const { previous: was } = e;
-  if (e.kg !== was.kg) return was.kg == null || e.kg == null ? `${e.kg ?? 0} kg` : `${was.kg} → ${e.kg} kg`;
+  const changes: string[] = [];
   const [from, to] = [formatSetReps(was.setReps), formatSetReps(e.setReps)];
-  if (from !== to) {
-    const by = e.setReps.flatMap((r, i) => [(r.min ?? 0) - (was.setReps[i]?.min ?? 0), (r.max ?? 0) - (was.setReps[i]?.max ?? 0)]);
-    const same = e.setReps.length <= was.setReps.length && by.every((n) => n === by[0]);
-    return same ? `${by[0] > 0 ? '+' : '−'}${Math.abs(by[0])} ${Math.abs(by[0]) === 1 ? 'rep' : 'reps'}` : `${from || '0'} → ${to || '0'} reps`;
+  if (e.kg !== was.kg) changes.push(was.kg == null || e.kg == null ? `${e.kg ?? 0} kg` : `${was.kg} to ${e.kg} kg`);
+  else if (from !== to) {
+    // Se comparan los sets que están en las dos semanas.
+    const by = e.setReps.slice(0, was.setReps.length).flatMap((r, i) => [(r.min ?? 0) - (was.setReps[i].min ?? 0), (r.max ?? 0) - (was.setReps[i].max ?? 0)]);
+    if (!by.length || by.some((n) => n !== by[0])) changes.push(`${from || '0'} to ${to || '0'} reps`);
+    else if (by[0]) changes.push(`${by[0] > 0 ? '+' : '−'}${Math.abs(by[0])} ${Math.abs(by[0]) === 1 ? 'rep' : 'reps'}`);
   }
-  return e.sets === was.sets ? null : `${was.sets} → ${setsText(e.sets)}`;
+  if (e.sets !== was.sets) changes.push(`${was.sets} to ${setsText(e.sets)}`);
+  return changes;
 }
 
-/** `4 sets · 82.5 kg · 6-8 reps`, con lo que tenga el ejercicio. */
+/** `4 sets, 82.5 kg, 6-8 reps`, con lo que tenga el ejercicio. */
 export function prescription(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps'>): string {
   const reps = formatSetReps(e.setReps);
-  return [setsText(e.sets), e.kg == null ? null : `${e.kg} kg`, reps && `${reps} reps`].filter(Boolean).join(' · ');
+  return [setsText(e.sets), e.kg == null ? null : `${e.kg} kg`, reps && `${reps} reps`].filter(Boolean).join(', ');
 }
 
 /** El siguiente múltiplo de `step` hacia arriba o abajo: de 44 a 45, no a 46.5. */

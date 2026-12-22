@@ -6,7 +6,7 @@ export interface ProgramSummary {
   name: string;
   objective: string | null;
   startDate: string;
-  mesocycles: { name: string; weeks: number }[];
+  mesocycles: NewMesocycle[];
 }
 
 export interface ProgramDetail extends ProgramSummary {
@@ -23,12 +23,32 @@ export interface ProgramDetail extends ProgramSummary {
   routines: { id: string; title: string; published: { week: number; outdated: boolean } | null }[];
 }
 
-export type ProgressionMode = 'weight' | 'reps' | 'percent';
+/** `hold`: el peso no sube. */
+export type ProgressionMode = 'weight' | 'reps' | 'percent' | 'hold';
+
+export interface Progression {
+  mode: ProgressionMode;
+  stepKg: number;
+  stepReps: number;
+  stepWeeks: number;
+  pctStart: number;
+  pctEnd: number;
+  /** Modo `percent`: los accesorios progresan por reps. */
+  mainOnly: boolean;
+  /** Sets de la primera y la última semana de carga, en % de los de la rutina. */
+  setsStartPct: number;
+  setsEndPct: number;
+  rirStart: number;
+  rirEnd: number;
+  deload: boolean;
+  deloadLoadPct: number;
+  deloadSetsPct: number;
+}
 
 export interface NewMesocycle {
   name: string;
   weeks: number;
-  progression: { mode: ProgressionMode; stepKg: number; stepReps: number; stepWeeks: number; pctStart: number; pctEnd: number; rirStart: number; rirEnd: number; deload: boolean; deloadLoadPct: number; deloadSetsPct: number };
+  progression: Progression;
 }
 
 export interface NewProgram {
@@ -116,6 +136,8 @@ const exercise = (id: string, routineId: string, position: number) => `${program
 export const getPrograms = () => api<{ programs: ProgramSummary[] }>('/programs?pageSize=50').then((r) => r.programs);
 export const getProgram = (id: string) => api<ProgramDetail>(program(id));
 export const getWeekReview = (id: string, week: number) => api<WeekReview>(`${program(id)}/weeks/${week}`);
+/** Los sets de cada semana, sin crear nada. `mesocycle` empieza en 0. */
+export const previewProgram = (body: NewProgram) => send<{ weeks: { week: number; mesocycle: number; deload: boolean; plannedSets: number }[] }>('POST', '/programs/preview', body).then((r) => r.weeks);
 export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', '/programs', body);
 export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
 export const getSession = (id: string, sessionId: string) => api<SessionDetail>(`${program(id)}/sessions/${encodeURIComponent(sessionId)}`);

@@ -4,7 +4,7 @@ import { HevyDisconnected } from '../auth/hevy';
 import { requireSession } from '../auth/session';
 import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
-import { applyEdit, estimateOneRepMax, generate, plate, raises, repercent, restep, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
+import { applyEdit, estimateOneRepMax, generate, isWork, plate, raises, repercent, restep, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
@@ -13,7 +13,7 @@ const num = (minimum: number, maximum: number) => ({ type: 'number', minimum, ma
 const orNull = <T extends { type: string }>(s: T) => ({ ...s, type: [s.type, 'null'] });
 
 // Lo que no traía un programa creado antes de tener varios modos de progresión.
-const PROGRESSION = { mode: 'weight', stepReps: 1, stepWeeks: 2, pctStart: 70, pctEnd: 80 } as const;
+const PROGRESSION = { mode: 'weight', stepReps: 1, stepWeeks: 2, pctStart: 70, pctEnd: 80, mainOnly: false, setsStartPct: 100, setsEndPct: 100 } as const;
 
 const createBody = {
   type: 'object',
@@ -25,7 +25,7 @@ const createBody = {
     mesocycles: {
       type: 'array',
       minItems: 1,
-      maxItems: 8,
+      maxItems: 13,
       items: {
         type: 'object',
         required: ['name', 'weeks', 'progression'],
@@ -36,12 +36,15 @@ const createBody = {
             type: 'object',
             required: ['stepKg', 'rirStart', 'rirEnd', 'deload', 'deloadLoadPct', 'deloadSetsPct'],
             properties: {
-              mode: { type: 'string', enum: ['weight', 'reps', 'percent'], default: PROGRESSION.mode },
+              mode: { type: 'string', enum: ['weight', 'reps', 'percent', 'hold'], default: PROGRESSION.mode },
               stepKg: num(1.25, 50),
               stepReps: { ...int(1, 10), default: PROGRESSION.stepReps },
               stepWeeks: { ...int(1, 8), default: PROGRESSION.stepWeeks },
               pctStart: { ...num(30, 100), default: PROGRESSION.pctStart },
               pctEnd: { ...num(30, 100), default: PROGRESSION.pctEnd },
+              mainOnly: { type: 'boolean', default: PROGRESSION.mainOnly },
+              setsStartPct: { ...num(20, 200), default: PROGRESSION.setsStartPct },
+              setsEndPct: { ...num(20, 200), default: PROGRESSION.setsEndPct },
               rirStart: int(0, 10),
               rirEnd: int(0, 10),
               deload: { type: 'boolean' },
@@ -107,7 +110,7 @@ const summary = (p: ProgramRow & { id: string; name: string; objective: string |
   name: p.name,
   objective: p.objective,
   startDate: day(p.macrocycles[0].startDate),
-  mesocycles: p.macrocycles[0].mesocycles.map((m) => ({ name: m.phase, weeks: m.weeks })),
+  mesocycles: p.macrocycles[0].mesocycles.map((m) => ({ name: m.phase, weeks: m.weeks, progression: { ...PROGRESSION, ...(m.progression as Progression) } })),
 });
 
 const setRow = (userId: string, exerciseId: string) => (s: PlanSet, position: number) => ({
@@ -152,12 +155,11 @@ export async function programRoutes(app: FastifyInstance) {
     },
   );
 
-  app.post<{ Body: CreateBody }>('/programs', { schema: { body: createBody } }, async (req, reply) => {
-    const { userId, body } = req;
-    if (body.mesocycles.some((m) => m.progression.deload && m.weeks < 2)) return reply.code(400).send({ error: 'deload_needs_two_weeks' });
-    if (new Set(body.routines.map((r) => r.routineId)).size < body.routines.length) return reply.code(400).send({ error: 'duplicated_routine' });
+  /** Las semanas de cada rutina, o el motivo por el que no se pueden planificar. */
+  async function planOf(userId: string, body: CreateBody) {
+    if (new Set(body.routines.map((r) => r.routineId)).size < body.routines.length) return { code: 400, error: 'duplicated_routine' } as const;
     const routines = await prisma.hevyRoutine.findMany({ where: { userId, deletedAt: null, id: { in: body.routines.map((r) => r.routineId) } } });
-    if (routines.length < body.routines.length) return reply.code(409).send({ error: 'routine_missing' });
+    if (routines.length < body.routines.length) return { code: 409, error: 'routine_missing' } as const;
     const raw = new Map(routines.map((r) => [r.id, r.raw as unknown as HevyRoutineRaw]));
     const catalog = new Map(
       (
@@ -167,9 +169,30 @@ export async function programRoutes(app: FastifyInstance) {
         })
       ).map((t) => [t.hevyId, t]),
     );
-    if ([...raw.values()].some((r) => !r.exercises?.length || r.exercises.some((e) => !catalog.has(e.exercise_template_id ?? '')))) return reply.code(409).send({ error: 'routine_not_ready' });
-
+    if ([...raw.values()].some((r) => !r.exercises?.length || r.exercises.some((e) => !catalog.has(e.exercise_template_id ?? '')))) return { code: 409, error: 'routine_not_ready' } as const;
     const rules = weekRules(body.mesocycles);
+    const plans = body.routines.map((r) =>
+      raw.get(r.routineId)!.exercises!.map((e) => {
+        const template = catalog.get(e.exercise_template_id!)!;
+        return { template, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, weeks: generate(setsFromHevy(e), rules, template.type, oneRepMaxOf(template, [...raw.values()]).kg) };
+      }),
+    );
+    return { routines, rules, plans };
+  }
+
+  // Los sets de cada semana, antes de crear nada: para revisar el plan.
+  app.post<{ Body: CreateBody }>('/programs/preview', { schema: { body: createBody } }, async (req, reply) => {
+    const plan = await planOf(req.userId, req.body);
+    if ('error' in plan) return reply.code(plan.code!).send({ error: plan.error });
+    const setsIn = (i: number) => plan.plans.reduce((n, exercises, r) => n + req.body.routines[r].days.length * exercises.reduce((m, e) => m + e.weeks[i].filter(isWork).length, 0), 0);
+    return { weeks: plan.rules.map((w, i) => ({ week: w.week, mesocycle: w.block, deload: w.deload, plannedSets: setsIn(i) })) };
+  });
+
+  app.post<{ Body: CreateBody }>('/programs', { schema: { body: createBody } }, async (req, reply) => {
+    const { userId, body } = req;
+    const plan = await planOf(userId, body);
+    if ('error' in plan) return reply.code(plan.code!).send({ error: plan.error });
+    const { routines, rules, plans } = plan;
     const programId = randomUUID();
     const macrocycleId = randomUUID();
     const blocks = body.mesocycles.map((m, ordinal) => ({ id: randomUUID(), userId, macrocycleId, ordinal: ordinal + 1, phase: m.name.trim(), objective: '', weeks: m.weeks, progression: m.progression as object }));
@@ -182,15 +205,11 @@ export async function programRoutes(app: FastifyInstance) {
     const exercises: { id: string; userId: string; sessionId: string; exerciseTemplateId: string; position: number; supersetId: number | null; restSeconds: number | null }[] = [];
     const sets: ReturnType<ReturnType<typeof setRow>>[] = [];
     body.routines.forEach((r, i) => {
-      const plan = raw.get(r.routineId)!.exercises!.map((e) => {
-        const template = catalog.get(e.exercise_template_id!)!;
-        return { template, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, weeks: generate(setsFromHevy(e), rules, template.type, oneRepMaxOf(template, [...raw.values()]).kg) };
-      });
       weeks.forEach((week, w) => {
         for (const d of r.days) {
           const sessionId = randomUUID();
           sessions.push({ id: sessionId, userId, microcycleId: week.id, templateId: templates[i].id, day: d, title: templates[i].name });
-          plan.forEach((e, position) => {
+          plans[i].forEach((e, position) => {
             const exerciseId = randomUUID();
             exercises.push({ id: exerciseId, userId, sessionId, exerciseTemplateId: e.template.id, position, supersetId: e.supersetId, restSeconds: e.restSeconds });
             sets.push(...e.weeks[w].map(setRow(userId, exerciseId)));
@@ -350,10 +369,16 @@ export async function programRoutes(app: FastifyInstance) {
       include: { exerciseTemplate: { select: { id: true, hevyId: true, title: true, type: true, oneRepMaxKg: true } }, sets: { orderBy: { position: 'asc' } }, session: { select: { title: true, microcycle: { select: { weekIndex: true } } } } },
     });
     if (!rows.length) return null;
-    const routines = await prisma.routineTemplate.findMany({ where: { programId: p.id }, select: { content: true } });
-    const rules = weekRules(blocksOf(program));
+    const routines = await prisma.routineTemplate.findMany({ where: { programId: p.id }, select: { id: true, content: true } });
     const template = rows[0].exerciseTemplate;
-    return { program: summary(program), rules, byWeek: groupByWeek(rows, rules), template, oneRepMax: oneRepMaxOf(template, routines.map((r) => r.content as unknown as HevyRoutineRaw)), routine: rows[0].session.title };
+    const weeks = weekRules(blocksOf(program));
+    // Las reglas de este ejercicio en una rutina: un accesorio puede progresar distinto que los principales.
+    const rulesIn = (routineId: string, position: number) => {
+      const original = (routines.find((r) => r.id === routineId)!.content as unknown as HevyRoutineRaw).exercises![position];
+      return rulesFor(weeks, setsFromHevy(original), template.type);
+    };
+    const rules = rulesIn(p.routineId, p.position);
+    return { program: summary(program), rules, rulesIn, byWeek: groupByWeek(rows, rules), template, oneRepMax: oneRepMaxOf(template, routines.map((r) => r.content as unknown as HevyRoutineRaw)), routine: rows[0].session.title };
   }
 
   app.get<{ Params: ExerciseParams }>(EXERCISE, { schema: { params: idParams } }, async (req, reply) => {
@@ -380,24 +405,27 @@ export async function programRoutes(app: FastifyInstance) {
     if (oneRepMaxKg != null && !usesOneRepMax(template.type)) return reply.code(400).send({ error: 'no_one_rep_max' });
 
     // El 1RM es del ejercicio: vale para todas las rutinas del programa que lo tienen.
-    let groups: { id: string; sessionId: string; sets: PlanSet[] }[][][] = [found.byWeek];
+    let groups: { rules: WeekRule[]; byWeek: { id: string; sessionId: string; sets: PlanSet[] }[][] }[] = [{ rules, byWeek: found.byWeek }];
     if (oneRepMaxKg != null) {
       const rows = await prisma.plannedExercise.findMany({
         where: { exerciseTemplateId: template.id, session: { template: { programId: req.params.id } } },
         include: { sets: { orderBy: { position: 'asc' } }, session: { select: { templateId: true, microcycle: { select: { weekIndex: true } } } } },
       });
       const place = (r: (typeof rows)[number]) => `${r.session.templateId}/${r.position}`;
-      groups = [...new Set(rows.map(place))].map((key) => groupByWeek<(typeof rows)[number]>(rows.filter((r) => place(r) === key), rules));
+      groups = [...new Set(rows.map(place))].map((key) => {
+        const own = rows.filter((r) => place(r) === key);
+        return { rules: found.rulesIn(own[0].session.templateId!, own[0].position), byWeek: groupByWeek<(typeof rows)[number]>(own, rules) };
+      });
     }
-    const changed = groups.flatMap((byWeek) => {
+    const changed = groups.flatMap(({ rules: own, byWeek }) => {
       const before = byWeek.map((rows) => rows[0].sets);
       const after = edits
         ? before.map((sets, i) => edits.filter((e) => e.week === i + 1).reduce(applyEdit, sets))
         : oneRepMaxKg != null
-          ? repercent(before, rules, fromWeek!, oneRepMaxKg)
+          ? repercent(before, own, fromWeek!, oneRepMaxKg)
           : shift
-            ? shiftWeeks(before, rules, shift)
-            : restep(before, rules, fromWeek!, stepKg!, template.type);
+            ? shiftWeeks(before, own, shift)
+            : restep(before, own, fromWeek!, stepKg!, template.type);
       return after.flatMap((sets, i) => (sets === before[i] ? [] : byWeek[i].map((row) => ({ row, sets }))));
     });
     await prisma.$transaction([

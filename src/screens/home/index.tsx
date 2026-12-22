@@ -41,7 +41,7 @@ export function HomeScreen() {
           icon="layers"
           title="No program yet"
           message="Plan your Hevy routines week by week: weight, reps, RIR and deloads."
-          action={<Button label="New program" onPress={() => router.push('/programs/new')} />}
+          action={<Button label="New plan" onPress={() => router.push('/programs/new')} />}
         />
       ) : null}
       {failed && program === undefined ? (

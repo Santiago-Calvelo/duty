@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
+import { applyEdit, bodyFromPlan, estimateOneRepMax, generate, repercent, restep, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
-const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
+const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, mainOnly: false, setsStartPct: 100, setsEndPct: 100, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
 const base = [set({ setType: 'warmup', loadValue: 30 }), set(), set(), set({ loadValue: 50 }), set({ loadValue: 50 })];
 const weeks = weekRules([
@@ -40,6 +40,31 @@ test('editar una semana conserva calentamiento y back-offs', () => {
   assert.equal(out[0].repsMin, 6);
   assert.deepEqual(applyEdit(base, { week: 1, sets: 1 }).map((s) => s.loadValue), [30, 60]);
   assert.equal(summarize(applyEdit([set({ loadValue: null })], { week: 1, kg: 10 })).kg, 10);
+});
+
+const season = (over: Partial<Progression>[]) => weekRules(over.map((o) => ({ weeks: 4, progression: { ...rules, stepWeeks: 2, ...o } })));
+
+test('macrociclo de fuerza: suben los sets, después el peso, y el pico descansa con menos sets', () => {
+  const w = season([{ mode: 'reps', setsEndPct: 120 }, { mode: 'percent', mainOnly: true, pctStart: 75, pctEnd: 85 }, { mode: 'percent', mainOnly: true, pctStart: 85, pctEnd: 92, setsStartPct: 60, setsEndPct: 60 }, { mode: 'reps' }]);
+  const press = generate(Array(4).fill(set({ loadValue: 80 })), w, 'weight_reps', 101.5);
+  assert.deepEqual(press.map((s) => summarize(s).sets), [4, 4, 5, 3, 4, 4, 4, 2, 2, 2, 2, 1, 4, 4, 4, 2]);
+  // El bloque pesado parte del máximo ganado en el anterior (82,5 x 8 = 104,5), y al volver a acumular se retoma el peso de entonces.
+  assert.deepEqual(tops(press), [80, 80, 82.5, 75, 77.5, 82.5, 90, 80, 90, 92.5, 95, 85, 85, 85, 87.5, 80]);
+  assert.deepEqual(reps(press)[12], [6, 8]);
+  // Un accesorio no va por %: sigue por reps.
+  const lateral = generate(Array(3).fill(set({ loadValue: 10, repsMin: 12, repsMax: 15 })), w, 'weight_reps', 15);
+  assert.ok(tops(lateral).every((kg) => kg! <= 12.5));
+  assert.equal(rulesFor(w, [set({ repsMin: 12 })], 'weight_reps')[4].pct, null);
+  assert.equal(rulesFor(w, base, 'weight_reps')[4].pct, 75);
+});
+
+test('microciclo de descarga y mantenimiento: ni sube el peso ni quedan ejercicios sin sets', () => {
+  const [easy] = generate(base, weekRules([{ weeks: 1, progression: rules }]), 'weight_reps', null);
+  assert.deepEqual([summarize(easy).kg, summarize(easy).sets], [55, 2]);
+  const keep = generate([set({ loadValue: 100 })], weekRules([{ weeks: 8, progression: { ...rules, mode: 'hold', deload: false, setsStartPct: 60, setsEndPct: 60 } }]), 'weight_reps', null);
+  assert.deepEqual([...new Set(tops(keep))], [100]);
+  assert.ok(keep.every((s) => summarize(s).sets === 1));
+  assert.deepEqual(restep([easy], weekRules([{ weeks: 1, progression: rules }]), 1, 2.5, 'weight_reps'), [easy]);
 });
 
 test('ajuste rápido: una semana o todas las que siguen, sin perder pirámides ni descargas', () => {

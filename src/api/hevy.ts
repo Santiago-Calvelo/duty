@@ -12,6 +12,8 @@ export interface RoutineSummary {
   id: string;
   title: string;
   exerciseCount: number;
+  /** Sets de trabajo por músculo principal. */
+  muscles: { muscle: string; sets: number }[];
 }
 
 export interface RoutinesPage {

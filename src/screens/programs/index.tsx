@@ -18,7 +18,7 @@ export function ProgramsScreen() {
   const { data: programs, failed } = useApiData(getPrograms);
   const today = new Date();
   const active = programs && pickActive(programs, today);
-  const create = <Button label="New program" onPress={() => router.push('/programs/new')} />;
+  const create = <Button label="New plan" onPress={() => router.push('/programs/new')} />;
 
   return (
     <Screen>

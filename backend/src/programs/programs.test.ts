@@ -108,6 +108,9 @@ const publish = (week: number, overwrite?: string[]) => call('POST', `/programs/
 const statuses = (r: { body: { results: { title: string; status: string }[] } }) => Object.fromEntries(r.body.results.map((x) => [x.title, x.status]));
 
 test('crea el programa y planifica todas las semanas', async () => {
+  const preview = await call('POST', '/programs/preview', payload());
+  assert.deepEqual(preview.body.weeks.map((w: any) => [w.mesocycle, w.deload, w.plannedSets]), [[0, false, 9], [0, false, 9], [0, false, 9], [0, true, 6], [1, false, 9], [1, false, 9]]);
+  assert.equal(await prisma.program.count({ where: { userId } }), 0); // no crea nada
   const created = await call('POST', '/programs', payload());
   assert.equal(created.status, 201);
   id = created.body.id;
@@ -131,7 +134,6 @@ test('crea el programa y planifica todas las semanas', async () => {
 test('rechaza entradas inválidas y rutinas ajenas', async () => {
   const p = payload();
   assert.equal((await call('POST', '/programs', { ...p, name: '  ' })).status, 400);
-  assert.equal((await call('POST', '/programs', { ...p, mesocycles: [{ name: 'A', weeks: 1, progression }] })).body.error, 'deload_needs_two_weeks');
   assert.equal((await call('POST', '/programs', { ...p, routines: [p.routines[0], p.routines[0]] })).body.error, 'duplicated_routine');
   const other = await prisma.user.create({ data: { hevyUserId: `${HEVY_USER}-other`, username: 'other' } });
   const theirs = { authorization: `Bearer ${app.jwt.sign({ sub: other.id, typ: 'session' })}` };

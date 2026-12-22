@@ -9,11 +9,13 @@ export interface IconButtonProps {
   /** Obligatoria: el botón no tiene texto visible. */
   accessibilityLabel: string;
   onPress?: () => void;
+  onLongPress?: () => void;
+  onPressOut?: () => void;
   disabled?: boolean;
 }
 
 /** Botón circular de 48 dp con icono. Estados: default, pressed, focused, disabled. */
-export function IconButton({ icon, accessibilityLabel, onPress, disabled = false }: IconButtonProps) {
+export function IconButton({ icon, accessibilityLabel, onPress, onLongPress, onPressOut, disabled = false }: IconButtonProps) {
   const [focused, setFocused] = useState(false);
   const styles = useStyles();
   const { colors } = useTheme();
@@ -24,6 +26,8 @@ export function IconButton({ icon, accessibilityLabel, onPress, disabled = false
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      onLongPress={onLongPress}
+      onPressOut={onPressOut}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       hitSlop={4}

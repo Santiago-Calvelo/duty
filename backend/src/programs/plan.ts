@@ -2,8 +2,8 @@ import type { HevyRoutineRaw } from '../hevy/routes';
 
 /** Reglas de un mesociclo: generan una propuesta que el usuario ajusta semana a semana (RN-28, RN-31). */
 export interface Progression {
-  /** Qué sube: el peso cada semana; las reps y cada `stepWeeks` semanas el peso; o el % del 1RM. */
-  mode: 'weight' | 'reps' | 'percent';
+  /** Qué sube: el peso cada semana; las reps y cada `stepWeeks` semanas el peso; el % del 1RM; o nada (`hold`). */
+  mode: 'weight' | 'reps' | 'percent' | 'hold';
   /** Salto de peso, en kilos, cada vez que sube. */
   stepKg: number;
   /** Modo `reps`: reps que se suman por semana y semanas mínimas con cada peso; al subirlo, vuelven al inicio. */
@@ -14,6 +14,11 @@ export interface Progression {
   pctEnd: number;
   rirStart: number;
   rirEnd: number;
+  /** Modo `percent`: solo los ejercicios principales van por %; los accesorios, por reps. */
+  mainOnly: boolean;
+  /** Sets de la primera y la última semana de carga, en % de los de la rutina. */
+  setsStartPct: number;
+  setsEndPct: number;
   /** La última semana del bloque es de descarga. */
   deload: boolean;
   /** Reducción en la descarga, en porcentaje (RN-35). */
@@ -43,6 +48,8 @@ export interface WeekRule {
   block: number;
   deload: boolean;
   rir: number;
+  /** Sets de la semana, en % de los de la rutina (en la descarga, antes de descargar). */
+  setsPct: number;
   /** El peso puede subir esta semana, sin esperar a cumplir `stepWeeks`. */
   raise: boolean;
   /** % del 1RM; `null` si la semana no va por porcentaje. */
@@ -67,6 +74,16 @@ export const setsFromHevy = (e: RawExercise): PlanSet[] =>
     customMetric: s.custom_metric ?? null,
   }));
 
+/** ¿Es un accesorio? Con 12 reps o más en la rutina, o sin 1RM, un % alto no tiene sentido. Supuesto de DUTY. */
+const ACCESSORY_REPS = 12;
+const isAccessory = (base: PlanSet[], exerciseType: string | null) => !usesOneRepMax(exerciseType) || !base.some((s) => isWork(s) && s.repsMin && s.repsMin < ACCESSORY_REPS);
+
+/** Las reglas de un ejercicio: con `mainOnly`, los accesorios progresan por reps mientras los principales van por %. */
+export function rulesFor(weeks: WeekRule[], base: PlanSet[], exerciseType: string | null): WeekRule[] {
+  if (!isAccessory(base, exerciseType)) return weeks;
+  return weeks.map((w, i) => (w.rules.mode === 'percent' && w.rules.mainOnly ? { ...w, pct: null, raise: i > 0 && !w.deload && weeks[i - 1].block !== w.block, rules: { ...w.rules, mode: 'reps' } } : w));
+}
+
 /** Todas las semanas del programa; el RIR va de `rirStart` a `rirEnd` a lo largo de las semanas de carga. */
 export function weekRules(blocks: Block[]): WeekRule[] {
   const out: WeekRule[] = [];
@@ -80,6 +97,7 @@ export function weekRules(blocks: Block[]): WeekRule[] {
         block,
         deload,
         rir: Math.round(between(rules.rirStart, rules.rirEnd)),
+        setsPct: deload ? rules.setsEndPct : between(rules.setsStartPct, rules.setsEndPct),
         raise: out.length > 0 && !deload && (rules.mode === 'weight' || (rules.mode === 'reps' && i === 0)),
         pct: rules.mode === 'percent' && !deload ? round(between(rules.pctStart, rules.pctEnd), 0.5) : null,
         rules,
@@ -131,43 +149,56 @@ function fitReps(s: PlanSet, oneRepMax: number, rir: number): PlanSet {
   return { ...s, repsMin: s.repsMin && Math.min(s.repsMin, most), repsMax: s.repsMax && Math.min(s.repsMax, most) };
 }
 
+/** Con `count` sets de trabajo: sobran los últimos, o se repite el último. */
+const resize = (sets: PlanSet[], count: number) => (sets.filter(isWork).length === count ? sets : applyEdit(sets, { week: 0, sets: count }));
+
 /** Propuesta de sets de un ejercicio para cada semana, a partir de los de la rutina de Hevy. */
 export function generate(base: PlanSet[], weeks: WeekRule[], exerciseType: string | null, oneRepMax: number | null): PlanSet[][] {
   const dir = direction(exerciseType);
   const loaded = topLoad(base) != null;
   let current = base; // con las reps de la rutina, o las que permite el % del 1RM
+  const workSets = base.filter(isWork).length;
+  let volume: PlanSet[] | null = null; // último peso fuera de los bloques por %
+  let heavy = false; // la última semana de carga fue por %
+  let pending = 0; // kilos que ese peso podría haber subido durante un bloque por %
   let extra = 0; // reps ganadas desde la última subida de peso
   let held = 0; // semanas de carga con este peso
   let credit = 0; // kilos que el peso ya podría haber subido
-  return weeks.map(({ deload, rir, raise, pct, rules }, i) => {
+  return rulesFor(weeks, base, exerciseType).map(({ deload, rir, setsPct, raise, pct, rules }, i) => {
     if (!deload) {
       held++;
       if (pct != null && oneRepMax != null) {
         // Por porcentaje, las reps parten siempre de las de la rutina: una semana más liviana las recupera.
-        current = shiftTo(current, percentOf(oneRepMax, pct, rules), plate(rules)).map((s, n) => fitReps({ ...s, repsMin: base[n].repsMin, repsMax: base[n].repsMax }, oneRepMax, rir));
+        // El máximo crece con lo ganado en los bloques anteriores: si no, el bloque pesado empezaría más liviano que el previo.
+        const max = Math.max(oneRepMax, (volume && estimateOneRepMax(volume, exerciseType)) ?? 0);
+        current = shiftTo(current, percentOf(max, pct, rules), plate(rules)).map((s, n) => fitReps({ ...s, repsMin: base[n].repsMin, repsMax: base[n].repsMax }, max, rir));
+        pending += (topLoad(volume ?? base) ?? 0) * WEEKLY_GROWTH;
+        heavy = true;
         [extra, held, credit] = [0, 1, 0];
       } else if (i > 0 && pct == null) {
+        // Al volver a un bloque por reps, se retoman el peso y las reps de antes del bloque por %.
+        if (heavy && rules.mode === 'reps') [current, credit] = [volume ?? base, pending];
         // El primer peso es el de la rutina; cada bloque sigue desde la última semana de carga del anterior.
         const top = topLoad(current) ?? 0;
         const jump = jumped(top, rules, dir) - top;
         credit += top * WEEKLY_GROWTH;
         // Si el peso anotado no es toda la carga (asistidos, lastre), no hay con qué comparar el salto.
-        if (loaded && (raise || held > rules.stepWeeks) && (credit >= jump || !usesOneRepMax(exerciseType))) {
+        if (loaded && rules.mode !== 'hold' && (raise || held > rules.stepWeeks) && (credit >= jump || !usesOneRepMax(exerciseType))) {
           current = current.map((s) => (isWork(s) && s.loadValue != null ? { ...s, loadValue: jumped(s.loadValue, rules, dir) } : s));
           [extra, held, credit] = [0, 1, Math.max(0, credit - jump)];
         } else if (rules.mode === 'reps') extra += rules.stepReps;
       }
+      if (pct == null || oneRepMax == null) [volume, pending, heavy] = [current, 0, false];
     }
     const added = deload && loaded ? 0 : extra;
     const withReps = (s: PlanSet) => (isWork(s) && added ? { ...s, repsMin: s.repsMin && s.repsMin + added, repsMax: s.repsMax && s.repsMax + added } : s);
     const withRir = (s: PlanSet) => ({ ...withReps(s), rir: s.setType === 'normal' && s.durationSeconds == null && s.distanceMeters == null ? rir : null });
+    const count = Math.max(1, Math.round((workSets * setsPct) / 100));
     if (deload) {
-      let left = Math.ceil(base.filter(isWork).length * (1 - rules.deloadSetsPct / 100));
-      return current
-        .filter((s) => !isWork(s) || left-- > 0)
+      return resize(current, Math.max(1, Math.ceil(count * (1 - rules.deloadSetsPct / 100))))
         .map((s) => withRir(isWork(s) && s.loadValue != null ? { ...s, loadValue: deloaded(s.loadValue, rules, dir) } : s));
     }
-    return current.map(withRir);
+    return (workSets ? resize(current, count) : current).map(withRir);
   });
 }
 
@@ -194,8 +225,8 @@ export function raises(sets: PlanSet[][], weeks: WeekRule[]): boolean[] {
 export function restep(sets: PlanSet[][], weeks: WeekRule[], fromWeek: number, stepKg: number, exerciseType: string | null): PlanSet[][] {
   const dir = direction(exerciseType);
   const up = raises(sets, weeks);
-  // Los pesos parten de la última semana de carga hasta `fromWeek` (la semana 1 nunca es de descarga).
-  const start = weeks.findLastIndex((w) => w.week <= fromWeek && !w.deload);
+  // Los pesos parten de la última semana de carga hasta `fromWeek`.
+  const start = Math.max(0, weeks.findLastIndex((w) => w.week <= fromWeek && !w.deload));
   let loads = workLoads(sets[start]);
   let credit = 0;
   return sets.map((week, i) => {

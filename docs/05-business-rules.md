@@ -93,7 +93,17 @@ Los pesos que propone DUTY son múltiplos de 2,5 kg, o de 1,25 kg si el salto co
 
 Ejemplo matemático: con saltos de 2,5 kg, 80 kg generan 80; 80; 82,5; 85; 87,5 kg en cinco semanas, y 20 kg siguen en 20 hasta la sexta. No constituye recomendación de carga ni garantía de que sea apropiada.
 
-Al crear un programa, el usuario elige días, objetivo y semanas. El objetivo fija el método y propone los demás números, que se pueden cambiar: ganar músculo usa reps; fuerza, % de 1RM (75 a 85 %); simple, peso. Son puntos de partida, no recomendaciones.
+Al crear un plan, el usuario elige qué planifica, con qué objetivo y cuánto dura; DUTY propone el resto y el usuario lo revisa antes de crearlo. Todos los números se pueden cambiar: son puntos de partida, no recomendaciones (RN-18).
+
+| Ciclo | Duración | Propuesta |
+|---|---|---|
+| Microciclo | 1 semana | Las rutinas como están, con RIR 1 (exigente) o 2 (normal); o descarga: mitad de series y 10 % menos de peso. |
+| Mesociclo | 4 a 8 semanas | Un objetivo, algo más exigente cada semana (RIR 3 a 1) y descarga al final. Fuerza: 75 a 85 % de 1RM. Músculo: más reps y del 100 al 120 % de las series. Mantenimiento: mismo peso y 60 % de las series. |
+| Macrociclo | 10 a 52 semanas | Mesociclos en orden. Fuerza: acumulación (más series) y fuerza (más peso), repetidas cada 12 semanas o menos, y un pico final de 3 o 4 semanas (85 a 92 % de 1RM, 60 % de las series). Músculo: bloques de hasta 6 semanas; desde el segundo, del 110 al 130 % de las series. Mantenimiento: el mismo bloque repetido. |
+
+- En los bloques por % de 1RM, los ejercicios de 12 reps o más progresan por reps (supuesto de DUTY para reconocer accesorios).
+- El reparto en días busca que cada músculo entrene dos veces por semana y que no se repita en días seguidos. Si uno entrena una sola vez, se avisa y se sugiere un día libre.
+- Referencias: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (carga, series y frecuencia), [consenso sobre descargas](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) y [revisión sobre la puesta a punto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7552788/). La evidencia no muestra que periodizar dé siempre mejores resultados: la app no lo promete. El largo de los bloques, el 60 % de las series y los topes son elecciones de DUTY.
 
 Cada semana se muestra lo que cambia en Hevy respecto a la anterior (en la primera, respecto a la rutina original). Un ajuste rápido suma la misma diferencia a esa semana o también a las siguientes; las descargas conservan sus series.
 

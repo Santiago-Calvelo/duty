@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { formatClock, formatKg, formatMuscle, formatRest, formatSignedPercent, setLabels } from './format.ts';
-import { niceAxisMax, nextSession, relativeChange, totalPlannedSets, weeklyLoadChange, weeklyVolumeChange } from './metrics.ts';
+import { niceAxisMax, nextSession, relativeChange, weeklyVolumeChange } from './metrics.ts';
+import { planMesocycle } from './planner.ts';
 import type { Program } from './types.ts';
 
 const program: Program = {
@@ -10,7 +11,7 @@ const program: Program = {
   name: 'P',
   objective: null,
   startDate: '2026-12-07',
-  mesocycles: [{ name: 'Accumulation', weeks: 5 }],
+  mesocycles: planMesocycle('muscle', 5),
   currentWeek: 3,
   phase: 'active',
   routines: [],
@@ -26,9 +27,9 @@ const program: Program = {
     actualSets: null,
   })),
   sessions: [
-    { id: 'a', weekIndex: 3, day: 1, title: 'A', status: 'past', isToday: false, exerciseCount: 6 },
-    { id: 'b', weekIndex: 3, day: 3, title: 'C', status: 'planned', isToday: true, exerciseCount: 6 },
-    { id: 'c', weekIndex: 3, day: 2, title: 'B', status: 'planned', isToday: false, exerciseCount: 6 },
+    { id: 'a', weekIndex: 3, routineId: 'r', day: 1, title: 'A', status: 'past', isToday: false, exerciseCount: 6 },
+    { id: 'b', weekIndex: 3, routineId: 'r', day: 3, title: 'C', status: 'planned', isToday: true, exerciseCount: 6 },
+    { id: 'c', weekIndex: 3, routineId: 'r', day: 2, title: 'B', status: 'planned', isToday: false, exerciseCount: 6 },
   ],
 };
 
@@ -48,21 +49,10 @@ test('la semana 1 no tiene variación (sin semana previa)', () => {
   assert.equal(weeklyVolumeChange(program, 1), null);
 });
 
-test('weeklyLoadChange compara kilos aunque las series no cambien', () => {
-  const loads = { ...program, weeks: [1000, 1050, 0].map((tonnageKg, i) => ({ ...program.weeks[i], plannedSets: 14, tonnageKg })) };
-  assert.equal(weeklyLoadChange(loads, 1), null);
-  assert.equal(weeklyLoadChange(loads, 2), 0.05);
-  assert.equal(weeklyLoadChange(program, 2), null); // sin kilos no hay base
-});
-
 test('formatSignedPercent maneja negativos, cero y null', () => {
   assert.equal(formatSignedPercent(-0.25), '−25.0%');
   assert.equal(formatSignedPercent(0), '0.0%');
   assert.equal(formatSignedPercent(null), null);
-});
-
-test('totalPlannedSets suma las series planificadas', () => {
-  assert.equal(totalPlannedSets(program), 384);
 });
 
 test('nextSession prioriza la sesión de hoy', () => {

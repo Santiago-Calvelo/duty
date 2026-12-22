@@ -1,5 +1,7 @@
 /** Modelo de un programa para la UI: lo que envía el backend más lo que depende de la fecha de hoy (`toProgram`). */
 
+import type { ProgramSummary } from '@/api/programs';
+
 /** `past`: su día ya pasó. Duty no importa el historial de Hevy, así que no afirma que se completó. */
 export type SessionStatus = 'past' | 'planned';
 export type WeekStatus = 'completed' | 'in-progress' | 'planned';
@@ -27,6 +29,7 @@ export interface TrainingSession {
   id: string;
   /** Semana del programa a la que pertenece (desde 1). */
   weekIndex: number;
+  routineId: string;
   /** Día de la semana, de 1 (lunes) a 7. */
   day: number;
   title: string;
@@ -50,7 +53,7 @@ export interface Program {
   objective: string | null;
   /** Lunes de la primera semana, `YYYY-MM-DD`. */
   startDate: string;
-  mesocycles: { name: string; weeks: number }[];
+  mesocycles: ProgramSummary['mesocycles'];
   /** Semana actual (desde 1); la primera si aún no empezó y la última si ya terminó. */
   currentWeek: number;
   phase: 'upcoming' | 'active' | 'finished';
@@ -59,4 +62,4 @@ export interface Program {
   routines: ProgramRoutine[];
 }
 
-export type ProgramSection = 'overview' | 'weeks' | 'sessions';
+export type ProgramSection = 'week' | 'mesocycle' | 'macrocycle';

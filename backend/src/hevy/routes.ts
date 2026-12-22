@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
 import { requireSession } from '../auth/session';
+import { setsByMuscle } from '../programs/plan';
 import { startSync, syncState } from './sync';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,17 +50,25 @@ export async function hevyRoutes(app: FastifyInstance) {
         take: pageSize,
       }),
     ]);
+    // Sets de trabajo por músculo principal: con eso la app reparte las rutinas en la semana.
+    const exercises = rows.map((r) => (r.raw as unknown as HevyRoutineRaw).exercises ?? []);
+    const templates = await prisma.exerciseTemplate.findMany({
+      where: { userId: req.userId, hevyId: { in: exercises.flat().flatMap((e) => e.exercise_template_id ?? []) } },
+      select: { hevyId: true, primaryMuscleGroup: true },
+    });
+    const muscleOf = new Map(templates.map((t) => [t.hevyId, t.primaryMuscleGroup]));
     return {
       page,
       pageSize,
       pageCount: Math.max(1, Math.ceil(total / pageSize)),
       total,
-      routines: rows.map((r) => ({
+      routines: rows.map((r, i) => ({
         id: r.id,
         title: r.title,
         folderId: r.folderId,
         updatedAt: r.hevyUpdatedAt,
-        exerciseCount: (r.raw as unknown as HevyRoutineRaw).exercises?.length ?? 0,
+        exerciseCount: exercises[i].length,
+        muscles: setsByMuscle(exercises[i].map((e) => ({ muscle: muscleOf.get(e.exercise_template_id ?? '') ?? null, sets: (e.sets ?? []).map((s) => ({ setType: s.type })) }))),
       })),
     };
   });

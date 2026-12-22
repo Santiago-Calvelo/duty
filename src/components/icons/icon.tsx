@@ -25,6 +25,11 @@ const FILE = {
   arrowDown: 'trend-down',
   info: 'info',
   profile: 'profile',
+  chevronDown: 'chevron-down',
+  edit: 'edit',
+  volume: 'volume',
+  sync: 'sync',
+  warning: 'warning',
 } as const satisfies Record<string, string>;
 
 /** Iconos que el kit no incluye; mismo estilo que el kit. */

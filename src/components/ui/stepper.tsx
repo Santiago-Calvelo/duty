@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { spacing } from '@/theme';
@@ -15,8 +16,31 @@ export interface StepperProps {
   onIncrease?: () => void;
 }
 
+/** Mantener apretado repite el cambio hasta soltar o llegar al límite. */
+function useRepeat(action: (() => void) | undefined) {
+  const latest = useRef(action);
+  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+  const stop = () => clearInterval(timer.current);
+  useEffect(() => {
+    latest.current = action;
+    if (!action) stop();
+  }, [action]);
+  useEffect(() => stop, []);
+  return {
+    disabled: !action,
+    onPress: action,
+    onLongPress: () => {
+      stop();
+      timer.current = setInterval(() => latest.current?.(), 90);
+    },
+    onPressOut: stop,
+  };
+}
+
 /** Un dato que se ajusta con dos botones, sin teclado. */
 export function Stepper({ label, hint, value, onDecrease, onIncrease }: StepperProps) {
+  const less = useRepeat(onDecrease);
+  const more = useRepeat(onIncrease);
   return (
     <View style={styles.row}>
       <View style={styles.texts}>
@@ -27,11 +51,11 @@ export function Stepper({ label, hint, value, onDecrease, onIncrease }: StepperP
           </AppText>
         ) : null}
       </View>
-      <IconButton icon="minus" accessibilityLabel={`Less, ${label}`} disabled={!onDecrease} onPress={onDecrease} />
+      <IconButton icon="minus" accessibilityLabel={`Less, ${label}`} {...less} />
       <AppText variant="bodyStrong" accessibilityLabel={`${label}: ${value}`} accessibilityLiveRegion="polite" style={styles.value}>
         {value}
       </AppText>
-      <IconButton icon="plus" accessibilityLabel={`More, ${label}`} disabled={!onIncrease} onPress={onIncrease} />
+      <IconButton icon="plus" accessibilityLabel={`More, ${label}`} {...more} />
     </View>
   );
 }
