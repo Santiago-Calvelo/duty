@@ -56,6 +56,7 @@ Los tests del backend usan una base aparte (`duty_test`, en el mismo Postgres), 
 | [05 — Reglas de negocio](docs/05-business-rules.md) | Reglas de planificación, periodización, sincronización y seguimiento |
 | [06 — Validaciones](docs/06-hevy-validation.md) | Pruebas y decisiones abiertas sobre Hevy |
 | [07 — Esquema de base de datos](docs/07-database-schema.md) | Tablas, decisiones y alcance por fase |
+| [08 — Despliegue](docs/08-deploy.md) | Backend en la VPS y APK de prueba |
 | [Frontend mobile v1](docs/frontend-mobile-v1.md) | Decisiones de interfaz, desviaciones y limitaciones |
 
 Convenciones: *Documentado* = en fuente oficial de Hevy, no necesariamente probado; *Pendiente* = requiere ensayo o confirmación; *Propuesto* = decisión funcional revisable. Los documentos de producto no son un contrato de datos definitivo. Reglas de trabajo para agentes de IA: [AGENTS.md](AGENTS.md).

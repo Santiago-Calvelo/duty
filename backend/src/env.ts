@@ -6,6 +6,8 @@ function required(name: string): string {
 
 export const env = {
   port: Number(process.env.PORT ?? 3011),
+  // En Docker (VPS) es 0.0.0.0, para que se llegue a la API desde fuera del contenedor.
+  host: process.env.HOST ?? '127.0.0.1',
   publicUrl: required('PUBLIC_URL'),
   appRedirectUrl: process.env.APP_REDIRECT_URL ?? 'duty://auth',
   // Destino del login iniciado desde la versión web (un deep link no se puede seguir en el navegador).

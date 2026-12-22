@@ -1,0 +1,37 @@
+# Producción (VPS): base y API. Pasos en docs/08-deploy.md. Los valores salen de backend/.env.
+name: duty
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: duty
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: duty
+    # Sin `ports`: solo la API llega a la base.
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U duty"]
+      interval: 2s
+      retries: 15
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      DATABASE_URL: postgresql://duty:${POSTGRES_PASSWORD:?}@db:5432/duty
+      HEVY_CLIENT_ID: ${HEVY_CLIENT_ID:?}
+      HEVY_CLIENT_SECRET: ${HEVY_CLIENT_SECRET:?}
+      TOKEN_ENC_KEY: ${TOKEN_ENC_KEY:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+    # Solo local: Nginx recibe el dominio con https y reenvía a este puerto.
+    ports:
+      - "127.0.0.1:3010:3011"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  db:
