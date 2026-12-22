@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '@/components/brand/ambient-background';
 import { DutyLogo } from '@/components/brand/duty-logo';
-import { SeaFloor } from '@/components/brand/sea-floor';
+import { FLOOR, SeaFloor } from '@/components/brand/sea-floor';
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -49,6 +49,7 @@ export function LoginScreen() {
         photo={pickImage(surface ? oceanHomeRaysSurface : oceanHomeRays, width)}
         scrollY={scrollY}
         overlay={surface ? pickImage(oceanHomeDepthSurface, width) : undefined}
+        maxHeight={surface ? undefined : height * (1 - FLOOR)}
       />
       {/* Suelo marino solo en Abyss; en Surface el agua clara ya ocupa el fondo. */}
       {surface ? null : <SeaFloor />}

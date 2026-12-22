@@ -29,6 +29,8 @@ export interface AmbientBackgroundProps {
   scrollY: Animated.Value;
   /** Segunda foto 9:16 a pantalla completa, fija, que se fusiona con la banda a `OVERLAY_OPACITY` (Surface). */
   overlay?: ImageSourcePropType;
+  /** Alto máximo de la banda: la foto se apaga del todo ahí. Para pantallas con otra capa opaca debajo. */
+  maxHeight?: number;
 }
 
 /**
@@ -37,12 +39,13 @@ export interface AmbientBackgroundProps {
  * al terminar opaca no hay corte con el fondo de la pantalla. En Surface, `overlay` añade encima el
  * fondo de profundidad al 45 %, igual en todas las pantallas.
  */
-export function AmbientBackground({ photo, scrollY, overlay }: AmbientBackgroundProps) {
+export function AmbientBackground({ photo, scrollY, overlay, maxHeight = Infinity }: AmbientBackgroundProps) {
   const { width, height: windowHeight } = useWindowDimensions();
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   const fadeId = `ambient-fade-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const height = Math.round(width * (2 / 3));
+  const photoHeight = Math.round(width * (2 / 3));
+  const height = Math.min(photoHeight, Math.round(maxHeight));
   const translateY = scrollY.interpolate({
     inputRange: [0, 1000],
     outputRange: [0, reduceMotion ? 0 : -1000 * PARALLAX],
@@ -53,7 +56,7 @@ export function AmbientBackground({ photo, scrollY, overlay }: AmbientBackground
     <View style={[styles.root, { backgroundColor: colors.ambientBase }]} pointerEvents="none" aria-hidden>
       <Animated.View style={[styles.layer, { height, transform: [{ translateY }] }]}>
         {/* width/height explícitos: en web, sin ellos Image toma el tamaño intrínseco del bitmap. */}
-        <Image source={photo} style={{ width, height }} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <Image source={photo} style={{ width, height: photoHeight }} resizeMode="cover" accessibilityIgnoresInvertColors />
         <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
           <Defs>
             <LinearGradient id={fadeId} x1="0%" y1="0%" x2="0%" y2="100%">
@@ -74,5 +77,5 @@ export function AmbientBackground({ photo, scrollY, overlay }: AmbientBackground
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.flatten(StyleSheet.absoluteFill), overflow: 'hidden' },
-  layer: { position: 'absolute', top: 0, left: 0, right: 0 },
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
 });

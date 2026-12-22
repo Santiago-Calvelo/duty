@@ -6,7 +6,7 @@ import { oceanHeader, pickImage } from '@/media/images';
 import { useTheme } from '@/theme';
 
 /** Fracción de la altura de pantalla que ocupa el suelo. */
-const FLOOR = 0.45;
+export const FLOOR = 0.45;
 /** Atenúa el brillo de las cáusticas (el filtro `brightness` no es portable). */
 const DIM = 0.8;
 
