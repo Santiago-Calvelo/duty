@@ -261,7 +261,8 @@ export interface HevyExerciseBody {
     type: string;
     weight_kg: number | null;
     reps: number | null;
-    rep_range: { start: number | null; end: number | null } | null;
+    /** Se omite si no hay rango: Hevy documenta `null`, pero responde 400. */
+    rep_range?: { start: number | null; end: number | null };
     distance_meters: number | null;
     duration_seconds: number | null;
     custom_metric: number | null;
@@ -281,7 +282,7 @@ export const bodyFromHevy = (raw: HevyRoutineRaw): HevyExerciseBody[] =>
       type: s.type,
       weight_kg: s.weight_kg ?? null,
       reps: s.reps ?? null,
-      rep_range: s.rep_range?.start != null || s.rep_range?.end != null ? { start: s.rep_range.start ?? null, end: s.rep_range.end ?? null } : null,
+      ...((s.rep_range?.start != null || s.rep_range?.end != null) && { rep_range: { start: s.rep_range.start ?? null, end: s.rep_range.end ?? null } }),
       distance_meters: s.distance_meters ?? null,
       duration_seconds: s.duration_seconds ?? null,
       custom_metric: s.custom_metric ?? null,
@@ -311,7 +312,7 @@ export function bodyFromPlan(exercises: PlannedExerciseData[], remote: HevyRouti
         type: s.setType,
         weight_kg: s.loadValue,
         reps: s.repsMin === s.repsMax ? s.repsMin : null,
-        rep_range: s.repsMin === s.repsMax ? null : { start: s.repsMin, end: s.repsMax },
+        ...(s.repsMin !== s.repsMax && { rep_range: { start: s.repsMin, end: s.repsMax } }),
         distance_meters: s.distanceMeters,
         duration_seconds: s.durationSeconds,
         custom_metric: s.customMetric,

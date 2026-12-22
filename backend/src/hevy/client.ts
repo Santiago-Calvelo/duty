@@ -30,8 +30,8 @@ export const retry = { max: 3, baseMs: 1000 };
 export class HevyRateLimited extends Error {}
 
 export class HevyHttpError extends Error {
-  constructor(readonly status: number, path: string) {
-    super(`Hevy ${status} ${path}`);
+  constructor(readonly status: number, path: string, detail = '') {
+    super(`Hevy ${status} ${path} ${detail}`.trim());
   }
 }
 
@@ -64,6 +64,6 @@ async function hevyRequest<T>(userId: string, path: string, init: { method?: str
       await sleep(after > 0 ? after * 1000 : retry.baseMs * 2 ** attempt);
       continue;
     }
-    throw new HevyHttpError(res.status, path);
+    throw new HevyHttpError(res.status, path, (await res.text().catch(() => '')).slice(0, 500));
   }
 }

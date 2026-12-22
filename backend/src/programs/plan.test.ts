@@ -47,7 +47,8 @@ test('a Hevy viajan reps fijas o rango, con las notas del usuario y sin añadir 
   const [e] = bodyFromPlan([{ hevyTemplateId: 'x', supersetId: null, restSeconds: 90, sets: [set({ rir: 2 }), set({ repsMin: 5, repsMax: 5 })] }], remote);
   assert.deepEqual(e.pinned_notes, [{ content: 'Codos adentro' }]);
   assert.deepEqual([e.sets[0].reps, e.sets[0].rep_range], [null, { start: 6, end: 8 }]);
-  assert.deepEqual([e.sets[1].reps, e.sets[1].rep_range], [5, null]);
+  assert.equal(e.sets[1].reps, 5);
+  assert.ok(!('rep_range' in e.sets[1])); // Hevy rechaza null
 });
 
 const reps = (plan: PlanSet[][]) => plan.map((s) => [summarize(s).repsMin, summarize(s).repsMax]);
