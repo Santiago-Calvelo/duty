@@ -207,6 +207,15 @@ Ejemplo coherente de evaluación semanal (ilustrativo): 3 sesiones completadas d
 
 Para este ejemplo los grupos se consideran disjuntos en el cálculo; en datos reales evitar doble conteo de una misma serie. Estos resultados cuantifican adherencia, no calidad fisiológica.
 
+### Analysis (implementado, 23 de diciembre de 2026)
+
+La pestaña muestra **solo avances**: no hay veredictos, porcentajes de cumplimiento ni planificado contra hecho, para no desmotivar. Por eso RN-53 a RN-56, RN-58, RN-59, RN-61 y los cálculos de referencia quedan sin implementar.
+
+- Cuentan los entrenamientos hechos desde rutinas del programa, dentro de sus semanas y en la hora local. Sin series de calentamiento y sin usar RPE.
+- **Récord:** más peso, o más repeticiones con el mismo peso, que antes dentro del programa. El primer entrenamiento de cada ejercicio no cuenta. Los ejercicios asistidos quedan fuera.
+- **1RM estimado** (Epley, series de hasta 12 reps), en los ejercicios principales y sin comparar semanas de descarga. El porcentaje se muestra solo si subió; si no, el mejor valor.
+- El recap del programa se puede ver en cualquier momento y se destaca cuando termina.
+
 ## 7. Decisiones propuestas y pendientes
 
 - Un único programa activo (RN-02).

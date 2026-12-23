@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Progression } from '@/api/programs';
 
-import { formatSetReps, mondayOf, nextLoad, parseNumber, parseReps, pendingRoutines, pickActive, prescription, programContext, programToday, toProgram, weekChange } from './program.ts';
+import { formatSetReps, mondayOf, nextLoad, parseNumber, parseReps, pendingRoutines, pickActive, prescription, programContext, programToday, toProgram, typedNumber, weekChange } from './program.ts';
 
 const progression = {} as Progression;
 const summary = (id: string, startDate: string, weeks = 4) => ({ id, name: id, objective: null, startDate, mesocycles: [{ name: 'A', weeks, progression }, { name: 'B', weeks: 1, progression }] });
@@ -100,4 +100,15 @@ test('weekChange: solo lo que cambia en Hevy', () => {
 
 test('nextLoad: va al múltiplo siguiente, sin bajar de cero', () => {
   assert.deepEqual([nextLoad(44, 2.5, 1), nextLoad(44, 2.5, -1), nextLoad(45, 2.5, 1), nextLoad(1, 2.5, -1), nextLoad(10, 1.25, 1)], [45, 42.5, 47.5, 0, 11.25]);
+});
+
+test('typedNumber: solo dentro de los topes, y decimales donde se puede', () => {
+  const kg = { min: 0, max: 1000, decimal: true };
+  assert.deepEqual(['82,5', '1001', '', '12.'].map((t) => typedNumber(t, kg)), [82.5, undefined, undefined, undefined]);
+  assert.deepEqual(['8', '8.5', '0'].map((t) => typedNumber(t, { min: 1, max: 20 })), [8, undefined, undefined]);
+});
+
+test('mondayOf: empezar en la semana N corre el inicio hacia atrás', () => {
+  assert.equal(mondayOf(new Date(2026, 11, 23), -1), '2026-12-14');
+  assert.equal(programToday('2026-12-14', new Date(2026, 11, 23)).week, 2);
 });

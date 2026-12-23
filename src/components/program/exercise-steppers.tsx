@@ -26,12 +26,12 @@ export function ExerciseSteppers({ exercise, value, onChange, stepKg, withRir = 
   const set = (change: Partial<Adjustment>) => () => onChange({ ...value, ...change });
   return (
     <>
-      {kg != null ? <Stepper label="Weight" value={`${kg} kg`} onDecrease={kg > 0 ? set({ kg: nextLoad(kg, stepKg, -1) }) : undefined} onIncrease={kg < 1000 ? set({ kg: nextLoad(kg, stepKg, 1) }) : undefined} /> : null}
+      {kg != null ? <Stepper label="Weight" value={`${kg} kg`} type={{ value: kg, min: 0, max: 1000, decimal: true, onType: (n) => set({ kg: n })() }} onDecrease={kg > 0 ? set({ kg: nextLoad(kg, stepKg, -1) }) : undefined} onIncrease={kg < 1000 ? set({ kg: nextLoad(kg, stepKg, 1) }) : undefined} /> : null}
       {lowest != null ? (
-        <Stepper label="Reps" value={formatSetReps(moveReps(exercise.setReps, reps))} onDecrease={lowest + reps > 1 ? set({ reps: reps - 1 }) : undefined} onIncrease={set({ reps: reps + 1 })} />
+        <Stepper label="Reps" value={formatSetReps(moveReps(exercise.setReps, reps))} type={{ value: lowest + reps, min: 1, max: 500, onType: (n) => set({ reps: n - lowest })() }} onDecrease={lowest + reps > 1 ? set({ reps: reps - 1 }) : undefined} onIncrease={set({ reps: reps + 1 })} />
       ) : null}
-      <Stepper label="Sets" value={String(sets)} onDecrease={sets > 1 ? set({ sets: sets - 1 }) : undefined} onIncrease={sets < 20 ? set({ sets: sets + 1 }) : undefined} />
-      {withRir && rir != null ? <Stepper label="RIR" hint="Reps left before failure" value={String(rir)} onDecrease={rir > 0 ? set({ rir: rir - 1 }) : undefined} onIncrease={rir < 10 ? set({ rir: rir + 1 }) : undefined} /> : null}
+      <Stepper label="Sets" value={String(sets)} type={{ value: sets, min: 1, max: 20, onType: (n) => set({ sets: n })() }} onDecrease={sets > 1 ? set({ sets: sets - 1 }) : undefined} onIncrease={sets < 20 ? set({ sets: sets + 1 }) : undefined} />
+      {withRir && rir != null ? <Stepper label="RIR" hint="Reps left before failure" value={String(rir)} type={{ value: rir, min: 0, max: 10, onType: (n) => set({ rir: n })() }} onDecrease={rir > 0 ? set({ rir: rir - 1 }) : undefined} onIncrease={rir < 10 ? set({ rir: rir + 1 }) : undefined} /> : null}
     </>
   );
 }

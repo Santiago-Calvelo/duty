@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { spacing } from '@/theme';
+import { typedNumber } from '@/domain/program';
+import { borderWidth, maxFontScale, minTouchTarget, radius, spacing, textStyles, useTheme } from '@/theme';
 
 import { AppText } from './app-text';
 import { IconButton } from './icon-button';
@@ -14,6 +15,8 @@ export interface StepperProps {
   /** Sin función, ese lado está en su límite. */
   onDecrease?: () => void;
   onIncrease?: () => void;
+  /** Con esto, tocar el valor lo abre para escribirlo con el teclado. */
+  type?: { value: number; min: number; max: number; decimal?: boolean; onType: (value: number) => void };
 }
 
 /** Mantener apretado repite el cambio hasta soltar o llegar al límite. */
@@ -37,8 +40,11 @@ function useRepeat(action: (() => void) | undefined) {
   };
 }
 
-/** Un dato que se ajusta con dos botones, sin teclado. */
-export function Stepper({ label, hint, value, onDecrease, onIncrease }: StepperProps) {
+/** Un dato que se ajusta con dos botones o, si tiene `type`, también con el teclado. */
+export function Stepper({ label, hint, value, onDecrease, onIncrease, type }: StepperProps) {
+  const { colors } = useTheme();
+  // Texto a medio escribir. Lo válido se aplica al momento: tocar "Save" sin cerrar el teclado no lo pierde.
+  const [draft, setDraft] = useState<string | null>(null);
   const less = useRepeat(onDecrease);
   const more = useRepeat(onIncrease);
   return (
@@ -52,9 +58,36 @@ export function Stepper({ label, hint, value, onDecrease, onIncrease }: StepperP
         ) : null}
       </View>
       <IconButton icon="minus" accessibilityLabel={`Less, ${label}`} {...less} />
-      <AppText variant="bodyStrong" accessibilityLabel={`${label}: ${value}`} accessibilityLiveRegion="polite" style={styles.value}>
-        {value}
-      </AppText>
+      {type && draft != null ? (
+        <TextInput
+          autoFocus
+          selectTextOnFocus
+          value={draft}
+          onChangeText={(text) => {
+            setDraft(text);
+            const n = typedNumber(text, type);
+            if (n != null) type.onType(n);
+          }}
+          onBlur={() => setDraft(null)}
+          onSubmitEditing={() => setDraft(null)}
+          keyboardType={type.decimal ? 'decimal-pad' : 'number-pad'}
+          returnKeyType="done"
+          accessibilityLabel={label}
+          aria-invalid={typedNumber(draft, type) == null}
+          maxFontSizeMultiplier={maxFontScale.default}
+          style={[styles.value, styles.input, { color: colors.textPrimary, backgroundColor: colors.controlFill, borderColor: typedNumber(draft, type) == null ? colors.error : colors.focusRing }]}
+        />
+      ) : type ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityHint="Type the value" onPress={() => setDraft(String(type.value))} style={[styles.value, styles.tap, { borderColor: colors.border }]}>
+          <AppText variant="bodyStrong" accessibilityLiveRegion="polite">
+            {value}
+          </AppText>
+        </Pressable>
+      ) : (
+        <AppText variant="bodyStrong" accessibilityLabel={`${label}: ${value}`} accessibilityLiveRegion="polite" style={[styles.value, styles.center]}>
+          {value}
+        </AppText>
+      )}
       <IconButton icon="plus" accessibilityLabel={`More, ${label}`} {...more} />
     </View>
   );
@@ -63,5 +96,9 @@ export function Stepper({ label, hint, value, onDecrease, onIncrease }: StepperP
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   texts: { flex: 1, gap: 2 },
-  value: { minWidth: 72, textAlign: 'center' },
+  value: { minWidth: 72 },
+  center: { textAlign: 'center' },
+  tap: { minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xxs, borderRadius: radius.sm, borderWidth: borderWidth.hairline },
+  // Sin alto de línea: en iOS descoloca el texto dentro del campo.
+  input: { ...textStyles.bodyStrong, lineHeight: undefined, width: 72, minHeight: minTouchTarget, textAlign: 'center', borderRadius: radius.sm, borderWidth: borderWidth.hairline, outlineStyle: 'solid', outlineWidth: 0 },
 });

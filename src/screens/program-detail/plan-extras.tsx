@@ -57,8 +57,13 @@ function Settings({ program, onChanged, onDeleted }: { program: Program; onChang
     const unsent = results?.filter((r) => r.status !== 'synced').map((r) => r.title);
     setError(!results ? 'Could not reach the server. Try again.' : unsent?.length ? `Could not restore: ${unsent.join(', ')}. Try again in 5 minutes.` : null);
     await onChanged();
+    return !!results && !unsent?.length;
   };
   const remove = () => deleteProgram(program.id).then(onDeleted, () => setError('Could not delete the plan. Try again.'));
+  // Sin las rutinas restauradas no se borra: el plan guarda cómo eran.
+  const restoreAndRemove = async () => {
+    if (await restore()) await remove();
+  };
   return (
     <View style={styles.content}>
       <AppText color="textMuted">{[program.objective && `Goal: ${program.objective}`, `Starts ${formatShortDate(`${program.startDate}T00:00`)}`].filter(Boolean).join('. ')}</AppText>
@@ -77,9 +82,10 @@ function Settings({ program, onChanged, onDeleted }: { program: Program; onChang
       ) : null}
       <ConfirmButton
         label="Delete plan"
-        message={`The plan is deleted and cannot be recovered.${inHevy ? ' Your routines in Hevy keep the last week you sent: restore the originals first if you want them back.' : ''}`}
-        confirmLabel="Delete plan"
-        onConfirm={remove}
+        message={`The plan is deleted and cannot be recovered.${inHevy ? ' Your routines in Hevy can go back to how they were when you created it; any change made to them in Hevy since then is lost.' : ''}`}
+        confirmLabel={inHevy ? 'Restore routines and delete' : 'Delete plan'}
+        onConfirm={inHevy ? restoreAndRemove : remove}
+        other={inHevy ? { label: 'Delete plan only', onConfirm: remove } : undefined}
       />
     </View>
   );

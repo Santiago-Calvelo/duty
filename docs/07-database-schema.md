@@ -68,6 +68,8 @@ Caché de las rutinas del usuario; Programs las usa como base y las actualiza cu
 
 Una baja en Hevy (evento `deleted`) marca `deleted_at`; el tratamiento de retención queda pendiente (ver abierto 1).
 
+Analysis usa solo `performed_workout` (lee `raw`) y `sync_cursor` (recurso `workouts`); `performed_exercise` y `performed_set` siguen sin uso. Las bajas y los entrenamientos de programas borrados se eliminan. `GET /programs/:id/analysis?utcOffset=` sincroniza (como mucho cada 5 minutos) y calcula al vuelo.
+
 ### Publicación hacia Hevy (RN-46/47/48)
 
 | Tabla | Columnas relevantes |

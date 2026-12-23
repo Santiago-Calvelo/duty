@@ -102,6 +102,12 @@ export function parseNumber(text: string): number | null | undefined {
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : undefined;
 }
 
+/** Lo escrito en un stepper, si vale: entero salvo `decimal`, y dentro de sus topes. */
+export function typedNumber(text: string, { min, max, decimal = false }: { min: number; max: number; decimal?: boolean }): number | undefined {
+  const n = parseNumber(text);
+  return n != null && n >= min && n <= max && (decimal || Number.isInteger(n)) ? n : undefined;
+}
+
 /** `8` o `6-8`. `null`: vacío. `undefined`: no es válido. */
 export function parseReps(text: string): { min: number; max: number } | null | undefined {
   if (text.trim() === '') return null;

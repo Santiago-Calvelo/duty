@@ -6,6 +6,8 @@ import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
 import { accessoryByDefault, applyEdit, applyPlanEdits, estimateOneRepMax, hasWeekTypes, isWork, planExercise, plate, raises, repercent, restep, retarget, rulesByTag, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanEdit, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
+import { dropOrphanWorkouts, forgetWorkoutCursor, syncWorkouts, type HevyWorkoutRaw } from '../hevy/workouts';
+import { analyze } from './analysis';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
 const int = (minimum: number, maximum: number) => ({ type: 'integer', minimum, maximum }) as const;
@@ -261,6 +263,8 @@ export async function programRoutes(app: FastifyInstance) {
     });
 
     await prisma.$transaction([
+      // El programa nuevo puede usar rutinas que antes no contaban: se vuelve a leer desde su inicio.
+      forgetWorkoutCursor(userId),
       prisma.program.create({ data: { id: programId, userId, name: body.name.trim(), objective: body.objective?.trim() || null } }),
       prisma.macrocycle.create({ data: { id: macrocycleId, userId, programId, objective: body.objective?.trim() ?? '', startDate: new Date(body.startDate), weeks: rules.length } }),
       prisma.mesocycle.createMany({ data: blocks }),
@@ -324,8 +328,47 @@ export async function programRoutes(app: FastifyInstance) {
 
   app.delete<{ Params: { id: string } }>('/programs/:id', { schema: { params: idParams } }, async (req, reply) => {
     const { count } = await prisma.program.deleteMany({ where: { id: req.params.id, userId: req.userId } });
-    return count ? { deleted: true } : reply.code(404).send({ error: 'not_found' });
+    if (!count) return reply.code(404).send({ error: 'not_found' });
+    await dropOrphanWorkouts(req.userId);
+    return { deleted: true };
   });
+
+  // Lo entrenado en el programa. Si Hevy no responde, sale de lo ya guardado y se avisa con `stale`.
+  app.get<{ Params: { id: string }; Querystring: { utcOffset: number } }>(
+    '/programs/:id/analysis',
+    { schema: { params: idParams, querystring: { type: 'object', properties: { utcOffset: { ...int(-900, 900), default: 0 } } } } },
+    async (req, reply) => {
+      const { userId } = req;
+      const program = await findProgram(userId, req.params.id);
+      if (!program) return reply.code(404).send({ error: 'not_found' });
+      const stale = await syncWorkouts(userId).then(
+        () => false,
+        (err) => {
+          if (err instanceof HevyDisconnected) throw err;
+          req.log.error(err, 'workout sync failed');
+          return true;
+        },
+      );
+      const [templates, workouts] = await Promise.all([
+        prisma.routineTemplate.findMany({ where: { programId: program.id }, select: { hevyRoutineId: true, content: true } }),
+        prisma.performedWorkout.findMany({ where: { userId }, orderBy: { startedAt: 'asc' }, select: { raw: true } }),
+      ]);
+      const contents = templates.map((t) => t.content as unknown as HevyRoutineRaw & { accessories?: number[] });
+      const mains = contents.flatMap((c) => (c.exercises ?? []).filter((_, i) => !c.accessories?.includes(i)).map((e) => e.exercise_template_id!));
+      const types = await prisma.exerciseTemplate.findMany({ where: { userId }, select: { hevyId: true, type: true } });
+      return {
+        stale,
+        ...analyze(workouts.map((w) => w.raw as unknown as HevyWorkoutRaw), {
+          startDate: day(program.macrocycles[0].startDate)!,
+          weeks: weekRules(blocksOf(program)).map((w) => w.deload),
+          utcOffset: req.query.utcOffset,
+          routineIds: new Set(templates.flatMap((t) => t.hevyRoutineId ?? [])),
+          mains: new Set(mains),
+          types: new Map(types.map((t) => [t.hevyId, t.type])),
+        }),
+      };
+    },
+  );
 
   // Una semana de un vistazo: cada ejercicio con lo que tenía antes (la semana anterior o, en la primera, la rutina original).
   app.get<{ Params: { id: string; week: number } }>('/programs/:id/weeks/:week', { schema: { params: weekParams } }, async (req, reply) => {

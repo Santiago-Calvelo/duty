@@ -13,9 +13,9 @@ interface Paged {
   page_count: number;
 }
 
-async function* pages<T>(userId: string, path: string, key: string, pageSize: number) {
+export async function* pages<T>(userId: string, path: string, key: string, pageSize: number, query: Record<string, string> = {}) {
   for (let page = 1; ; page++) {
-    const res = await hevyGet<Paged & Record<string, T[]>>(userId, path, { page, pageSize });
+    const res = await hevyGet<Paged & Record<string, T[]>>(userId, path, { ...query, page, pageSize });
     yield res[key] ?? [];
     if (page >= res.page_count) return;
   }

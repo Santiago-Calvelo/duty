@@ -12,13 +12,15 @@ export interface WeekBarsProps {
   weeks: { index: number; plannedSets: number; deload: boolean }[];
   /** Semana resaltada. */
   current?: number;
+  /** Qué miden las barras, para el lector de pantalla. */
+  title?: string;
 }
 
 const HEIGHT = 104;
 const MAX_VALUES = 8;
 
 /** Sets planificados por semana, con eje desde 0. La descarga va sin relleno. Hasta ocho semanas, cada una lleva su valor. */
-export function WeekBars({ weeks, current }: WeekBarsProps) {
+export function WeekBars({ weeks, current, title = 'Planned sets per week' }: WeekBarsProps) {
   const { colors, scheme } = useTheme();
   const [width, onLayout] = useChartWidth();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -33,7 +35,7 @@ export function WeekBars({ weeks, current }: WeekBarsProps) {
   const label = weeks.map((w) => `week ${w.index}${w.deload ? ', deload' : ''}${w.index === current ? ', current' : ''}: ${w.plannedSets}`).join('; ');
 
   return (
-    <View onLayout={onLayout} accessible accessibilityRole="image" accessibilityLabel={`Planned sets per week. ${label}`}>
+    <View onLayout={onLayout} accessible accessibilityRole="image" accessibilityLabel={`${title}. ${label}`}>
       <Svg width={width} height={HEIGHT} pointerEvents="none">
         <Defs>
           <LinearGradient id={`${uid}-week`} x1="0" y1="0" x2="0" y2="1">

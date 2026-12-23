@@ -27,7 +27,7 @@ Flujo conceptual: redirigir al consentimiento de Hevy, recibir código de autori
 
 | Scope | MVP | Uso |
 |---|---|---|
-| `read-workout` | No | DUTY no solicita el historial, por decisión de producto (21 de diciembre de 2026) |
+| `read-workout` | Incluido en `modify-workout` | No se pide aparte. Desde el 23 de diciembre de 2026 DUTY lee los entrenamientos hechos desde rutinas de un programa |
 | `modify-routine` | Sí | Leer, crear y actualizar rutinas y carpetas |
 | `read-routine` | Incluido en modify-routine | Consultas de rutinas |
 | `read-exercise` | Sí | Catálogo y notas disponibles |
@@ -55,7 +55,7 @@ Base: `https://api.hevyapp.com`. Contrastar la referencia OpenAPI antes de imple
 | GET | `/v1/workouts` | Historial paginado (fuera de alcance) |
 | GET | `/v1/workouts/{workoutId}` | Detalle de entrenamiento (fuera de alcance) |
 | GET | `/v1/workouts/count` | Cantidad de entrenamientos (fuera de alcance) |
-| GET | `/v1/workouts/events` | Actualizaciones y eliminaciones desde una fecha (fuera de alcance) |
+| GET | `/v1/workouts/events` | Actualizaciones y eliminaciones desde una fecha (lo usa Analysis, `pageSize` máx. 10) |
 | GET | `/v1/exercise_history/{exerciseTemplateId}` | Progresión por ejercicio (fuera de alcance) |
 | POST | `/v1/workouts` | Crear entrenamiento (fuera de MVP) |
 | PUT | `/v1/workouts/{workoutId}` | Modificar entrenamiento (fuera de MVP) |
@@ -75,7 +75,7 @@ La escritura de rutinas está documentada: carga, repeticiones o rangos, tipo de
 |---|---|
 | Hevy gratuito: 4 rutinas (sin contar las de programas de Hevy); Pro: ilimitadas | Publicación selectiva, sin sobrescribir rutinas ajenas |
 | Hevy gratuito: 7 ejercicios personalizados; Pro: ilimitados | Priorizar catálogo |
-| Hevy gratuito: historial visible limitado a 3 meses | Sin efecto: DUTY no solicita el historial |
+| Hevy gratuito: historial visible limitado a 3 meses | Analysis lee desde el inicio del programa y conserva lo ya leído |
 | Cuenta que baja de Pro | Puede conservar más de 4 rutinas sin poder crear más; no inferir cuota solo contando |
 | API key y webhooks personales requieren Pro | OAuth como objetivo; sus webhooks no requieren Pro, pero sí permiso sobre entrenamientos, así que no se usan |
 | OAuth: 10 cuentas inicialmente | Revisión antes de distribución pública |
@@ -106,7 +106,7 @@ Antes de publicar: comprobar permisos y estado remoto, identificar destino, obte
 
 ## 6. Seguimiento
 
-DUTY no importa entrenamientos ni consulta el historial de Hevy: es una decisión de producto (21 de diciembre de 2026). Tampoco usa webhooks, porque solo avisan de entrenamientos nuevos y exigen permiso sobre ellos.
+DUTY lee solo los entrenamientos hechos desde rutinas de un programa, para la pestaña Analysis (decisión del 23 de diciembre de 2026, que reemplaza la del 21 de no importar historial). No usa webhooks, porque solo avisan de entrenamientos nuevos: usa `/v1/workouts/events`, que también trae cambios y bajas.
 
 Cómo se hará el seguimiento sin esos datos está sin definir (ver [06](06-hevy-validation.md)).
 

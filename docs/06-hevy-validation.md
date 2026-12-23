@@ -4,7 +4,7 @@
 
 Con una cuenta real Free están aprobadas V-01 (conexión y lectura) y V-14 (revocación); ver [Evidencias](#evidencias).
 
-**Decisión de producto (21 de diciembre de 2026):** DUTY no solicita el historial de entrenamientos de Hevy. Es intencional. Las pruebas que dependían de él quedan descartadas.
+**Decisión de producto (23 de diciembre de 2026):** DUTY lee los entrenamientos hechos desde rutinas de un programa, para mostrar avances en Analysis. Reemplaza la decisión del 21 de no solicitar el historial. El permiso ya estaba incluido en `modify-workout`.
 
 ## Estados
 
@@ -183,8 +183,8 @@ Implicaciones en MVP y reglas: decidir qué se conserva de la planificación al 
 | Progresión | Manual y reglas deterministas con aprobación | Validar con equipo |
 | Rutinas remotas | Publicación individual P0; semanal P1 | Depende de V-03, V-06, V-08 y V-15 |
 | Registro en vivo | Delegado a Hevy | Dirección propuesta |
-| Historial de entrenamientos | No solicitarlo | **Decidido** (21 de diciembre de 2026) |
-| Seguimiento sin historial | Sin definir | MVP-25 a MVP-31 y RN-51 a RN-62 suponen resultados importados: decidir si se eliminan o si el usuario marca las sesiones a mano |
+| Historial de entrenamientos | Solo lo entrenado desde rutinas de un programa | **Decidido** (23 de diciembre de 2026) |
+| Seguimiento | Solo avances (récords, 1RM estimado, totales), sin adherencia ni planificado contra hecho | **Decidido** (23 de diciembre de 2026): MVP-25 a MVP-31 y RN-53 a RN-62 quedan sin implementar |
 | Campos no compatibles | Mantener en DUTY e informar la diferencia | Contrato conocido (V-11) |
 | Retención | Borrar los datos de Hevy al desconectar | Exigido por los Términos (§9) |
 

@@ -23,6 +23,7 @@ import { DaysPanel, type WeekPlan } from './days-panel';
 import { EditSheet } from './edit-sheet';
 import { GOALS, GoalStep, type Start } from './goal-step';
 import { LevelsStep, type Level } from './levels-step';
+import { StartWeek } from './start-week';
 import { TagsPanel, type Tags } from './tags-panel';
 import { PLAN_CHANGED, usePreview } from './use-preview';
 import { WeeksStep, type PreviewExercise } from './weeks-step';
@@ -51,6 +52,8 @@ export function NewProgramScreen() {
   const [editing, setEditing] = useState<{ exercise: PreviewExercise; index: number } | null>(null);
   const [name, setName] = useState('');
   const [start, setStart] = useState<Start>('this');
+  // Semana del plan que cae en la semana elegida para empezar: las anteriores se dan por hechas.
+  const [first, setFirst] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,7 +89,10 @@ export function NewProgramScreen() {
   const label = GOALS.find((g) => g.value === goal)!.label;
   const placeholder = `${label} program`;
   const withoutDays = week.picked.filter((r) => !week.days[r.id]?.length);
-  const startDate = mondayOf(new Date(), start === 'this' ? 0 : 1);
+  const startOffset = start === 'this' ? 0 : 1;
+  const opening = weekPlaces(draft).filter((p) => p.block === 0);
+  const firstWeek = Math.min(first, opening.length);
+  const startDate = mondayOf(new Date(), startOffset - (firstWeek - 1));
   const body: NewProgram | null =
     week.picked.length && !withoutDays.length
       ? {
@@ -127,7 +133,7 @@ export function NewProgramScreen() {
 
   const problem = error ?? (step ? previewError : null);
   const missingDay = withoutDays.length ? `Choose a day for ${withoutDays.map((r) => r.title).join(', ')}.` : null;
-  const note = problem ?? (step && (!panel || panel.type !== 'block') ? missingDay : null) ?? (step === 2 ? `Starts on Monday, ${formatShortDate(`${startDate}T00:00`)}. Nothing changes in Hevy until you send a week.` : null);
+  const note = problem ?? (step && (!panel || panel.type !== 'block') ? missingDay : null) ?? (step === 2 ? `${firstWeek === 1 ? 'Starts on' : `Week ${firstWeek} is the week of`} Monday, ${formatShortDate(`${mondayOf(new Date(), startOffset)}T00:00`)}. Nothing changes in Hevy until you send a week.` : null);
   const action = panel ? (
     <Button key="panel" label={panel.type === 'block' ? 'Save' : 'Done'} onPress={() => (panel.type === 'block' ? saveBlock(panel) : setPanel(null))} />
   ) : step === 0 ? (
@@ -200,6 +206,7 @@ export function NewProgramScreen() {
             />
           </>
         ) : null}
+        {!panel && step === 2 && opening.length > 1 ? <StartWeek places={opening} value={firstWeek} onChange={setFirst} /> : null}
         {!panel && step === 2 ? (
           // Si el plan calculado es de otra cantidad de semanas, tocar una cambiaría otra.
           preview && preview.weeks.length === weekPlaces(draft).length ? (

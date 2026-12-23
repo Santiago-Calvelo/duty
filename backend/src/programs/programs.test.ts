@@ -9,6 +9,7 @@ const { buildApp } = await import('../app');
 const { prisma } = await import('../db');
 const { encrypt } = await import('../auth/crypto');
 const { retry } = await import('../hevy/client');
+const { cooldown } = await import('../hevy/sync');
 
 const HEVY_USER = 'test-hevy-user-programs';
 const realFetch = globalThis.fetch;
@@ -44,6 +45,7 @@ const makeRoutine = (id: string, title: string) => ({
   ],
 });
 let remote: Record<string, any> = {};
+let events: object[] = [];
 
 before(async () => {
   await prisma.user.deleteMany({ where: { hevyUserId: { startsWith: HEVY_USER } } });
@@ -64,6 +66,7 @@ before(async () => {
   globalThis.fetch = (async (url: string, init: { method?: string; body?: string }) => {
     if (String(url).endsWith('/api/token')) return Response.json({ error: 'invalid_grant' }, { status: 400 });
     if (revoked) return new Response('{}', { status: 401 });
+    if (new URL(url).pathname === '/v1/workouts/events') return Response.json({ page: 1, page_count: 1, events });
     const id = new URL(url).pathname.split('/').pop()!;
     if (!remote[id]) return Response.json({ error: 'not found' }, { status: 404 });
     if (init.method === 'PUT') {
@@ -288,6 +291,26 @@ test('un programa del tamaño máximo cabe en una petición', async () => {
   assert.equal(big.status, 201);
   assert.equal((await call('DELETE', `/programs/${big.body.id}`)).status, 200);
   assert.equal(await prisma.microcycle.count({ where: { userId } }), 6);
+});
+
+test('analysis: guarda los entrenos de las rutinas del programa, refleja bajas y los borra con él', async () => {
+  cooldown.ms = 0;
+  // Una rutina que solo usa este programa: al borrarlo, sus entrenos quedan huérfanos.
+  remote.legs = makeRoutine('legs', 'Legs');
+  const legs = await prisma.hevyRoutine.create({ data: { userId, hevyId: 'legs', title: 'Legs', hevyUpdatedAt: new Date(), raw: remote.legs } });
+  const created = await call('POST', '/programs', { ...payload(), routines: [{ routineId: legs.id, days: [3] }] });
+  const workout = (wid: string, routine_id: string | null, kg: number, day: string) => ({
+    type: 'updated',
+    workout: { id: wid, title: 'Push', routine_id, start_time: `${day}T12:00:00Z`, updated_at: `${day}T13:00:00Z`, exercises: [{ title: 'Bench Press', exercise_template_id: 'tpl-bench', sets: [{ type: 'normal', weight_kg: kg, reps: 6 }] }] },
+  });
+  events = [workout('w1', 'legs', 80, '2026-12-22'), workout('w2', 'legs', 85, '2026-12-29'), workout('free', null, 200, '2026-12-23')];
+  const url = `/programs/${created.body.id}/analysis?utcOffset=180`;
+  const first = await call('GET', url);
+  assert.deepEqual([first.status, first.body.stale, first.body.workouts, first.body.records.length, first.body.lifts[0].pct], [200, false, 2, 1, 6]);
+  events = [{ type: 'deleted', id: 'w2' }];
+  assert.equal((await call('GET', url)).body.workouts, 1);
+  await call('DELETE', `/programs/${created.body.id}`);
+  assert.equal(await prisma.performedWorkout.count({ where: { userId } }), 0);
 });
 
 test('revocar en Hevy borra también los programas', async () => {

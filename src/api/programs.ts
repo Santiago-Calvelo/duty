@@ -193,6 +193,18 @@ export const getWeekReview = (id: string, week: number) => api<WeekReview>(`${pr
 export const previewProgram = (body: NewProgram) => send<ProgramPreview>('POST', '/programs/preview', body);
 export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', '/programs', body);
 export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
+/** Lo entrenado en Hevy desde las rutinas del programa. `stale`: Hevy no respondió y es lo último guardado. */
+export interface Analysis {
+  stale: boolean;
+  workouts: number;
+  sets: number;
+  kg: number;
+  weekSets: number[];
+  records: { exerciseId: string; title: string; week: number; kg: number | null; reps: number }[];
+  /** 1RM estimado de los ejercicios principales. `pct` solo cuando subió. */
+  lifts: { exerciseId: string; title: string; kg: number; pct: number | null }[];
+}
+export const getAnalysis = (id: string) => api<Analysis>(`${program(id)}/analysis?utcOffset=${new Date().getTimezoneOffset()}`);
 export const getSession = (id: string, sessionId: string) => api<SessionDetail>(`${program(id)}/sessions/${encodeURIComponent(sessionId)}`);
 export const getExercise = (id: string, routineId: string, position: number) => api<ExercisePlan>(exercise(id, routineId, position));
 export const editExercise = (id: string, routineId: string, position: number, body: { weeks: WeekEdit[] } | { fromWeek: number; stepKg: number } | { fromWeek: number; oneRepMaxKg: number } | { shift: WeekShift }) =>
