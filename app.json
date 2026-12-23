@@ -10,7 +10,7 @@
     "backgroundColor": "#03111C",
     "android": {
       "package": "com.duty.planner",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#03111C",
         "backgroundImage": "./duty-assets/app-icon/duty-adaptive-background-432.png",
