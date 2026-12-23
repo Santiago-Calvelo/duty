@@ -89,6 +89,8 @@ export interface PlanEdit {
   onward: boolean;
   kg?: number;
   reps?: number;
+  /** Reps máximas; sin ella, el rango conserva su ancho. */
+  repsMax?: number;
   sets?: number;
   rir?: number;
   /** Vuelve a la propuesta de DUTY. */
@@ -173,6 +175,8 @@ export interface WeekShift {
   onward: boolean;
   kg: number;
   reps: number;
+  /** Cuánto más se mueven las máximas: ensancha o angosta el rango. */
+  repsTop?: number;
   sets: number;
 }
 

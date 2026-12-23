@@ -283,3 +283,11 @@ test('salto de 1 kg: sube exacto desde medios kilos y el % se redondea a 1 kg', 
   const byPercent = weekRules([{ weeks: 2, progression: { ...rules, mode: 'percent', stepKg: 1, pctStart: 75, pctEnd: 80, deload: false } }]);
   assert.deepEqual(tops(generate([set({ loadValue: 15, repsMin: 8, repsMax: 8 })], byPercent, 'weight_reps', 21)), [16, 17]);
 });
+
+test('el rango de reps se ensancha o angosta a mano, y con onward también las siguientes', () => {
+  const week = [{ setType: 'normal', repsMin: 8, repsMax: 9, loadValue: 80, rir: 1, durationSeconds: null, distanceMeters: null, customMetric: null }] as PlanSet[];
+  const weeks = [1, 2].map((w) => ({ week: w, deload: false })) as Parameters<typeof applyPlanEdits>[1];
+  const ranges = (plan: PlanSet[][]) => plan.map((s) => [s[0].repsMin, s[0].repsMax]);
+  assert.deepEqual(ranges(applyPlanEdits([week, week], weeks, [{ week: 1, onward: false, reps: 8, repsMax: 12 }])), [[8, 12], [8, 9]]);
+  assert.deepEqual(ranges(applyPlanEdits([week, week], weeks, [{ week: 1, onward: true, reps: 6, repsMax: 10 }])), [[6, 10], [6, 10]]);
+});

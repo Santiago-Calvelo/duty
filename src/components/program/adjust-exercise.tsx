@@ -36,14 +36,14 @@ export function AdjustExercise({ programId, week, stepKg, exercise: e, onClose, 
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const { kg, reps, sets } = value;
-  const changed = kg !== e.kg || reps !== 0 || sets !== e.sets;
+  const { kg, reps, top, sets } = value;
+  const changed = kg !== e.kg || reps !== 0 || top !== 0 || sets !== e.sets;
 
   const save = async () => {
     setSaving(true);
     setFailed(false);
     try {
-      await editExercise(programId, e.routineId, e.position, { shift: { week, onward: scope === 'onward', kg: (kg ?? 0) - (e.kg ?? 0), reps, sets: sets - e.sets } });
+      await editExercise(programId, e.routineId, e.position, { shift: { week, onward: scope === 'onward', kg: (kg ?? 0) - (e.kg ?? 0), reps, repsTop: top, sets: sets - e.sets } });
       await onSaved();
       onClose();
     } catch (err) {

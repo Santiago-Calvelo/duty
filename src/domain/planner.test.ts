@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { CycleProgression } from '@/api/programs';
 
-import { arrangeWeek, describeProgression, editedFields, maxReps, planProgram, resetEdits, resizeProgram, rulesProblem, splitEdits, suggestDay, toMesocycles, toPlanEdits, trainedOnce, weekPlaces, weekWarning, withMode, type DraftEdit, type ProgramDraft } from './planner.ts';
+import { arrangeWeek, describeProgression, editedFields, maxReps, planProgram, resetEdits, isOnlyThatWeek, resizeProgram, rulesProblem, spreadEdits, splitEdits, suggestDay, toMesocycles, toPlanEdits, trainedOnce, weekPlaces, weekWarning, withMode, type DraftEdit, type ProgramDraft } from './planner.ts';
 
 const routine = (id: string, ...muscles: string[]) => ({ id, title: id, muscles: muscles.map((muscle) => ({ muscle, sets: 4 })) });
 const push = routine('push', 'chest', 'shoulders', 'triceps');
@@ -128,4 +128,11 @@ test('sugerencia: el día libre en que el músculo que falta entrena otra vez', 
   const s = suggestDay([push, pull, legs], days)!;
   assert.deepEqual([s.routine.id, s.day], ['legs', 6]);
   assert.equal(suggestDay([push], { push: [1, 2, 3, 4, 5, 6, 7] }), null);
+});
+
+test('spreadEdits: pasa a las siguientes solo lo de esa semana y ese ejercicio', () => {
+  const edit = (position: number, nth: number) => ({ routineId: 'push', position, place: { block: 0, kind: 'load' as const, nth }, onward: false, kg: 90 });
+  const edits: DraftEdit[] = [edit(0, 0), edit(1, 0), edit(0, 1)];
+  assert.deepEqual(spreadEdits(edits, edit(0, 0)).map((e) => e.onward), [true, false, false]);
+  assert.equal(isOnlyThatWeek(spreadEdits(edits, edit(0, 0))[0], edit(0, 0)), false);
 });

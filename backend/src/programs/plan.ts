@@ -472,6 +472,8 @@ export interface WeekShift {
   /** Diferencias: +2,5 kg, −1 rep, +1 set. */
   kg: number;
   reps: number;
+  /** Cuánto más se mueven las máximas: ensancha o angosta el rango. */
+  repsTop?: number;
   sets: number;
 }
 
@@ -486,8 +488,14 @@ export function shiftWeeks(sets: PlanSet[][], weeks: WeekRule[], { week, onward,
       ...(by.kg && top != null && { kg: Math.max(0, round(top + by.kg)) }),
       ...(by.sets && (weeks[i].week === week || !weeks[i].deload) && { sets: Math.min(20, Math.max(1, count + by.sets)) }),
     });
-    const reps = (n: number | null) => (n == null ? null : Math.max(1, n + by.reps));
-    return by.reps ? moved.map((s) => (isWork(s) ? { ...s, repsMin: reps(s.repsMin), repsMax: reps(s.repsMax) } : s)) : moved;
+    const wider = by.repsTop ?? 0;
+    const reps = (n: number | null, add: number) => (n == null ? null : Math.max(1, n + add));
+    const range = (s: PlanSet) => {
+      const min = reps(s.repsMin, by.reps);
+      const max = reps(s.repsMax, by.reps + wider);
+      return { ...s, repsMin: min, repsMax: max == null || min == null ? max : Math.max(min, max) };
+    };
+    return by.reps || wider ? moved.map((s) => (isWork(s) ? range(s) : s)) : moved;
   });
 }
 
@@ -498,6 +506,8 @@ export interface PlanEdit {
   kg?: number;
   /** Reps mínimas; el rango conserva su ancho. */
   reps?: number;
+  /** Reps máximas; sin ella, el rango conserva su ancho. */
+  repsMax?: number;
   sets?: number;
   rir?: number;
   /** Vuelve a la propuesta de DUTY; no se mira el resto. */
@@ -509,13 +519,15 @@ export interface PlanEdit {
  * la semana editada conserva lo que el usuario escribió.
  */
 export function applyPlanEdits(sets: PlanSet[][], weeks: WeekRule[], edits: PlanEdit[]): PlanSet[][] {
-  return edits.reduce((plan, { week, onward, kg, reps, sets: count, rir, reset }) => {
+  return edits.reduce((plan, { week, onward, kg, reps, repsMax, sets: count, rir, reset }) => {
     const at = weeks.findIndex((w) => w.week === week);
     if (at < 0) return plan;
     if (reset) return plan.map((own, i) => (i === at || (onward && i > at) ? sets[i] : own));
     const now = summarize(plan[at]);
     const by = (to: number | undefined, from: number | null) => (to == null || from == null ? 0 : to - from);
-    const moved = shiftWeeks(plan, weeks, { week, onward, kg: by(kg, now.kg), reps: by(reps, now.repsMin ?? now.repsMax), sets: by(count, now.sets) });
+    const dReps = by(reps, now.repsMin ?? now.repsMax);
+    const repsTop = repsMax == null || now.repsMax == null ? 0 : repsMax - now.repsMax - dReps;
+    const moved = shiftWeeks(plan, weeks, { week, onward, kg: by(kg, now.kg), reps: dReps, repsTop, sets: by(count, now.sets) });
     const dr = by(rir, now.rir);
     if (!dr) return moved;
     return moved.map((own, i) => (i === at || (onward && i > at && !weeks[i].deload) ? own.map((s) => (s.rir == null ? s : { ...s, rir: Math.min(10, Math.max(0, s.rir + dr)) })) : own));

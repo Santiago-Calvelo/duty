@@ -131,19 +131,20 @@ function ByExercise({ preview, week, onEdit }: WeeksStepProps) {
       <View style={styles.list}>
         <ListRow icon="dumbbell" title={exercise.title} lines={[place(exercise)]} end={open ? 'chevronDown' : 'chevronRight'} expanded={open} accessibilityHint="Shows the other exercises" onPress={() => setOpen(!open)} />
         {open
-          ? preview.exercises.map((e, i) =>
-              e === exercise ? null : (
-                <ListRow
-                  key={i}
-                  title={e.title}
-                  lines={[place(e)]}
-                  onPress={() => {
-                    setSelected(i);
-                    setOpen(false);
-                  }}
-                />
-              ),
-            )
+          ? preview.exercises.map((e, i) => (
+              <ListRow
+                key={i}
+                role="radio"
+                selected={e === exercise}
+                end={e === exercise ? 'check' : undefined}
+                title={e.title}
+                lines={[place(e)]}
+                onPress={() => {
+                  setSelected(i);
+                  setOpen(false);
+                }}
+              />
+            ))
           : null}
       </View>
       <Surface padded={false} style={styles.table}>

@@ -138,7 +138,13 @@ export function lowestReps({ setReps }: Pick<WeekExercise, 'setReps'>): number |
   return all.length ? Math.min(...all) : null;
 }
 /** Suma lo mismo a todos los sets, para no perder rangos ni pirámides. */
-export const moveReps = (sets: WeekExercise['setReps'], by: number) => sets.map((r) => ({ min: r.min == null ? null : r.min + by, max: r.max == null ? null : r.max + by }));
+export const moveReps = (sets: WeekExercise['setReps'], by: number, top = 0) => sets.map((r) => ({ min: r.min == null ? null : r.min + by, max: r.max == null ? null : r.max + by + top }));
+
+/** El rango que comparten todos los sets; `null` si cambia de un set a otro (pirámides). */
+export function sharedRange(sets: WeekExercise['setReps']): { min: number; max: number } | null {
+  const { min, max } = sets[0] ?? {};
+  return min != null && max != null && sets.every((r) => r.min === min && r.max === max) ? { min, max } : null;
+}
 
 // ---------- Cambios de una semana ----------
 

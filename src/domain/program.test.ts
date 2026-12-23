@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Progression } from '@/api/programs';
 
-import { formatSetReps, mondayOf, nextLoad, parseNumber, parseReps, pendingRoutines, pickActive, prescription, programContext, programToday, toProgram, typedNumber, weekChange } from './program.ts';
+import { formatSetReps, mondayOf, moveReps, nextLoad, sharedRange, parseNumber, parseReps, pendingRoutines, pickActive, prescription, programContext, programToday, toProgram, typedNumber, weekChange } from './program.ts';
 
 const progression = {} as Progression;
 const summary = (id: string, startDate: string, weeks = 4) => ({ id, name: id, objective: null, startDate, mesocycles: [{ name: 'A', weeks, progression }, { name: 'B', weeks: 1, progression }] });
@@ -111,4 +111,11 @@ test('typedNumber: solo dentro de los topes, y decimales donde se puede', () => 
 test('mondayOf: empezar en la semana N corre el inicio hacia atrás', () => {
   assert.equal(mondayOf(new Date(2026, 11, 23), -1), '2026-12-14');
   assert.equal(programToday('2026-12-14', new Date(2026, 11, 23)).week, 2);
+});
+
+test('sharedRange: solo si todos los sets piden lo mismo', () => {
+  const set = { min: 8, max: 9 };
+  assert.deepEqual(sharedRange([set, set]), set);
+  assert.equal(sharedRange([set, { min: 5, max: 5 }]), null);
+  assert.deepEqual(moveReps([set], 0, 3), [{ min: 8, max: 12 }]);
 });

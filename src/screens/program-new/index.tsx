@@ -13,7 +13,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Sheet } from '@/components/ui/sheet';
 import { formatShortDate } from '@/domain/format';
-import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, plate, toPlanEdits, weekPlaces, weekWarning, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
+import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, plate, toPlanEdits, isOnlyThatWeek, spreadEdits, weekPlaces, weekWarning, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
 import { mondayOf, weekRange } from '@/domain/program';
 import { useHevyData } from '@/screens/hevy/use-hevy-data';
 import { spacing, useTheme } from '@/theme';
@@ -227,8 +227,12 @@ export function NewProgramScreen() {
           planned={(editing.exercise.planned ?? editing.exercise.weeks)[editing.index]}
           edited={editedFields(editing.exercise.weeks[editing.index], editing.exercise.planned?.[editing.index]).length > 0}
           stepKg={plate(blocks[place.block].progression.stepKg)}
+          canSpread={edits.some((e) => isOnlyThatWeek(e, { routineId: editing.exercise.routineId, position: editing.exercise.position, place }))}
           onSave={(values) => {
-            setEdits([...edits, { routineId: editing.exercise.routineId, position: editing.exercise.position, place, ...values }]);
+            const target = { routineId: editing.exercise.routineId, position: editing.exercise.position, place };
+            const before = values.onward ? spreadEdits(edits, target) : edits;
+            // Solo `onward`: no cambió ningún número, alcanza con extender lo ya guardado.
+            setEdits(Object.keys(values).length > 1 ? [...before, { ...target, ...values }] : before);
             setEditing(null);
           }}
           onReset={(onward) => {

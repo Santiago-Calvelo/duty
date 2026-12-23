@@ -120,6 +120,11 @@ export function splitEdits(draft: ProgramDraft, next: ProgramDraft, edits: Draft
   return { kept, lostWeeks: [...new Set(edits.filter((e) => !kept.includes(e)).map((e) => weekOf(before, e.place)))].sort((a, b) => a - b) };
 }
 
+type Target = Pick<DraftEdit, 'routineId' | 'position' | 'place'>;
+/** Un cambio de solo esa semana: todavía se puede pasar a las siguientes. */
+export const isOnlyThatWeek = (e: DraftEdit, t: Target) => !e.onward && !e.reset && e.routineId === t.routineId && e.position === t.position && samePlace(e.place, t.place);
+export const spreadEdits = (edits: DraftEdit[], target: Target) => edits.map((e) => (isOnlyThatWeek(e, target) ? { ...e, onward: true } : e));
+
 /** Vuelve a la propuesta en una semana, o también en las siguientes. */
 export function resetEdits(draft: ProgramDraft, edits: DraftEdit[], target: Pick<DraftEdit, 'routineId' | 'position' | 'place' | 'onward'>): DraftEdit[] {
   const places = weekPlaces(draft);
