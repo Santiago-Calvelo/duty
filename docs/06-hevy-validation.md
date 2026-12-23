@@ -95,7 +95,7 @@ El 21 de diciembre de 2026 se ejecutaron las pruebas automáticas del backend (`
 Estado de cada una:
 
 1. **Permiso `modify-workout`: se mantiene**, por decisión de producto, pensando en Programs. Permite leer, registrar y editar entrenamientos; crear y editar rutinas solo requiere `modify-routine`. Los Términos (§7) piden solicitar solo los permisos esenciales, así que conviene revisarlo antes de pedir la aprobación.
-2. **Borrado al desconectar: implementado.** Si Hevy indica que el acceso fue revocado, se elimina la cuenta de DUTY con sus rutinas, catálogo y tokens. Se detecta al usar la app o, en cuentas sin uso, en una revisión cada hora de las que llevan más de un día inactivas. También borra los programas: contienen una copia de las rutinas de Hevy y los Términos (§9) obligan a borrar esos datos.
+2. **Borrado al desconectar: implementado.** Si Hevy indica que el acceso fue revocado, se elimina la cuenta de DUTY con sus rutinas, catálogo y tokens. Se detecta al usar la app o, en cuentas sin uso, en una revisión cada hora de las que llevan más de un día inactivas. También borra los programas: contienen una copia de las rutinas de Hevy y los Términos (§9) obligan a borrar esos datos. Excepción: si antes un refresh quedó sin respuesta, el rechazo puede deberse a ese corte y no a una desconexión, porque cada refresh token sirve una vez. En ese caso se pide volver a entrar y los datos se conservan 7 días como máximo. Hevy no documenta este caso: el plazo es una interpretación nuestra de "sin demora indebida".
 3. **Reintentos ante 429: sin corregir.** `backend/src/hevy/client.ts` reintenta a los 1, 2 y 4 segundos, pero la ventana de Hevy puede durar hasta 5 minutos. Esos reintentos casi siempre fallarán.
 
 ## Riesgo principal

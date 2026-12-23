@@ -47,6 +47,7 @@ const makeRoutine = (id: string, title: string) => ({
 });
 let remote: Record<string, any> = {};
 let events: object[] = [];
+let onEvents = async () => {};
 
 before(async () => {
   await prisma.user.deleteMany({ where: { hevyUserId: { startsWith: HEVY_USER } } });
@@ -67,7 +68,10 @@ before(async () => {
   globalThis.fetch = (async (url: string, init: { method?: string; body?: string }) => {
     if (String(url).endsWith('/api/token')) return Response.json({ error: 'invalid_grant' }, { status: 400 });
     if (revoked) return new Response('{}', { status: 401 });
-    if (new URL(url).pathname === '/v1/workouts/events') return Response.json({ page: 1, page_count: 1, events });
+    if (new URL(url).pathname === '/v1/workouts/events') {
+      await onEvents();
+      return Response.json({ page: 1, page_count: 1, events });
+    }
     const id = new URL(url).pathname.split('/').pop()!;
     if (!remote[id]) return Response.json({ error: 'not found' }, { status: 404 });
     if (init.method === 'PUT') {
@@ -235,6 +239,7 @@ test('la semana 0 devuelve las rutinas originales, y después se puede volver a 
 });
 
 test('por % de 1RM: se estima desde la rutina y el del usuario vale para todas las rutinas', async () => {
+  await publish(0); // sin una semana de otro programa en Hevy, se planifica sobre la rutina guardada
   // Mismo ejercicio con otras reps en la segunda rutina: una sola estimación, y el mismo peso en las dos.
   const pull = await prisma.hevyRoutine.findFirstOrThrow({ where: { id: routineIds[1] } });
   const long = structuredClone(makeRoutine('pull', 'Pull')) as any;
@@ -325,9 +330,68 @@ test('analysis: guarda los entrenos de las rutinas del programa, refleja bajas y
   assert.equal(await prisma.performedWorkout.count({ where: { userId } }), 0);
 });
 
+test('un programa sobre la descarga de otro parte de la rutina original con el peso ganado', async () => {
+  const type = (weeks: number, setsPct: number, rir: number, reps: number) => ({ weeks, setsPct, rir, pct: 75, reps });
+  const cycle = { normal: type(1, 100, 3, 0), load: { ...type(2, 150, 1, 0), pctStep: 0 }, deload: type(1, 50, 4, -2) };
+  remote.solo = makeRoutine('solo', 'Solo');
+  remote.solo.exercises[0].exercise_template_id = 'tpl-bench';
+  const solo = await prisma.hevyRoutine.create({ data: { userId, hevyId: 'solo', title: 'Solo', hevyUpdatedAt: new Date(), raw: remote.solo } });
+  const body = { name: 'A', startDate: '2026-12-21', mesocycles: [{ name: 'M', weeks: 4, progression: { mode: 'reps', stepKg: 2.5, deloadLoadPct: 10, cycle } }], routines: [{ routineId: solo.id, days: [1] }] };
+  const detail = async (pid: string) => (await call('GET', `/programs/${pid}`)).body;
+  const sets = async (pid: string) => (await detail(pid)).weeks.map((w: any) => w.plannedSets);
+  const send = async (pid: string, week: number, overwrite?: string[]) => (await call('POST', `/programs/${pid}/publish`, { week, overwrite })).body.results[0].status;
+
+  const a = (await call('POST', '/programs', body)).body.id;
+  const routine = (await detail(a)).routines[0].id;
+  await call('PUT', `/programs/${a}/routines/${routine}/exercises/0`, { weeks: [{ week: 3, kg: 90 }, { week: 4, kg: 120 }] });
+  assert.deepEqual([await send(a, 3), await send(a, 4)], ['synced', 'synced']); // 4 es la descarga: su peso no cuenta
+
+  const b = (await call('POST', '/programs', { ...body, name: 'B' })).body.id;
+  assert.deepEqual(await sets(b), await sets(a));
+  const [bench] = (await call('GET', `/programs/${b}/weeks/1`)).body.exercises;
+  assert.deepEqual([bench.kg, bench.setReps], [90, Array(2).fill({ min: 6, max: 8 })]);
+
+  assert.equal(await send(b, 1), 'synced'); // lo que hay en Hevy lo puso A: no es un conflicto
+  assert.equal((await detail(a)).routines[0].published, null);
+  assert.equal(await send(b, 0), 'synced');
+  assert.deepEqual(remote.solo.exercises[0].sets.map((x: any) => x.weight_kg), [40, 80, 80]);
+
+  // Si el usuario rearmó la rutina en Hevy, esa es la nueva base.
+  assert.equal(await send(b, 2), 'synced');
+  remote.solo.exercises.pop();
+  const c = (await call('POST', '/programs', { ...body, name: 'C' })).body.id;
+  assert.equal((await call('GET', `/programs/${c}/weeks/1`)).body.exercises.length, 1);
+  for (const pid of [a, b, c]) await call('DELETE', `/programs/${pid}`);
+});
+
+test('dos ediciones a la vez del mismo ejercicio no duplican sets ni se pierden', async () => {
+  const url = `/programs/${id}/routines/${push.id}/exercises/0`;
+  for (let i = 0; i < 5; i++) {
+    const done = await Promise.all([call('PUT', url, { weeks: [{ week: 1, sets: 3, kg: 60 + i }] }), call('PUT', url, { weeks: [{ week: 1, sets: 3, rir: i }] })]);
+    assert.deepEqual(done.map((r) => r.status), [200, 200]);
+    const [w] = (await call('GET', url)).body.weeks;
+    assert.deepEqual([w.sets, w.kg, w.rir], [3, 60 + i, i]);
+  }
+});
+
+test('un programa creado durante la sync: el tramo se vuelve a leer desde su inicio', async () => {
+  events = [];
+  let created = '';
+  onEvents = async () => {
+    onEvents = async () => {};
+    created = (await call('POST', '/programs', payload())).body.id;
+  };
+  const cursor = () => prisma.syncCursor.count({ where: { userId, resource: 'workouts' } });
+  await syncWorkouts(userId);
+  assert.equal(await cursor(), 0);
+  await syncWorkouts(userId);
+  assert.equal(await cursor(), 1);
+  await call('DELETE', `/programs/${created}`);
+});
+
 test('revocar en Hevy borra también los programas', async () => {
   revoked = true;
-  assert.equal((await publish(2)).status, 401);
+  assert.equal((await call('POST', '/programs', payload())).status, 401);
   assert.equal(await prisma.user.count({ where: { id: userId } }), 0);
   assert.equal(await prisma.plannedSet.count({ where: { userId } }), 0);
 });

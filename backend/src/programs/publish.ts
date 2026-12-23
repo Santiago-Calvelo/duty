@@ -7,6 +7,9 @@ import { bodyFromHevy, bodyFromPlan, samePrescription, type HevyExerciseBody } f
 
 type HevyRoutine = HevyRoutineRaw & { id: string; title: string; folder_id: number | null; updated_at: string };
 
+/** Rutina de la que parte un programa. `original`: la de antes de cualquier programa, si no es la misma. */
+export type RoutineContent = HevyRoutineRaw & { accessories?: number[]; original?: HevyRoutineRaw };
+
 export interface PublishResult {
   routineId: string;
   title: string;
@@ -42,9 +45,12 @@ export async function publishWeek(userId: string, programId: string, week: numbe
     const session = t.sessions[0];
     if (week > 0 && !session) continue;
     const report = (status: PublishResult['status']) => results.push({ routineId: t.id, title: t.name, status });
-    const original = t.content as unknown as HevyRoutineRaw;
+    const content = t.content as unknown as RoutineContent;
+    const original = content.original ?? content;
     try {
-      const last = await prisma.publication.findFirst({ where: { session: { templateId: t.id }, status: { in: [...PUBLISHED] } }, orderBy: { publishedAt: 'desc' } });
+      // Por rutina de Hevy: lo último que tiene pudo enviarlo otro programa.
+      const sentHere = { userId, hevyRoutineId: t.hevyRoutineId };
+      const last = await prisma.publication.findFirst({ where: { ...sentHere, status: { in: [...PUBLISHED] } }, orderBy: { publishedAt: 'desc' } });
       // Esta semana ya está enviada y el plan no cambió: no se gasta cuota ni se toca lo que el usuario editó después.
       if (week > 0 && last?.status === 'SYNCED' && last.sessionId === session.id) {
         report('synced');
@@ -66,7 +72,7 @@ export async function publishWeek(userId: string, programId: string, week: numbe
       // Se relee para comparar la próxima vez con lo que Hevy guardó de verdad; si falla, vale lo enviado.
       const saved = await readRoutine(userId, t.hevyRoutineId!).catch(() => null);
       await prisma.$transaction([
-        prisma.publication.updateMany({ where: { session: { templateId: t.id } }, data: { status: 'LOCAL' } }),
+        prisma.publication.updateMany({ where: sentHere, data: { status: 'LOCAL' } }),
         ...(week > 0
           ? [
               prisma.publication.create({
