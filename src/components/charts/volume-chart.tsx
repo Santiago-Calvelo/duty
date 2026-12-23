@@ -8,10 +8,12 @@ import { weekAxisLabel } from '@/domain/format';
 import type { Program } from '@/domain/types';
 import { createStyles, fontFamily, useTheme } from '@/theme';
 
-import { axisLabel, buildReadout, chartAxis, hasActualSeries, metricValue, weekA11yLabel, weekKind, type Metric } from './chart-model';
+import { axisLabel, buildReadout, chartAxis, hasActualSeries, metricValue, pctAxis, weekA11yLabel, weekKind, type Metric } from './chart-model';
 import { ChartColumns, ChartLegend, ChartReadout, LegendItem, useChartWidth, type ChartInset } from './chart-parts';
 
 const INSET: ChartInset = { left: 34, right: 8 };
+/** Con lugar para el eje del % del 1RM. */
+const INSET_PCT: ChartInset = { left: 34, right: 42 };
 const TOP = 12;
 const PLOT_HEIGHT = 112;
 const FOOTER_HEIGHT = 46;
@@ -55,8 +57,9 @@ export interface VolumeChartProps {
 }
 
 /**
- * Progresión semanal de lo planificado: sets, kg o RIR promedio. La línea es una curva monótona (Fritsch–Carlson): suaviza
- * entre puntos sin rebasar nunca los datos (no inventa picos ni valles). Eje Y desde 0.
+ * Progresión semanal de lo planificado: sets, kg o RIR promedio. Los sets van en barras y, encima, el % del 1RM en una línea
+ * con su propio eje: así se ve que con menos sets puede haber más intensidad. Las líneas son curvas monótonas
+ * (Fritsch–Carlson): suavizan entre puntos sin rebasar nunca los datos. El eje izquierdo parte de 0.
  */
 export function VolumeChart({ program }: VolumeChartProps) {
   const styles = useStyles();
@@ -72,18 +75,27 @@ export function VolumeChart({ program }: VolumeChartProps) {
   const options = [{ value: 'sets' as const, label: 'Sets' }, ...(hasKg ? [{ value: 'kg' as const, label: 'Kg' }] : []), ...(hasRir ? [{ value: 'rir' as const, label: 'Avg RIR' }] : [])];
   const metric = options.some((o) => o.value === picked) ? picked : 'sets';
   const { max, ticks } = chartAxis(weeks, metric);
-  const plotW = width - INSET.left - INSET.right;
+  const bars = metric === 'sets';
+  const withPct = bars && weeks.every((w) => w.pctAvg != null);
+  const pct = withPct ? pctAxis(weeks) : null;
+  const inset = pct ? INSET_PCT : INSET;
+  const plotW = width - inset.left - inset.right;
   const cw = plotW / weeks.length;
   const baseline = TOP + PLOT_HEIGHT;
-  const xAt = (i: number) => INSET.left + cw * (i + 0.5);
+  const xAt = (i: number) => inset.left + cw * (i + 0.5);
   const yAt = (v: number) => TOP + PLOT_HEIGHT * (1 - v / max);
 
-  const planned = weeks.map((w, i) => ({ x: xAt(i), y: yAt(metricValue(w, metric)) }));
+  const barWidth = Math.min(36, cw * 0.62);
+  const yPct = (v: number) => TOP + PLOT_HEIGHT * (1 - (v - pct!.min) / (pct!.max - pct!.min));
+
+  // La línea: el % del 1RM sobre las barras o el valor elegido. Sin 1RM, quedan solo las barras.
+  const planned = bars ? (pct ? weeks.map((w, i) => ({ x: xAt(i), y: yPct(w.pctAvg!) })) : []) : weeks.map((w, i) => ({ x: xAt(i), y: yAt(metricValue(w, metric)) }));
+  const lineColor = bars ? colors.textPrimary : colors.primary;
   const line = smoothPath(planned);
-  const area = `${line} L${planned[planned.length - 1].x.toFixed(1)} ${baseline} L${planned[0].x.toFixed(1)} ${baseline} Z`;
+  const area = bars ? '' : `${line} L${planned[planned.length - 1].x.toFixed(1)} ${baseline} L${planned[0].x.toFixed(1)} ${baseline} Z`;
 
   // Serie ejecutada: tramos continuos solo entre datos presentes (los ausentes quedan como hueco).
-  const showActual = metric === 'sets' && hasActualSeries(weeks);
+  const showActual = bars && hasActualSeries(weeks);
   const runs: Pt[][] = [];
   let open: Pt[] = [];
   weeks.forEach((w, i) => {
@@ -118,8 +130,8 @@ export function VolumeChart({ program }: VolumeChartProps) {
           </Defs>
           {ticks.map((t) => (
             <Line key={t}
-                x1={INSET.left}
-                x2={width - INSET.right}
+                x1={inset.left}
+                x2={width - inset.right}
                 y1={yAt(t)}
                 y2={yAt(t)}
                 stroke={colors.chartGrid}
@@ -130,7 +142,7 @@ export function VolumeChart({ program }: VolumeChartProps) {
           {ticks.map((t) => (
             <SvgText
               key={`l${t}`}
-              x={INSET.left - 8}
+              x={inset.left - 8}
               y={yAt(t) + 4}
               fontSize={12}
               fontFamily={fontFamily.monoRegular}
@@ -140,14 +152,23 @@ export function VolumeChart({ program }: VolumeChartProps) {
               {axisLabel(t)}
             </SvgText>
           ))}
-          <Path d={area} fill={`url(#${gradientId})`} />
-          <Path d={line} stroke={colors.primary} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" fill="none" />
+          {pct?.ticks.map((t) => (
+            <SvgText key={`p${t}`} x={width - inset.right + 6} y={yPct(t) + 4} fontSize={12} fontFamily={fontFamily.monoRegular} fill={colors.textMuted}>
+              {`${t}%`}
+            </SvgText>
+          ))}
+          {bars
+            ? weeks.map((w, i) => (
+                <Rect key={`b${i}`} x={xAt(i) - barWidth / 2} y={yAt(w.plannedSets)} width={barWidth} height={baseline - yAt(w.plannedSets)} rx={3} fill={colors.chartPlanned} fillOpacity={i === selectedIndex ? 1 : 0.65} />
+              ))
+            : <Path d={area} fill={`url(#${gradientId})`} />}
+          <Path d={line} stroke={lineColor} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" fill="none" />
           {showActual
             ? actualSegments.map((d) => (
                 <Path key={d} d={d} stroke={colors.textPrimary} strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" fill="none" />
               ))
             : null}
-          {planned.map((p, i) => (i === selectedIndex ? null : <Circle key={i} cx={p.x} cy={p.y} r={4} fill={colors.primary} />))}
+          {planned.map((p, i) => (i === selectedIndex ? null : <Circle key={i} cx={p.x} cy={p.y} r={4} fill={lineColor} />))}
           {showActual
             ? weeks.map((w, i) =>
                 w.actualSets == null ? null : (
@@ -155,12 +176,12 @@ export function VolumeChart({ program }: VolumeChartProps) {
                 ),
               )
             : null}
-          <Circle cx={planned[selectedIndex].x} cy={planned[selectedIndex].y} r={7} fill={colors.pointFill} stroke={colors.textPrimary} strokeWidth={2.5} />
+          {planned.length ? <Circle cx={planned[selectedIndex].x} cy={planned[selectedIndex].y} r={7} fill={colors.pointFill} stroke={colors.textPrimary} strokeWidth={2.5} /> : null}
         </Svg>
         <ChartColumns
           count={weeks.length}
           height={totalHeight}
-          inset={INSET}
+          inset={inset}
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
           accessibilityLabelFor={(i) => weekA11yLabel(weeks[i], currentWeek, metric)}
@@ -170,17 +191,18 @@ export function VolumeChart({ program }: VolumeChartProps) {
                 {weekAxisLabel(weeks[i].index)}
               </AppText>
               <AppText variant="secondary" color={selected ? 'textPrimary' : 'textMuted'} numberOfLines={1}>
-                {weeks.length > 6 ? (weekKind(weeks[i])?.[0] ?? '') : (weekKind(weeks[i]) ?? '')}
+                {weeks.length > 6 || cw < 46 ? (weekKind(weeks[i])?.[0] ?? '') : (weekKind(weeks[i]) ?? '')}
               </AppText>
               <View style={[styles.currentMark, weeks[i].index === currentWeek && styles.currentMarkOn]} />
             </View>
           )}
         />
       </View>
-      {showActual ? (
+      {showActual || pct ? (
         <ChartLegend>
-          <LegendItem label="Planned" swatch={<View style={styles.swatchPlanned} />} />
-          <LegendItem label="Performed" swatch={<View style={styles.swatchActual} />} />
+          <LegendItem label="Planned sets" swatch={<View style={styles.swatchPlanned} />} />
+          {pct ? <LegendItem label="Average % of 1RM" swatch={<View style={styles.swatchPct} />} /> : null}
+          {showActual ? <LegendItem label="Performed" swatch={<View style={styles.swatchActual} />} /> : null}
         </ChartLegend>
       ) : null}
       <AppText variant="secondary" color="textMuted" style={styles.caption}>
@@ -195,7 +217,8 @@ const useStyles = createStyles((t) => ({
   metric: { marginBottom: 8 },
   currentMark: { width: 14, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
   currentMarkOn: { backgroundColor: t.colors.primary },
-  swatchPlanned: { width: 18, height: 3, borderRadius: 2, backgroundColor: t.colors.primary },
+  swatchPlanned: { width: 12, height: 12, borderRadius: 3, backgroundColor: t.colors.chartPlanned },
+  swatchPct: { width: 18, height: 3, borderRadius: 2, backgroundColor: t.colors.textPrimary },
   swatchActual: { width: 18, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: t.colors.textPrimary },
   caption: { marginTop: 4 },
 }));

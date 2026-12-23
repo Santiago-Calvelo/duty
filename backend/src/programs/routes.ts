@@ -4,7 +4,7 @@ import { HevyDisconnected } from '../auth/hevy';
 import { requireSession } from '../auth/session';
 import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
-import { accessoryByDefault, applyEdit, applyPlanEdits, estimateOneRepMax, hasWeekTypes, isWork, planExercise, plate, raises, repercent, restep, retarget, rulesByTag, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanEdit, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
+import { accessoryByDefault, applyEdit, applyPlanEdits, averagePct, estimateOneRepMax, hasWeekTypes, isWork, planExercise, plate, raises, repercent, restep, retarget, rulesByTag, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanEdit, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
 import { refreshRoutines } from '../hevy/sync';
 import { dropOrphanWorkouts, forgetWorkoutCursor, type HevyWorkoutRaw } from '../hevy/workouts';
@@ -292,18 +292,21 @@ export async function programRoutes(app: FastifyInstance) {
       prisma.plannedSession.findMany({
         where: { template: { programId: program.id } },
         orderBy: [{ day: 'asc' }, { title: 'asc' }],
-        select: { id: true, templateId: true, day: true, title: true, microcycle: { select: { weekIndex: true } }, exercises: { select: { exerciseTemplate: { select: { type: true, primaryMuscleGroup: true } }, sets: { select: { setType: true, rir: true, loadValue: true, repsMin: true, repsMax: true } } } } },
+        select: { id: true, templateId: true, day: true, title: true, microcycle: { select: { weekIndex: true } }, exercises: { select: { exerciseTemplate: { select: { hevyId: true, type: true, primaryMuscleGroup: true, oneRepMaxKg: true } }, sets: { select: { setType: true, rir: true, loadValue: true, repsMin: true, repsMax: true } } } } },
       }),
       prisma.routineTemplate.findMany({
         where: { programId: program.id },
         orderBy: { name: 'asc' },
-        select: { id: true, name: true },
+        select: { id: true, name: true, content: true },
       }),
       prisma.publication.findMany({
         where: { session: { template: { programId: program.id } }, status: { in: [...PUBLISHED] } },
         select: { status: true, publishedAt: true, session: { select: { templateId: true, microcycle: { select: { weekIndex: true } } } } },
       }),
     ]);
+    const routines = templates.map((t) => t.content as unknown as HevyRoutineRaw);
+    const byId = new Map(sessions.flatMap((s) => s.exercises.map(({ exerciseTemplate: t }) => [t.hevyId, t] as const)));
+    const maxes = new Map([...byId].map(([id, t]) => [id, oneRepMaxOf(t, routines).kg]));
     return {
       ...summary(program),
       weeks: weekRules(blocksOf(program)).map((w) => {
@@ -320,6 +323,7 @@ export async function programRoutes(app: FastifyInstance) {
           plannedSets: muscles.reduce((n, m) => n + m.sets, 0),
           muscles,
           tonnageKg: tonnage(exercises),
+          pctAvg: averagePct(own.flatMap((s) => s.exercises.map((e) => ({ oneRepMax: maxes.get(e.exerciseTemplate.hevyId)!, sets: e.sets })))),
           rir: rirs.length ? { min: Math.min(...rirs), max: Math.max(...rirs) } : null,
           sessions: own.map((s) => ({ id: s.id, routineId: s.templateId, day: s.day, title: s.title, exerciseCount: s.exercises.length })),
         };

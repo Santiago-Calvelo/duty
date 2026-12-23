@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessoryByDefault, applyEdit, applyPlanEdits, bodyFromPlan, estimateOneRepMax, generate, generateByType, repercent, restep, retarget, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
+import { accessoryByDefault, applyEdit, applyPlanEdits, averagePct, bodyFromPlan, estimateOneRepMax, generate, generateByType, repercent, restep, retarget, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
 const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, mainOnly: false, setsStartPct: 100, setsEndPct: 100, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
@@ -275,6 +275,15 @@ test('series por músculo y kilos de la semana: sin calentamiento ni pesos que n
   const week = [e('triceps', [set()]), e('chest', base), e(null, [set({ loadValue: 20 })], 'bodyweight_assisted_reps'), e('chest', [set({ repsMin: 5, repsMax: 5 })]), e('biceps', [set({ setType: 'warmup' })])];
   assert.deepEqual(setsByMuscle(week), [{ muscle: 'chest', sets: 5 }, { muscle: 'other', sets: 1 }, { muscle: 'triceps', sets: 1 }]);
   assert.equal(tonnage(week), 60 * 7 + (60 + 60 + 50 + 50) * 7 + 60 * 5);
+});
+
+test('% promedio del 1RM: cada ejercicio cuenta una vez, sin calentamiento ni ejercicios sin 1RM', () => {
+  const light = { oneRepMax: 100, sets: [set({ setType: 'warmup', loadValue: 20 }), set({ loadValue: 60 })] };
+  const heavy = (sets: number) => ({ oneRepMax: 100, sets: Array.from({ length: sets }, () => set({ loadValue: 80 })) });
+  assert.equal(averagePct([light, heavy(1)]), 70);
+  assert.equal(averagePct([light, heavy(5)]), 70); // más sets no mueven el promedio
+  assert.equal(averagePct([light, { oneRepMax: null, sets: [set()] }, { oneRepMax: 100, sets: [set({ loadValue: null })] }]), 60);
+  assert.equal(averagePct([{ oneRepMax: null, sets: [set()] }]), null);
 });
 
 test('salto de 1 kg: sube exacto desde medios kilos y el % se redondea a 1 kg', () => {

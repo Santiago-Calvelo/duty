@@ -568,6 +568,19 @@ export function tonnage(exercises: { type: string | null; sets: Pick<PlanSet, 's
   return Math.round(kg);
 }
 
+/**
+ * % promedio del 1RM en los sets de trabajo de una semana; `null` si ningún ejercicio tiene 1RM y peso. Cada ejercicio
+ * cuenta una vez, tenga los sets que tenga: así, cambiar la cantidad de sets no mueve el promedio.
+ */
+export function averagePct(exercises: { oneRepMax: number | null; sets: Pick<PlanSet, 'setType' | 'loadValue'>[] }[]): number | null {
+  const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
+  const pcts = exercises.flatMap(({ oneRepMax, sets }) => {
+    const loads = sets.filter(isWork).flatMap((s) => s.loadValue || []);
+    return oneRepMax && loads.length ? [(mean(loads) / oneRepMax) * 100] : [];
+  });
+  return pcts.length ? Math.round(mean(pcts) * 10) / 10 : null;
+}
+
 // ---------- Hevy ----------
 
 /** Ejercicios como los recibe `PUT /v1/routines/{id}`. */

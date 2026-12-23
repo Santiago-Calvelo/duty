@@ -23,6 +23,7 @@ const program: Program = {
     rir: null,
     muscles: [],
     tonnageKg: 0,
+    pctAvg: null,
     status: 'planned' as const,
     plannedSets,
     actualSets: null,

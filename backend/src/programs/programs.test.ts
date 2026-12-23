@@ -123,6 +123,7 @@ test('crea el programa y planifica todas las semanas', async () => {
   assert.deepEqual(body.weeks.map((w: any) => w.plannedSets), [9, 9, 9, 6, 9, 9]); // plancha incluida, calentamiento no
   assert.deepEqual(body.weeks[3].muscles, [{ muscle: 'chest', sets: 3 }, { muscle: 'other', sets: 3 }]);
   assert.equal(body.weeks[0].tonnageKg, 80 * 7 * 2 * 3); // Push dos días y Pull uno
+  assert.equal(body.weeks[0].pctAvg, 78.8); // 80 kg de un 1RM estimado de 101,5; la plancha no cuenta
   assert.deepEqual(body.weeks.map((w: any) => w.deload), [false, false, false, true, false, false]);
   assert.deepEqual(body.weeks[0].sessions.map((s: any) => [s.day, s.title]), [[1, 'Push'], [2, 'Pull'], [4, 'Push']]);
   push = body.routines.find((r: any) => r.title === 'Push');
