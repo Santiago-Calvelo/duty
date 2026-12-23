@@ -61,39 +61,39 @@
     },
     {
       "path": "app-icon/duty-adaptive-foreground-432.png",
-      "bytes": 8255,
-      "sha256": "f48aa79fc8fbef44c6bcce46af0001fa860e90dc381866b4ace8a4e40061b249",
+      "bytes": 16527,
+      "sha256": "c175bb2bcb3d1867596d8e460af14abe04eb125f18d87818e311c1db27561606",
       "format": "PNG",
       "width": 432,
       "height": 432
     },
     {
       "path": "app-icon/duty-adaptive-foreground.svg",
-      "bytes": 1212,
-      "sha256": "15b2cd05337c0c24a17240c1791343b8bd4eec489084a6b62f43161eebedf58b",
+      "bytes": 6130,
+      "sha256": "8f97943817440e9a2e969a394bba8814d00a56971738f54185f41d64bae9531d",
       "format": "SVG",
       "viewBox": "0 0 1024 1024"
     },
     {
       "path": "app-icon/duty-app-icon-1024.png",
-      "bytes": 634838,
-      "sha256": "349d67cfb88f4dcf1492fa4df4e474cf5e8171edfbec7bfeca36a0abbfe96222",
+      "bytes": 818601,
+      "sha256": "cdbbacaf93a3793c6f76bed02bb746fa95d1207723feb7edb6efc0e6ff7fd694",
       "format": "PNG",
       "width": 1024,
       "height": 1024
     },
     {
       "path": "app-icon/duty-app-icon-180.png",
-      "bytes": 25076,
-      "sha256": "499ed4d50e8af1e2319a3c666179bb0837dabd03bbdfc082748fc600f216c0d0",
+      "bytes": 37240,
+      "sha256": "480d5c39615568e15406b156eda7f2e1f695acaf233a826f636c6111943b9947",
       "format": "PNG",
       "width": 180,
       "height": 180
     },
     {
       "path": "app-icon/duty-app-icon-192.png",
-      "bytes": 28305,
-      "sha256": "dee8facf726de4843f751c8f65c61ec92c9243ace02222aadec67e66d79e58e8",
+      "bytes": 42072,
+      "sha256": "c4dc4500c2830741d488c021fdd0e8ca67cb7bbb4fba5dea91b67bb144ee4256",
       "format": "PNG",
       "width": 192,
       "height": 192
@@ -108,16 +108,16 @@
     },
     {
       "path": "app-icon/duty-app-icon-512.png",
-      "bytes": 172299,
-      "sha256": "2e7bf8a2b47dea2cc25fe26524b0464d59a950f32bcadf147d4299486fa6efbc",
+      "bytes": 247502,
+      "sha256": "11eaa71d692589d0ec9ed0d3bab0d187ce1419942dd727867454916a329a02ba",
       "format": "PNG",
       "width": 512,
       "height": 512
     },
     {
       "path": "app-icon/duty-app-icon.svg",
-      "bytes": 1453,
-      "sha256": "46d7334569fef77eeb2ccc9aeed5147b0975855a0a4464e2d3edd078d700aa14",
+      "bytes": 6394,
+      "sha256": "1546f2e32b0bc6591363a831e4638ac5ef00ec6bede36b96de85d449e6fce354",
       "format": "SVG",
       "viewBox": "0 0 1024 1024"
     },
