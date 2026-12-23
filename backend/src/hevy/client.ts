@@ -51,6 +51,7 @@ async function hevyRequest<T>(userId: string, path: string, init: { method?: str
     const res = await fetch(`${API}${path}`, {
       ...init,
       headers: { authorization: `Bearer ${token}`, ...(init.body && { 'content-type': 'application/json' }) },
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return (await res.json()) as T;
     // Token rechazado antes de vencer: el refresh distingue un acceso revocado de un fallo puntual.

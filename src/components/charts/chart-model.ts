@@ -24,6 +24,16 @@ export function chartAxis(weeks: WeekPlan[], metric: Metric): { max: number; tic
   return { max, ticks: Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step) };
 }
 
+/** Eje derecho, del % del 1RM. No parte de 0: ahí, una suba de 75 a 85 % casi no se vería. Muestra al menos 20 puntos. */
+export function pctAxis(weeks: WeekPlan[]): { min: number; max: number; ticks: number[] } {
+  const values = weeks.map((w) => w.pctAvg ?? 0);
+  const min = Math.max(0, Math.floor((Math.min(...values) - 5) / 10) * 10);
+  const max = Math.max(min + 20, Math.ceil(Math.max(...values) / 10) * 10);
+  return { min, max, ticks: Array.from({ length: (max - min) / 10 + 1 }, (_, k) => min + k * 10) };
+}
+
+const pctText = (w: WeekPlan) => (w.pctAvg == null ? null : `${Math.round(w.pctAvg)}% of 1RM`);
+
 export const axisLabel = (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n));
 
 export const KIND_LABEL = { normal: 'Normal', load: 'Load', deload: 'Deload' } as const;
@@ -43,7 +53,7 @@ export function weekA11yLabel(week: WeekPlan, currentWeek: number, metric: Metri
   }
   const actual = week.actualSets == null ? (formatRir(week.rir) ?? 'no RIR') : `${week.actualSets} sets performed`;
   const current = week.index === currentWeek ? ', current week' : '';
-  return `Week ${week.index}: ${week.plannedSets} planned sets, ${actual}, ${week.deload ? 'deload' : WEEK_STATUS_LABEL[week.status]}${current}`;
+  return `Week ${week.index}: ${week.plannedSets} planned sets, ${week.pctAvg == null ? '' : `average ${pctText(week)}, `}${actual}, ${week.deload ? 'deload' : WEEK_STATUS_LABEL[week.status]}${current}`;
 }
 
 /** Lectura del dato seleccionado, derivada siempre de los datos fuente. */
@@ -55,7 +65,7 @@ export function buildReadout(program: Program, week: WeekPlan, metric: Metric = 
   return {
     title: `Week ${week.index} · ${kind?.toLowerCase() ?? WEEK_STATUS_LABEL[week.status]}`,
     planned: metric === 'sets' ? `${week.plannedSets} planned sets` : metric === 'kg' ? `${kgText(week.tonnageKg)} planned` : `RIR ${week.rirAvg} on average`,
-    actual: metric !== 'sets' ? null : week.actualSets == null ? formatRir(week.rir) : `Performed: ${week.actualSets} sets`,
+    actual: metric !== 'sets' ? null : [pctText(week), week.actualSets == null ? formatRir(week.rir) : `Performed: ${week.actualSets} sets`].filter(Boolean).join('  ·  ') || null,
     delta:
       change == null || text == null
         ? null

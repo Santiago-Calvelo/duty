@@ -70,7 +70,7 @@ export interface ChartReadoutProps {
   title: string;
   /** Texto de la serie planificada. */
   planned: string;
-  /** Texto de la serie ejecutada o, sin ella, el RIR planificado. */
+  /** % del 1RM y la serie ejecutada o, sin ella, el RIR planificado. */
   actual: string | null;
   delta: { text: string; direction: 'up' | 'down' | 'flat'; reference: string } | null;
 }
@@ -110,7 +110,7 @@ export function ChartReadout({ title, planned, actual, delta }: ChartReadoutProp
   );
 }
 
-/** Leyenda: solo se muestra cuando hay una serie ejecutada, para distinguirla de la planificada. */
+/** Leyenda: solo se muestra cuando hay más de una serie. */
 export function ChartLegend({ children }: { children: ReactNode }) {
   return <View style={styles.legend}>{children}</View>;
 }

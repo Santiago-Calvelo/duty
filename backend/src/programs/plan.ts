@@ -176,7 +176,7 @@ const jumped = (kg: number, rules: Progression, dir: number) => Math.max(0, roun
 const WEEKLY_GROWTH = 0.025;
 
 /** Lleva el set más pesado a `kg`; los demás se mueven lo mismo, así se conservan pirámides y back-offs. */
-function shiftTo(sets: PlanSet[], kg: number, step: number): PlanSet[] {
+export function shiftTo(sets: PlanSet[], kg: number, step: number): PlanSet[] {
   const top = topLoad(sets);
   return top == null ? sets : sets.map((s) => (isWork(s) && s.loadValue != null ? { ...s, loadValue: Math.max(0, round(s.loadValue + kg - top, step)) } : s));
 }
@@ -559,6 +559,27 @@ export function setsByMuscle(exercises: { muscle: string | null; sets: { setType
   return [...count].map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
 }
 
+/**
+ * La rutina original de un programa con el peso al que se llegó: el mejor enviado a Hevy fuera de las descargas.
+ * Las semanas por % no cuentan: van con otras reps, y ese peso no serviría para las de la rutina.
+ */
+export function withReachedLoads(
+  original: HevyRoutineRaw & { accessories?: number[] },
+  sent: { rule: WeekRule; exercises: HevyExerciseBody[] }[],
+  typeOf: (hevyTemplateId: string) => string | null,
+): RawExercise[] {
+  return (original.exercises ?? []).map((e, i) => {
+    const type = typeOf(e.exercise_template_id!);
+    const main = usesOneRepMax(type) && !original.accessories?.includes(i);
+    const reached = sent
+      .filter(({ rule, exercises }) => !rule.deload && !(main && rule.pct != null) && exercises[i]?.exercise_template_id === e.exercise_template_id)
+      .flatMap(({ exercises }) => topLoad(setsFromHevy(exercises[i] as RawExercise)) ?? []);
+    if (!reached.length) return e;
+    const loads = shiftTo(setsFromHevy(e), direction(type) > 0 ? Math.max(...reached) : Math.min(...reached), 0.01);
+    return { ...e, sets: e.sets?.map((s, n) => ({ ...s, weight_kg: loads[n].loadValue })) };
+  });
+}
+
 /** Kilos por reps de los sets de trabajo; un rango cuenta por su punto medio. Solo ejercicios donde el peso es toda la carga. */
 export function tonnage(exercises: { type: string | null; sets: Pick<PlanSet, 'setType' | 'loadValue' | 'repsMin' | 'repsMax'>[] }[]): number {
   const kg = exercises
@@ -566,6 +587,19 @@ export function tonnage(exercises: { type: string | null; sets: Pick<PlanSet, 's
     .flatMap((e) => e.sets.filter(isWork))
     .reduce((sum, s) => sum + (s.loadValue ?? 0) * (((s.repsMin ?? s.repsMax ?? 0) + (s.repsMax ?? s.repsMin ?? 0)) / 2), 0);
   return Math.round(kg);
+}
+
+/**
+ * % promedio del 1RM en los sets de trabajo de una semana; `null` si ningún ejercicio tiene 1RM y peso. Cada ejercicio
+ * cuenta una vez, tenga los sets que tenga: así, cambiar la cantidad de sets no mueve el promedio.
+ */
+export function averagePct(exercises: { oneRepMax: number | null; sets: Pick<PlanSet, 'setType' | 'loadValue'>[] }[]): number | null {
+  const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
+  const pcts = exercises.flatMap(({ oneRepMax, sets }) => {
+    const loads = sets.filter(isWork).flatMap((s) => s.loadValue || []);
+    return oneRepMax && loads.length ? [(mean(loads) / oneRepMax) * 100] : [];
+  });
+  return pcts.length ? Math.round(mean(pcts) * 10) / 10 : null;
 }
 
 // ---------- Hevy ----------

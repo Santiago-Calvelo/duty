@@ -25,6 +25,8 @@ export interface WeekPlan {
   muscles: { muscle: string; sets: number }[];
   /** Kilos por reps planificados. */
   tonnageKg: number;
+  /** % promedio del 1RM planificado; `null` si ningún ejercicio tiene 1RM. */
+  pctAvg: number | null;
   /** Series ejecutadas; `null` = sin datos (no es cero). */
   actualSets: number | null;
 }

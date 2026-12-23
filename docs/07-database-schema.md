@@ -25,7 +25,7 @@
 | Tabla | Columnas relevantes |
 |---|---|
 | `user` | `id`, `hevy_user_id` **UNIQUE**, `username`, `profile_pic_url NULL`, `created_at` |
-| `hevy_credential` | `user_id` PK/FK, `access_token_enc`, `refresh_token_enc`, `expires_at`, `scopes`, `refresh_locked_until NULL` |
+| `hevy_credential` | `user_id` PK/FK, `access_token_enc`, `refresh_token_enc`, `expires_at`, `scopes`, `refresh_pending_since NULL` (un refresh quedó sin respuesta) |
 
 El refresh token de Hevy es de un solo uso: el refresh se serializa por usuario (fila bloqueada) y el token nuevo se guarda antes de usar el access token.
 

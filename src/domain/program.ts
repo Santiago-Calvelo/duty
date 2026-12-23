@@ -50,6 +50,7 @@ export function toProgram(detail: ProgramDetail, today: Date): Program {
       plannedSets: w.plannedSets,
       muscles: w.muscles,
       tonnageKg: w.tonnageKg,
+      pctAvg: w.pctAvg,
       actualSets: null,
     })),
     sessions: detail.weeks.flatMap((w) =>

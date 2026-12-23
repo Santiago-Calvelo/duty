@@ -42,7 +42,7 @@ const routine = (id: string, title: string, rest = 90) => ({
 let remote = [routine('r0', 'Push A')];
 
 before(async () => {
-  await prisma.user.deleteMany({ where: { hevyUserId: HEVY_USER } }); // resto de una corrida fallida
+  await prisma.user.deleteMany({ where: { hevyUserId: { startsWith: HEVY_USER } } }); // resto de una corrida fallida
   const user = await prisma.user.create({ data: { hevyUserId: HEVY_USER, username: 'sync-tester' } });
   userId = user.id;
   await prisma.hevyCredential.create({
@@ -58,7 +58,8 @@ before(async () => {
   cooldown.ms = 0; // los tests sincronizan una tras otra; el cooldown tiene su propio test
 
   // Hevy simulado: catálogo de 1 página y rutinas paginadas de a 10, como la API real.
-  globalThis.fetch = (async (url: string, init: { headers: { authorization: string } }) => {
+  globalThis.fetch = (async (url: string, init: { headers: { authorization: string }; signal?: AbortSignal }) => {
+    assert.ok(init.signal, 'toda llamada a Hevy tiene tiempo máximo');
     assert.equal(init.headers.authorization, 'Bearer acc');
     const u = new URL(url);
     calls.push(u.pathname + u.search);
@@ -206,6 +207,14 @@ test('revocar en Hevy borra los datos de esa cuenta; un fallo de Hevy o de nuest
   refresh = { status: 500, body: {} };
   await sync();
   assert.ok(await prisma.hevyRoutine.count({ where: { userId } }));
+
+  // Un 500 pudo ser un refresh perdido: un rechazo posterior conserva los datos y pide volver a entrar, una sola vez.
+  refresh = { status: 400, body: { error: 'invalid_grant' } };
+  assert.equal((await sync()).error, 'disconnected');
+  assert.ok(await prisma.hevyRoutine.count({ where: { userId } }));
+  assert.equal((await app.inject({ url: '/sync/status', headers })).statusCode, 401);
+  assert.equal((await app.inject({ url: '/sync/status', headers })).statusCode, 200);
+  await prisma.hevyCredential.update({ where: { userId }, data: { refreshPendingSince: null } });
 
   // Cuenta activa: Hevy rechaza un token que aún no vence.
   refresh = { status: 400, body: { error: 'invalid_grant' } };

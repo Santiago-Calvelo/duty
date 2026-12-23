@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
-import { sessionUserId } from './session';
+import { requireSession } from './session';
 import { env } from '../env';
 import { randomCode, sha256 } from './crypto';
 import { authorizeUrl, exchangeCode, saveTokens } from './hevy';
@@ -92,12 +92,9 @@ export async function authRoutes(app: FastifyInstance) {
     return { token };
   });
 
-  app.get('/me', async (req, reply) => {
-    try {
-      const user = await prisma.user.findUniqueOrThrow({ where: { id: await sessionUserId(req) } });
-      return { id: user.id, username: user.username, profilePicUrl: user.profilePicUrl };
-    } catch {
-      return reply.code(401).send({ error: 'unauthorized' });
-    }
+  // En su propio plugin: el resto de las rutas de este archivo no exige sesión.
+  app.register(async (own) => {
+    requireSession(own);
+    own.get('/me', (req) => prisma.user.findUniqueOrThrow({ where: { id: req.userId }, select: { id: true, username: true, profilePicUrl: true } }));
   });
 }

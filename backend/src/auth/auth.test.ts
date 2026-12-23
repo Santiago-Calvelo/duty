@@ -10,7 +10,7 @@ process.env.PUBLIC_URL = 'http://localhost:3011';
 const { buildApp } = await import('../app');
 const { prisma } = await import('../db');
 const { decrypt, encrypt } = await import('./crypto');
-const { getHevyAccessToken } = await import('./hevy');
+const { getHevyAccessToken, HevyDisconnected, saveTokens } = await import('./hevy');
 
 const HEVY_USER = 'test-hevy-user-auth';
 const realFetch = globalThis.fetch;
@@ -104,4 +104,54 @@ test('refresh: usa el token vigente y refresca una sola vez ante llamadas concur
   const [a, b] = await Promise.all([getHevyAccessToken(user.id), getHevyAccessToken(user.id)]);
   assert.equal(refreshCalls, 1);
   assert.equal(a, b);
+});
+
+test('/me: si falla la base responde 500, no una sesión inválida', async () => {
+  const app = await buildApp();
+  const user = await prisma.user.findUniqueOrThrow({ where: { hevyUserId: HEVY_USER } });
+  const { count, findUniqueOrThrow } = prisma.user;
+  const down = async () => {
+    throw new Error('db down');
+  };
+  Object.assign(prisma.user, { count: down, findUniqueOrThrow: down });
+  const res = await app.inject({ url: '/me', headers: { authorization: `Bearer ${app.jwt.sign({ sub: user.id, typ: 'session' })}` } });
+  Object.assign(prisma.user, { count, findUniqueOrThrow });
+  assert.equal(res.statusCode, 500);
+  await app.close();
+});
+
+test('refresh sin respuesta: un rechazo posterior no borra la cuenta y volver a entrar la recupera; a los 7 días sí', async () => {
+  const { id: userId } = await prisma.user.findUniqueOrThrow({ where: { hevyUserId: HEVY_USER } });
+  const hevyFetch = globalThis.fetch;
+  const expire = (data = {}) => prisma.hevyCredential.update({ where: { userId }, data: { expiresAt: new Date(0), ...data } });
+  const exists = () => prisma.user.count({ where: { id: userId } });
+  const answer = (reply: () => Response) => (globalThis.fetch = (async () => reply()) as unknown as typeof fetch);
+  const lost = () => {
+    throw new TypeError('fetch failed');
+  };
+  const rejected = () => Response.json({ error: 'invalid_grant' }, { status: 400 });
+
+  await expire();
+  // Dos a la vez: la que esperaba el turno no puede tomar el rechazo como una desconexión.
+  let first = true;
+  answer(() => (first ? ((first = false), lost()) : rejected()));
+  const both = await Promise.allSettled([getHevyAccessToken(userId), getHevyAccessToken(userId)]);
+  assert.deepEqual(both.map((r) => r.status), ['rejected', 'rejected']);
+  assert.equal(await exists(), 1);
+  await assert.rejects(getHevyAccessToken(userId), HevyDisconnected);
+  assert.equal(await exists(), 1);
+
+  globalThis.fetch = hevyFetch;
+  await saveTokens(userId, { access_token: 'acc-new', refresh_token: 'ref-new', expires_in: 3600 });
+  assert.equal(await getHevyAccessToken(userId), 'acc-new');
+
+  // Tras volver a entrar no queda duda: un rechazo sin corte previo borra enseguida. Pasado el plazo, también.
+  await expire({ refreshPendingSince: new Date(Date.now() - 6 * 86_400_000) });
+  answer(rejected);
+  await assert.rejects(getHevyAccessToken(userId), HevyDisconnected);
+  assert.equal(await exists(), 1);
+  await expire({ refreshPendingSince: new Date(Date.now() - 8 * 86_400_000) });
+  await assert.rejects(getHevyAccessToken(userId), HevyDisconnected);
+  assert.equal(await exists(), 0);
+  globalThis.fetch = hevyFetch;
 });

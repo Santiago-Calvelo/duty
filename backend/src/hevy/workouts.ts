@@ -31,6 +31,7 @@ export async function dropOrphanWorkouts(userId: string): Promise<void> {
 
 /** Trae de Hevy las altas, cambios y bajas de entrenos desde la última vez (o desde el primer programa). */
 export async function syncWorkouts(userId: string): Promise<void> {
+  const startedAt = new Date();
   const cursor = await prisma.syncCursor.findUnique({ where: { userId_resource: { userId, resource: RESOURCE } } });
   if (cursor && Date.now() - cursor.updatedAt.getTime() < cooldown.ms) return;
   let since = cursor?.cursor;
@@ -40,7 +41,6 @@ export async function syncWorkouts(userId: string): Promise<void> {
     // Un día antes: la fecha de inicio es local y la de Hevy, UTC.
     since = new Date(first.startDate!.getTime() - 86_400_000).toISOString();
   }
-  const startedAt = new Date().toISOString();
   const events: WorkoutEvent[] = [];
   for await (const items of pages<WorkoutEvent>(userId, '/v1/workouts/events', 'events', 10, { since })) events.push(...items);
 
@@ -56,6 +56,8 @@ export async function syncWorkouts(userId: string): Promise<void> {
     }
   }
   await prisma.performedWorkout.deleteMany({ where: { userId, hevyWorkoutId: { in: gone } } });
+  // Un programa creado mientras tanto pudo empezar antes de este tramo: la próxima vez se lee desde su inicio.
+  if (await prisma.program.count({ where: { userId, createdAt: { gte: startedAt } } })) return;
   // Recién ahora: si algo falla antes, la próxima vez se relee el mismo tramo.
-  await prisma.syncCursor.upsert({ where: { userId_resource: { userId, resource: RESOURCE } }, create: { userId, resource: RESOURCE, cursor: startedAt }, update: { cursor: startedAt, updatedAt: new Date() } });
+  await prisma.syncCursor.upsert({ where: { userId_resource: { userId, resource: RESOURCE } }, create: { userId, resource: RESOURCE, cursor: startedAt.toISOString() }, update: { cursor: startedAt.toISOString(), updatedAt: new Date() } });
 }

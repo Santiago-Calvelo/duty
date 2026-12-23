@@ -25,6 +25,8 @@ export interface ProgramDetail extends ProgramSummary {
     rir: { min: number; max: number } | null;
     muscles: { muscle: string; sets: number }[];
     tonnageKg: number;
+    /** % promedio del 1RM; `null` si ningún ejercicio tiene 1RM. */
+    pctAvg: number | null;
     sessions: { id: string; routineId: string; day: number; title: string; exerciseCount: number }[];
   }[];
   routines: { id: string; title: string; published: { week: number; outdated: boolean } | null }[];

@@ -74,7 +74,7 @@ export interface SyncState {
   finishedAt?: string;
   templates?: number;
   routines?: number;
-  error?: 'rate_limited' | 'failed';
+  error?: 'rate_limited' | 'disconnected' | 'failed';
 }
 
 // La pide el usuario con un botón (Hevy mira con malos ojos la sync continua, términos §5). El servidor ignora
@@ -91,6 +91,11 @@ const PROFILE = 'profile';
 /** Lo que ve la app: el estado, cuándo fue la última y cuánto falta para poder pedir otra. */
 export async function syncStatus(userId: string) {
   const state = states.get(userId);
+  // La sync corre en segundo plano: la desconexión se avisa acá, una vez, para que al volver a entrar no se repita.
+  if (state?.error === 'disconnected') {
+    states.delete(userId);
+    throw new HevyDisconnected();
+  }
   const saved = state?.finishedAt ? null : await prisma.syncCursor.findUnique({ where: { userId_resource: { userId, resource: PROFILE } } });
   const finishedAt = state?.finishedAt ?? saved?.cursor;
   const wait = finishedAt ? Math.max(0, Math.ceil((Date.parse(finishedAt) + cooldown.ms - Date.now()) / 1000)) : 0;
@@ -115,7 +120,7 @@ export async function refreshRoutines(userId: string, ids: string[]): Promise<vo
 export function startSync(userId: string): { state: SyncState; done: Promise<void> } {
   const current = states.get(userId);
   if (current?.status === 'running') return { state: current, done: Promise.resolve() };
-  if (current?.finishedAt && Date.now() - Date.parse(current.finishedAt) < cooldown.ms) {
+  if (current?.finishedAt && current.error !== 'disconnected' && Date.now() - Date.parse(current.finishedAt) < cooldown.ms) {
     return { state: current, done: Promise.resolve() };
   }
   const state: SyncState = { status: 'running', startedAt: new Date().toISOString() };
@@ -131,7 +136,7 @@ export function startSync(userId: string): { state: SyncState; done: Promise<voi
       state.status = 'idle';
     } catch (err) {
       state.status = 'error';
-      state.error = err instanceof HevyRateLimited ? 'rate_limited' : 'failed';
+      state.error = err instanceof HevyRateLimited ? 'rate_limited' : err instanceof HevyDisconnected ? 'disconnected' : 'failed';
       console.error('sync failed', err);
     } finally {
       state.finishedAt = new Date().toISOString();

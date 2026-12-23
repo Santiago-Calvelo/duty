@@ -12,7 +12,8 @@ Planificador de ciclos de entrenamiento complementario a [Hevy](https://hevy.com
 | Pestaña Hevy: cuenta conectada y rutinas del usuario, con detalle (ejercicios, descansos, sets), solo lectura | Implementado, datos reales |
 | Sincronización con Hevy: automática, con límite de peticiones y cooldown; el usuario no la controla | Implementado |
 | Programs: programa de microciclos, mesociclos y macrociclo armado automáticamente sobre las rutinas de Hevy, editable semana a semana antes de crearlo (progresión por peso, reps o % de 1RM, RIR, descargas), series por músculo, volumen en kg y envío semanal a Hevy con un botón | Implementado; el envío se probó con una cuenta real |
-| Analysis, uso offline con cola de escritura | Pendiente |
+| Analysis: avances de los entrenos hechos desde las rutinas del programa | Implementado |
+| Uso offline con cola de escritura | Pendiente |
 
 ## Arquitectura
 
