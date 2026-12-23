@@ -100,7 +100,7 @@ function ActiveProgram({ program, onChanged }: { program: Program; onChanged: ()
       ) : null}
 
       <Surface style={styles.chart}>
-        <SectionHeader title="Volume progression" />
+        <SectionHeader title="Weekly progression" />
         <VolumeChart program={currentMesocycle(program)} />
       </Surface>
 

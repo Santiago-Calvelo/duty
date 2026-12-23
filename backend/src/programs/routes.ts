@@ -6,7 +6,8 @@ import { prisma } from '../db';
 import type { HevyRoutineRaw } from '../hevy/routes';
 import { accessoryByDefault, applyEdit, applyPlanEdits, estimateOneRepMax, hasWeekTypes, isWork, planExercise, plate, raises, repercent, restep, retarget, rulesByTag, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, type Block, type PlanEdit, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
 import { PUBLISHED, publishWeek } from './publish';
-import { dropOrphanWorkouts, forgetWorkoutCursor, syncWorkouts, type HevyWorkoutRaw } from '../hevy/workouts';
+import { refreshRoutines } from '../hevy/sync';
+import { dropOrphanWorkouts, forgetWorkoutCursor, type HevyWorkoutRaw } from '../hevy/workouts';
 import { analyze } from './analysis';
 
 const uuid = { type: 'string', format: 'uuid' } as const;
@@ -173,7 +174,12 @@ export async function programRoutes(app: FastifyInstance) {
         prisma.program.count({ where }),
         prisma.program.findMany({ where, include: withBlocks, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * pageSize, take: pageSize }),
       ]);
-      return { page, pageSize, pageCount: Math.max(1, Math.ceil(total / pageSize)), total, programs: rows.map(summary) };
+      const sent = await prisma.publication.findMany({
+        where: { userId: req.userId, status: { in: [...PUBLISHED] } },
+        select: { session: { select: { template: { select: { programId: true } } } } },
+      });
+      const inHevy = new Set(sent.map((p) => p.session.template?.programId));
+      return { page, pageSize, pageCount: Math.max(1, Math.ceil(total / pageSize)), total, programs: rows.map((p) => ({ ...summary(p), inHevy: inHevy.has(p.id) })) };
     },
   );
 
@@ -234,6 +240,8 @@ export async function programRoutes(app: FastifyInstance) {
 
   app.post<{ Body: CreateBody }>('/programs', { schema: { body: createBody } }, async (req, reply) => {
     const { userId, body } = req;
+    // La copia para restaurar y la base del plan salen de la rutina de ahora, no de la última sync.
+    await refreshRoutines(userId, body.routines.map((r) => r.routineId));
     const plan = await planOf(userId, body);
     if ('error' in plan) return reply.code(plan.code!).send({ error: plan.error });
     const { routines, rules, plans } = plan;
@@ -307,6 +315,8 @@ export async function programRoutes(app: FastifyInstance) {
           week: w.week,
           mesocycle: w.block,
           deload: w.deload,
+          kind: w.kind,
+          rirAvg: rirs.length ? Math.round((rirs.reduce((a, b) => a + b, 0) / rirs.length) * 10) / 10 : null,
           plannedSets: muscles.reduce((n, m) => n + m.sets, 0),
           muscles,
           tonnageKg: tonnage(exercises),
@@ -333,7 +343,7 @@ export async function programRoutes(app: FastifyInstance) {
     return { deleted: true };
   });
 
-  // Lo entrenado en el programa. Si Hevy no responde, sale de lo ya guardado y se avisa con `stale`.
+  // Lo entrenado en el programa. Sale de lo guardado en la última sincronización.
   app.get<{ Params: { id: string }; Querystring: { utcOffset: number } }>(
     '/programs/:id/analysis',
     { schema: { params: idParams, querystring: { type: 'object', properties: { utcOffset: { ...int(-900, 900), default: 0 } } } } },
@@ -341,14 +351,6 @@ export async function programRoutes(app: FastifyInstance) {
       const { userId } = req;
       const program = await findProgram(userId, req.params.id);
       if (!program) return reply.code(404).send({ error: 'not_found' });
-      const stale = await syncWorkouts(userId).then(
-        () => false,
-        (err) => {
-          if (err instanceof HevyDisconnected) throw err;
-          req.log.error(err, 'workout sync failed');
-          return true;
-        },
-      );
       const [templates, workouts] = await Promise.all([
         prisma.routineTemplate.findMany({ where: { programId: program.id }, select: { hevyRoutineId: true, content: true } }),
         prisma.performedWorkout.findMany({ where: { userId }, orderBy: { startedAt: 'asc' }, select: { raw: true } }),
@@ -357,7 +359,6 @@ export async function programRoutes(app: FastifyInstance) {
       const mains = contents.flatMap((c) => (c.exercises ?? []).filter((_, i) => !c.accessories?.includes(i)).map((e) => e.exercise_template_id!));
       const types = await prisma.exerciseTemplate.findMany({ where: { userId }, select: { hevyId: true, type: true } });
       return {
-        stale,
         ...analyze(workouts.map((w) => w.raw as unknown as HevyWorkoutRaw), {
           startDate: day(program.macrocycles[0].startDate)!,
           weeks: weekRules(blocksOf(program)).map((w) => w.deload),

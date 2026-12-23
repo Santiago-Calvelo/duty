@@ -10,6 +10,7 @@ const { prisma } = await import('../db');
 const { encrypt } = await import('../auth/crypto');
 const { retry } = await import('../hevy/client');
 const { cooldown } = await import('../hevy/sync');
+const { syncWorkouts } = await import('../hevy/workouts');
 
 const HEVY_USER = 'test-hevy-user-programs';
 const realFetch = globalThis.fetch;
@@ -253,6 +254,13 @@ test('por % de 1RM: se estima desde la rutina y el del usuario vale para todas l
 });
 
 test('un programa por tipos de semana se ve entero y se edita antes de guardarlo', async () => {
+  // Crear un plan relee de Hevy: el estado se declara acá. En Pull las series van a 20 reps, así que es accesorio.
+  const pull = makeRoutine('pull', 'Pull');
+  for (const set of pull.exercises[0].sets.slice(1)) Object.assign(set, { reps: 20, rep_range: null });
+  for (const [i, r] of [makeRoutine('push', 'Push'), pull].entries()) {
+    remote[r.id] = r;
+    await prisma.hevyRoutine.update({ where: { id: routineIds[i] }, data: { raw: r } });
+  }
   const type = (weeks: number, setsPct: number, rir: number, pct: number) => ({ weeks, setsPct, rir, pct });
   const cycle = { normal: type(1, 100, 3, 75), load: { ...type(2, 150, 1, 80), pctStep: 2.5, reps: 1 }, deload: { ...type(1, 50, 4, 65), reps: -2 } };
   const body = {
@@ -305,9 +313,12 @@ test('analysis: guarda los entrenos de las rutinas del programa, refleja bajas y
   });
   events = [workout('w1', 'legs', 80, '2026-12-22'), workout('w2', 'legs', 85, '2026-12-29'), workout('free', null, 200, '2026-12-23')];
   const url = `/programs/${created.body.id}/analysis?utcOffset=180`;
+  assert.equal((await call('GET', url)).body.workouts, 0); // ver el análisis no lee Hevy
+  await syncWorkouts(userId);
   const first = await call('GET', url);
-  assert.deepEqual([first.status, first.body.stale, first.body.workouts, first.body.records.length, first.body.lifts[0].pct], [200, false, 2, 1, 6]);
+  assert.deepEqual([first.status, first.body.workouts, first.body.records.length, first.body.lifts[0].pct], [200, 2, 1, 6]);
   events = [{ type: 'deleted', id: 'w2' }];
+  await syncWorkouts(userId);
   assert.equal((await call('GET', url)).body.workouts, 1);
   await call('DELETE', `/programs/${created.body.id}`);
   assert.equal(await prisma.performedWorkout.count({ where: { userId } }), 0);

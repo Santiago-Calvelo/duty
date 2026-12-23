@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { deleteProgram, publishWeek } from '@/api/programs';
+import { deleteProgram, restoreRoutines } from '@/api/programs';
 import { AppText } from '@/components/ui/app-text';
 import { BarList } from '@/components/ui/bar-list';
 import { ConfirmButton } from '@/components/ui/confirm-button';
@@ -42,7 +42,7 @@ export function PlanExtras({ program, onChanged, onDeleted }: { program: Program
           </AppText>
         </View>
       ) : null}
-      {row('settings', 'Plan settings', 'Restore your routines or delete the plan')}
+      {row('settings', 'Plan settings', 'Delete the plan')}
       {open === 'settings' ? <Settings program={program} onChanged={onChanged} onDeleted={onDeleted} /> : null}
     </Surface>
   );
@@ -51,18 +51,13 @@ export function PlanExtras({ program, onChanged, onDeleted }: { program: Program
 function Settings({ program, onChanged, onDeleted }: { program: Program; onChanged: () => Promise<unknown>; onDeleted: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const inHevy = program.routines.some((r) => r.published);
-  // Restaurar reemplaza lo que haya en Hevy, también lo que el usuario cambió allí: el aviso lo dice.
-  const restore = async () => {
-    const results = await publishWeek(program.id, 0, program.routines.map((r) => r.id)).catch(() => null);
-    const unsent = results?.filter((r) => r.status !== 'synced').map((r) => r.title);
-    setError(!results ? 'Could not reach the server. Try again.' : unsent?.length ? `Could not restore: ${unsent.join(', ')}. Try again in 5 minutes.` : null);
-    await onChanged();
-    return !!results && !unsent?.length;
-  };
   const remove = () => deleteProgram(program.id).then(onDeleted, () => setError('Could not delete the plan. Try again.'));
   // Sin las rutinas restauradas no se borra: el plan guarda cómo eran.
   const restoreAndRemove = async () => {
-    if (await restore()) await remove();
+    const failure = await restoreRoutines(program.id);
+    setError(failure);
+    await onChanged();
+    if (!failure) await remove();
   };
   return (
     <View style={styles.content}>
@@ -73,12 +68,9 @@ function Settings({ program, onChanged, onDeleted }: { program: Program; onChang
         </AppText>
       ) : null}
       {inHevy ? (
-        <ConfirmButton
-          label="Restore original routines"
-          message="Your routines in Hevy go back to how they were when you created this plan. Any change made to them in Hevy since then is lost. The plan stays in Duty."
-          confirmLabel="Restore in Hevy"
-          onConfirm={restore}
-        />
+        <AppText variant="secondary" color="textMuted">
+          To get your original routines back and keep the plan, use the Hevy tab.
+        </AppText>
       ) : null}
       <ConfirmButton
         label="Delete plan"

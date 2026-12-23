@@ -6,6 +6,8 @@ export interface SyncState {
   startedAt?: string;
   finishedAt?: string;
   error?: 'rate_limited' | 'failed';
+  /** Segundos hasta poder pedir otra. */
+  waitSeconds: number;
 }
 
 export interface RoutineSummary {
@@ -53,7 +55,7 @@ export interface RoutineDetail {
   exercises: RoutineExercise[];
 }
 
-// La sync no la controla el usuario: la app la pide sola y el servidor aplica su propio cooldown.
+// La pide el usuario con el botón (y el primer ingreso); el servidor aplica el cooldown.
 export const requestSync = () => api<SyncState>('/sync', { method: 'POST' });
 export const getSyncStatus = () => api<SyncState>('/sync/status');
 export const getRoutines = (page: number) => api<RoutinesPage>(`/routines?page=${page}&pageSize=20`);

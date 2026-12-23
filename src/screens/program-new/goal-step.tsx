@@ -41,8 +41,9 @@ export interface GoalStepProps {
 
 /** Paso 1: el objetivo y las rutinas. Con esto DUTY arma el programa entero. */
 export function GoalStep({ goal, onGoal, hevy, week, onWeek, name, placeholder, onName, start, onStart }: GoalStepProps) {
-  const { sync, routines, hasMore, loadingMore, loadMore, failed } = hevy;
-  const empty = failed ? 'Could not load your routines. Check your connection and open this screen again.' : !sync || sync.status === 'running' ? 'Syncing your routines…' : 'You have no routines in Hevy yet. Create one there and come back.';
+  const { routines: loaded, hasMore, loadingMore, loadMore, failed } = hevy;
+  const routines = loaded ?? [];
+  const empty = failed ? 'Could not load your routines. Check your connection and open this screen again.' : !loaded ? 'Loading your routines…' : 'No routines yet. Create one in Hevy, then tap Sync now in the Hevy tab.';
   return (
     <>
       <View style={styles.group}>

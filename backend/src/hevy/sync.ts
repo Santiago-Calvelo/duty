@@ -1,4 +1,6 @@
 import { prisma } from '../db';
+import { HevyDisconnected } from '../auth/hevy';
+import { syncWorkouts } from './workouts';
 import { hevyGet, HevyRateLimited } from './client';
 
 interface HevyRoutine {
@@ -75,14 +77,39 @@ export interface SyncState {
   error?: 'rate_limited' | 'failed';
 }
 
-// El usuario no controla la sync (protege el límite de Hevy, compartido por todos): la app la lanza sola y el
-// servidor ignora las peticiones que lleguen antes de que pase el cooldown.
+// La pide el usuario con un botón (Hevy mira con malos ojos la sync continua, términos §5). El servidor ignora
+// las peticiones antes de que pase el cooldown: el límite de Hevy es por IP y lo comparten todos.
 export const cooldown = { ms: 5 * 60_000 };
 
 // shortcut: estado y candado en memoria (una sola instancia); con varias, usar un candado en Postgres.
 const states = new Map<string, SyncState>();
 
 export const syncState = (userId: string) => states.get(userId) ?? null;
+
+const PROFILE = 'profile';
+
+/** Lo que ve la app: el estado, cuándo fue la última y cuánto falta para poder pedir otra. */
+export async function syncStatus(userId: string) {
+  const state = states.get(userId);
+  const saved = state?.finishedAt ? null : await prisma.syncCursor.findUnique({ where: { userId_resource: { userId, resource: PROFILE } } });
+  const finishedAt = state?.finishedAt ?? saved?.cursor;
+  const wait = finishedAt ? Math.max(0, Math.ceil((Date.parse(finishedAt) + cooldown.ms - Date.now()) / 1000)) : 0;
+  return { status: state?.status ?? (finishedAt ? 'idle' : 'never'), finishedAt, error: state?.error, waitSeconds: wait };
+}
+
+/** Relee de Hevy unas rutinas antes de planificar sobre ellas. Si Hevy no responde, vale lo guardado. */
+export async function refreshRoutines(userId: string, ids: string[]): Promise<void> {
+  const rows = await prisma.hevyRoutine.findMany({ where: { userId, deletedAt: null, id: { in: ids } }, select: { hevyId: true } });
+  for (const { hevyId } of rows) {
+    try {
+      const { routine: r } = await hevyGet<{ routine: HevyRoutine }>(userId, `/v1/routines/${encodeURIComponent(hevyId)}`);
+      await prisma.hevyRoutine.update({ where: { userId_hevyId: { userId, hevyId } }, data: { title: r.title, hevyUpdatedAt: new Date(r.updated_at), raw: r as object } });
+    } catch (err) {
+      if (err instanceof HevyDisconnected) throw err;
+      console.error('routine refresh failed', err);
+    }
+  }
+}
 
 /** Lanza la sync en segundo plano. Si ya hay una en curso, o terminó hace menos del cooldown, devuelve ese estado. */
 export function startSync(userId: string): { state: SyncState; done: Promise<void> } {
@@ -97,6 +124,10 @@ export function startSync(userId: string): { state: SyncState; done: Promise<voi
     try {
       state.templates = await syncExerciseTemplates(userId);
       state.routines = await syncRoutines(userId);
+      await syncWorkouts(userId);
+      // Para que "última sincronización" sobreviva a un reinicio del servidor.
+      const now = new Date().toISOString();
+      await prisma.syncCursor.upsert({ where: { userId_resource: { userId, resource: PROFILE } }, create: { userId, resource: PROFILE, cursor: now }, update: { cursor: now } });
       state.status = 'idle';
     } catch (err) {
       state.status = 'error';

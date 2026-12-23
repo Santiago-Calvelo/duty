@@ -43,6 +43,8 @@ export function toProgram(detail: ProgramDetail, today: Date): Program {
       index: w.week,
       mesocycle: w.mesocycle,
       deload: w.deload,
+      kind: w.kind,
+      rirAvg: w.rirAvg,
       rir: w.rir,
       status: w.week < now.week ? 'completed' : w.week === now.week ? 'in-progress' : 'planned',
       plannedSets: w.plannedSets,

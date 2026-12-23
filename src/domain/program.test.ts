@@ -44,7 +44,7 @@ test('programContext nombra el bloque de la semana', () => {
 });
 
 test('toProgram: estados por fecha y rutinas pendientes de enviar', () => {
-  const week = (n: number) => ({ week: n, mesocycle: 0, deload: false, plannedSets: 10, rir: null, muscles: [], tonnageKg: 0, sessions: [1, 2, 4].map((day) => ({ id: `${n}-${day}`, routineId: 'r', day, title: 'R', exerciseCount: 5 })) });
+  const week = (n: number) => ({ week: n, mesocycle: 0, deload: false, kind: null, rirAvg: null, plannedSets: 10, rir: null, muscles: [], tonnageKg: 0, sessions: [1, 2, 4].map((day) => ({ id: `${n}-${day}`, routineId: 'r', day, title: 'R', exerciseCount: 5 })) });
   const detail = {
     ...summary('x', '2026-12-14'),
     weeks: [1, 2, 3, 4, 5].map(week),

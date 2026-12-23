@@ -4,6 +4,12 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 
 import { useTheme, type SurfaceTone } from '@/theme';
 
+/** Android descarta el alfa de `rgba()` en los degradados y los pinta opacos: va aparte, como `stopOpacity`. */
+function stop(color: string) {
+  const [, rgb, alpha] = color.match(/^rgba\((.+),\s*([\d.]+)\)$/) ?? [];
+  return rgb ? { stopColor: `rgb(${rgb})`, stopOpacity: Number(alpha) } : { stopColor: color };
+}
+
 /**
  * Relleno tonal de una superficie: degradado vertical (la luz cae desde arriba) y, si el tono lo pide,
  * un resplandor ambiental suave centrado en el borde superior.
@@ -21,8 +27,8 @@ export function SurfaceFill({ tone = 'raised' }: { tone?: SurfaceTone }) {
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id={`${id}-fill`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0" stopColor={fill[0]} />
-            <Stop offset="1" stopColor={fill[1]} />
+            <Stop offset="0" {...stop(fill[0])} />
+            <Stop offset="1" {...stop(fill[1])} />
           </LinearGradient>
           <RadialGradient id={`${id}-glow`} cx="50%" cy="0%" rx="75%" ry="85%">
             <Stop offset="0" stopColor={glowColor} stopOpacity={glow} />

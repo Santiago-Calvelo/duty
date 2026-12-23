@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
 import { requireSession } from '../auth/session';
 import { setsByMuscle } from '../programs/plan';
-import { startSync, syncState } from './sync';
+import { startSync, syncStatus } from './sync';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,9 +32,12 @@ export interface HevyRoutineRaw {
 export async function hevyRoutes(app: FastifyInstance) {
   requireSession(app);
 
-  app.post('/sync', async (req, reply) => reply.code(202).send(startSync(req.userId).state));
+  app.post('/sync', async (req, reply) => {
+    startSync(req.userId);
+    return reply.code(202).send(await syncStatus(req.userId));
+  });
 
-  app.get('/sync/status', async (req) => syncState(req.userId) ?? { status: 'never' });
+  app.get('/sync/status', (req) => syncStatus(req.userId));
 
   // Paginado siempre: nunca se devuelve la lista completa.
   app.get<{ Querystring: { page?: string; pageSize?: string } }>('/routines', async (req) => {

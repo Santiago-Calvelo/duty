@@ -12,6 +12,10 @@ export interface WeekPlan {
   /** Posición del mesociclo en el programa, desde 0. */
   mesocycle: number;
   deload: boolean;
+  /** Normal, carga o descarga; `null` en los programas anteriores a los tipos de semana. */
+  kind: 'normal' | 'load' | 'deload' | null;
+  /** RIR promedio de los sets planificados. */
+  rirAvg: number | null;
   /** RIR planificado de la semana; `null` si ningún set lo tiene. */
   rir: { min: number; max: number } | null;
   status: WeekStatus;

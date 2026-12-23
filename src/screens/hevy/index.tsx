@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import type { RoutineSummary, SyncState } from '@/api/hevy';
+import type { RoutineSummary } from '@/api/hevy';
 import { useAuth } from '@/auth/auth-context';
+import { RestoreRoutines } from '@/components/hevy/restore-routines';
+import { SyncButton } from '@/components/hevy/sync-button';
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
@@ -11,17 +13,9 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Surface } from '@/components/ui/surface';
 import { UnavailableState } from '@/components/ui/unavailable-state';
-import { formatShortDate } from '@/domain/format';
 import { createStyles, spacing, useTheme } from '@/theme';
 
 import { useHevyData } from './use-hevy-data';
-
-function syncLine(sync: SyncState | null): string {
-  if (!sync || sync.status === 'never') return 'Waiting to sync';
-  if (sync.status === 'running') return 'Syncing…';
-  if (sync.status === 'error') return sync.error === 'rate_limited' ? 'Hevy is limiting requests. Duty will try again later.' : 'The last sync failed. Duty will try again later.';
-  return sync.finishedAt ? `Last synced ${formatShortDate(sync.finishedAt)}` : 'Synced';
-}
 
 function RoutineRow({ routine }: { routine: RoutineSummary }) {
   const styles = useStyles();
@@ -52,12 +46,11 @@ function RoutineRow({ routine }: { routine: RoutineSummary }) {
   );
 }
 
-/** Hevy: cuenta conectada, estado de la sincronización (automática) y las rutinas del usuario, en solo lectura. */
+/** Hevy: cuenta conectada, sincronización manual, restaurar las rutinas originales y las rutinas en solo lectura. */
 export function HevyScreen() {
   const { profile } = useAuth();
   const styles = useStyles();
-  const { sync, routines, total, hasMore, loadingMore, failed, loadMore } = useHevyData();
-  const syncing = !sync || sync.status === 'running';
+  const { routines, total, hasMore, loadingMore, failed, loadMore, reload } = useHevyData();
 
   return (
     <Screen>
@@ -79,14 +72,14 @@ export function HevyScreen() {
             </View>
           </View>
         ) : null}
-        <AppText variant="secondary" color={sync?.status === 'error' ? 'error' : 'textMuted'} accessibilityLiveRegion="polite">
-          {syncLine(sync)}
-        </AppText>
+        <SyncButton onSynced={reload} />
       </Surface>
 
+      <RestoreRoutines onRestored={reload} />
+
       {failed ? (
-        <UnavailableState icon="info" title="Could not reach the server" message="Check your connection. Duty will try again the next time you open the app." />
-      ) : routines.length > 0 ? (
+        <UnavailableState icon="info" title="Could not reach the server" message="Check your connection. Duty will try again when you come back to this tab." />
+      ) : routines?.length ? (
         <View style={styles.list}>
           <SectionHeader title="Routines" subtitle={`${total} in your Hevy account`} />
           {routines.map((r) => (
@@ -94,8 +87,8 @@ export function HevyScreen() {
           ))}
           {hasMore ? <Button label="Load more" variant="secondary" loading={loadingMore} onPress={loadMore} /> : null}
         </View>
-      ) : !syncing ? (
-        <UnavailableState icon="dumbbell" title="No routines yet" message="Routines you create in Hevy appear here automatically." />
+      ) : routines ? (
+        <UnavailableState icon="dumbbell" title="No routines yet" message="Create routines in Hevy, then tap Sync now." />
       ) : null}
     </Screen>
   );

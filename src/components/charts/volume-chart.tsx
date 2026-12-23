@@ -3,18 +3,18 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { AppText } from '@/components/ui/app-text';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { weekAxisLabel } from '@/domain/format';
 import type { Program } from '@/domain/types';
 import { createStyles, fontFamily, useTheme } from '@/theme';
 
-import { buildReadout, chartAxisMax, hasActualSeries, weekA11yLabel } from './chart-model';
+import { axisLabel, buildReadout, chartAxis, hasActualSeries, metricValue, weekA11yLabel, weekKind, type Metric } from './chart-model';
 import { ChartColumns, ChartLegend, ChartReadout, LegendItem, useChartWidth, type ChartInset } from './chart-parts';
 
 const INSET: ChartInset = { left: 34, right: 8 };
 const TOP = 12;
 const PLOT_HEIGHT = 112;
-const FOOTER_HEIGHT = 30;
-const TICK_STEP = 25;
+const FOOTER_HEIGHT = 46;
 
 type Pt = { x: number; y: number };
 
@@ -55,7 +55,7 @@ export interface VolumeChartProps {
 }
 
 /**
- * Progresión de volumen semanal (sets). La línea es una curva monótona (Fritsch–Carlson): suaviza
+ * Progresión semanal de lo planificado: sets, kg o RIR promedio. La línea es una curva monótona (Fritsch–Carlson): suaviza
  * entre puntos sin rebasar nunca los datos (no inventa picos ni valles). Eje Y desde 0.
  */
 export function VolumeChart({ program }: VolumeChartProps) {
@@ -66,19 +66,24 @@ export function VolumeChart({ program }: VolumeChartProps) {
   const [width, onLayout] = useChartWidth();
   const gradientId = `vol-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
-  const max = chartAxisMax(weeks);
+  const [picked, setMetric] = useState<Metric>('sets');
+  const hasRir = weeks.every((w) => w.rirAvg != null);
+  const hasKg = weeks.some((w) => w.tonnageKg > 0);
+  const options = [{ value: 'sets' as const, label: 'Sets' }, ...(hasKg ? [{ value: 'kg' as const, label: 'Kg' }] : []), ...(hasRir ? [{ value: 'rir' as const, label: 'Avg RIR' }] : [])];
+  const metric = options.some((o) => o.value === picked) ? picked : 'sets';
+  const { max, ticks } = chartAxis(weeks, metric);
   const plotW = width - INSET.left - INSET.right;
   const cw = plotW / weeks.length;
   const baseline = TOP + PLOT_HEIGHT;
   const xAt = (i: number) => INSET.left + cw * (i + 0.5);
   const yAt = (v: number) => TOP + PLOT_HEIGHT * (1 - v / max);
 
-  const planned = weeks.map((w, i) => ({ x: xAt(i), y: yAt(w.plannedSets) }));
+  const planned = weeks.map((w, i) => ({ x: xAt(i), y: yAt(metricValue(w, metric)) }));
   const line = smoothPath(planned);
   const area = `${line} L${planned[planned.length - 1].x.toFixed(1)} ${baseline} L${planned[0].x.toFixed(1)} ${baseline} Z`;
 
   // Serie ejecutada: tramos continuos solo entre datos presentes (los ausentes quedan como hueco).
-  const showActual = hasActualSeries(weeks);
+  const showActual = metric === 'sets' && hasActualSeries(weeks);
   const runs: Pt[][] = [];
   let open: Pt[] = [];
   weeks.forEach((w, i) => {
@@ -92,13 +97,17 @@ export function VolumeChart({ program }: VolumeChartProps) {
   if (open.length) runs.push(open);
   const actualSegments = runs.map(smoothPath);
 
-  const ticks = Array.from({ length: max / TICK_STEP + 1 }, (_, k) => k * TICK_STEP);
   const selectedWeek = weeks[selectedIndex];
   const totalHeight = TOP + PLOT_HEIGHT + FOOTER_HEIGHT;
 
   return (
     <View onLayout={onLayout}>
-      <ChartReadout {...buildReadout(program, selectedWeek)} />
+      {options.length > 1 ? (
+        <View style={styles.metric}>
+          <SegmentedControl options={options} value={metric} onChange={setMetric} accessibilityLabel="Chart value" />
+        </View>
+      ) : null}
+      <ChartReadout {...buildReadout(program, selectedWeek, metric)} />
       <View style={{ height: totalHeight }}>
         <Svg width={width} height={totalHeight} style={StyleSheet.absoluteFill} pointerEvents="none">
           <Defs>
@@ -128,7 +137,7 @@ export function VolumeChart({ program }: VolumeChartProps) {
               fill={colors.textMuted}
               textAnchor="end"
             >
-              {t}
+              {axisLabel(t)}
             </SvgText>
           ))}
           <Path d={area} fill={`url(#${gradientId})`} />
@@ -154,11 +163,14 @@ export function VolumeChart({ program }: VolumeChartProps) {
           inset={INSET}
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
-          accessibilityLabelFor={(i) => weekA11yLabel(weeks[i], currentWeek)}
+          accessibilityLabelFor={(i) => weekA11yLabel(weeks[i], currentWeek, metric)}
           renderFooter={(i, selected) => (
             <View style={styles.footer}>
               <AppText variant={selected ? 'dataStrong' : 'data'} color={selected ? 'textPrimary' : 'textMuted'}>
                 {weekAxisLabel(weeks[i].index)}
+              </AppText>
+              <AppText variant="secondary" color={selected ? 'textPrimary' : 'textMuted'} numberOfLines={1}>
+                {weeks.length > 6 ? (weekKind(weeks[i])?.[0] ?? '') : (weekKind(weeks[i]) ?? '')}
               </AppText>
               <View style={[styles.currentMark, weeks[i].index === currentWeek && styles.currentMarkOn]} />
             </View>
@@ -172,14 +184,15 @@ export function VolumeChart({ program }: VolumeChartProps) {
         </ChartLegend>
       ) : null}
       <AppText variant="secondary" color="textMuted" style={styles.caption}>
-        Planned sets · mark = current week
+        Planned {metric === 'sets' ? 'sets' : metric === 'kg' ? 'weight × reps' : 'reps in reserve'} · mark = current week
       </AppText>
     </View>
   );
 }
 
 const useStyles = createStyles((t) => ({
-  footer: { alignItems: 'center', gap: 4 },
+  footer: { alignItems: 'center', gap: 2 },
+  metric: { marginBottom: 8 },
   currentMark: { width: 14, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
   currentMarkOn: { backgroundColor: t.colors.primary },
   swatchPlanned: { width: 18, height: 3, borderRadius: 2, backgroundColor: t.colors.primary },

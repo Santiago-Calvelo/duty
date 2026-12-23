@@ -9,11 +9,18 @@ export interface ProgramSummary {
   mesocycles: { name: string; weeks: number; progression: Progression }[];
 }
 
+export interface ProgramListItem extends ProgramSummary {
+  /** Tiene una semana enviada: sus rutinas en Hevy no son las originales. */
+  inHevy: boolean;
+}
+
 export interface ProgramDetail extends ProgramSummary {
   weeks: {
     week: number;
     mesocycle: number;
     deload: boolean;
+    kind: WeekKind | null;
+    rirAvg: number | null;
     plannedSets: number;
     rir: { min: number; max: number } | null;
     muscles: { muscle: string; sets: number }[];
@@ -190,16 +197,15 @@ const program = (id: string) => `/programs/${encodeURIComponent(id)}`;
 const exercise = (id: string, routineId: string, position: number) => `${program(id)}/routines/${encodeURIComponent(routineId)}/exercises/${position}`;
 
 // shortcut: se piden los 50 más recientes (el máximo por página); paginar la pantalla si alguien llega a tener más.
-export const getPrograms = () => api<{ programs: ProgramSummary[] }>('/programs?pageSize=50').then((r) => r.programs);
+export const getPrograms = () => api<{ programs: ProgramListItem[] }>('/programs?pageSize=50').then((r) => r.programs);
 export const getProgram = (id: string) => api<ProgramDetail>(program(id));
 export const getWeekReview = (id: string, week: number) => api<WeekReview>(`${program(id)}/weeks/${week}`);
 /** Calcula el plan sin crear nada. */
 export const previewProgram = (body: NewProgram) => send<ProgramPreview>('POST', '/programs/preview', body);
 export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', '/programs', body);
 export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
-/** Lo entrenado en Hevy desde las rutinas del programa. `stale`: Hevy no respondió y es lo último guardado. */
+/** Lo entrenado en Hevy desde las rutinas del programa, hasta la última sincronización. */
 export interface Analysis {
-  stale: boolean;
   workouts: number;
   sets: number;
   kg: number;
@@ -216,3 +222,15 @@ export const editExercise = (id: string, routineId: string, position: number, bo
 /** Lleva una semana a Hevy (0 = las rutinas originales). `overwrite`: rutinas que se reemplazan aunque hayan cambiado allí. */
 export const publishWeek = (id: string, week: number, overwrite: string[] = []) =>
   send<{ results: PublishResult[] }>('POST', `${program(id)}/publish`, { week, overwrite }).then((r) => r.results);
+
+/** Deja las rutinas de Hevy como al crear el plan. Devuelve qué falló, o `null` si volvieron todas. */
+export async function restoreRoutines(id: string): Promise<string | null> {
+  try {
+    const { routines } = await getProgram(id);
+    const results = await publishWeek(id, 0, routines.map((r) => r.id));
+    const unsent = results.filter((r) => r.status !== 'synced').map((r) => r.title);
+    return unsent.length ? `Could not restore: ${unsent.join(', ')}. Try again in 5 minutes.` : null;
+  } catch {
+    return 'Could not reach the server. Try again.';
+  }
+}

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { getAnalysis, getProgram, getPrograms, type Analysis, type ProgramDetail } from '@/api/programs';
 import { WeekBars } from '@/components/charts/week-bars';
+import { SyncButton } from '@/components/hevy/sync-button';
 import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -49,7 +50,7 @@ export function AnalysisScreen() {
       </View>
       {data === undefined && !failed ? (
         <AppText color="textMuted" accessibilityLiveRegion="polite">
-          Reading your workouts…
+          Loading…
         </AppText>
       ) : null}
       {data === null ? (
@@ -58,37 +59,28 @@ export function AnalysisScreen() {
       {failed && data === undefined ? (
         <UnavailableState icon="info" title="Could not reach the server" message="Check your connection and try again." action={<Button label="Try again" onPress={reload} />} />
       ) : null}
-      {data ? <Progress key={data.program.id} {...data} onRetry={reload} /> : null}
+      {data ? <SyncButton onSynced={reload} /> : null}
+      {data ? <Progress key={data.program.id} {...data} /> : null}
     </Screen>
   );
 }
 
-function Progress({ program, analysis, onRetry }: Data & { onRetry: () => Promise<unknown> }) {
+function Progress({ program, analysis }: Data) {
   const router = useRouter();
   const styles = useStyles();
   const { colors } = useTheme();
   const [recap, setRecap] = useState(false);
-  const { workouts, sets, kg, weekSets, records, lifts, stale } = analysis;
+  const { workouts, sets, kg, weekSets, records, lifts } = analysis;
   const week = programToday(program.startDate, new Date()).week;
   const finished = week > program.weeks.length;
-
-  const staleNote = stale ? (
-    <View style={styles.stale}>
-      <AppText variant="secondary" color="textMuted" accessibilityLiveRegion="polite">
-        Hevy did not answer, so this may be missing your latest workouts.
-      </AppText>
-      <Button label="Try again" variant="secondary" onPress={onRetry} />
-    </View>
-  ) : null;
 
   if (!workouts)
     return (
       <>
-        {staleNote}
         <UnavailableState
           icon="analytics"
           title="No workouts yet"
-          message="In Hevy, start your workout from a routine of this program. Blank workouts don’t count."
+          message="In Hevy, start your workout from a routine of this program. Blank workouts don’t count. Then tap Sync now."
           action={<Button label="View program" variant="secondary" onPress={() => router.push({ pathname: '/programs/[programId]', params: { programId: program.id } })} />}
         />
       </>
@@ -100,7 +92,6 @@ function Progress({ program, analysis, onRetry }: Data & { onRetry: () => Promis
 
   return (
     <>
-      {staleNote}
       {finished ? <Button label="See your recap" onPress={() => setRecap(true)} /> : null}
 
       <Surface style={styles.headline} accessible>
@@ -170,7 +161,6 @@ function Progress({ program, analysis, onRetry }: Data & { onRetry: () => Promis
 
 const useStyles = createStyles((t) => ({
   flex: { flex: 1 },
-  stale: { gap: spacing.xs },
   headline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
   block: { gap: spacing.sm },

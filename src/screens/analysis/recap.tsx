@@ -41,7 +41,7 @@ export function Recap({ analysis, subtitle, onClose }: { analysis: Analysis; sub
         </View>
         <View style={styles.pager} onLayout={(e) => setSize(e.nativeEvent.layout)}>
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={(e) => size.width && setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}>
-            {cards.map((card) => (
+            {(size.width ? cards : []).map((card) => (
               <View key={card.label} style={[styles.page, { width: size.width, height: size.height }]}>
                 <Surface style={styles.card} accessible accessibilityLabel={`${card.value} ${card.label}`}>
                   <Icon name={card.icon} size={48} color={colors.highlight} />

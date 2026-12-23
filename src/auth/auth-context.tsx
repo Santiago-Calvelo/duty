@@ -73,11 +73,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [signOut]);
 
-  // Con sesión iniciada se sincroniza con Hevy en segundo plano (una vez por apertura de la app o login).
-  useEffect(() => {
-    if (status === 'signedIn') requestSync().catch(() => {});
-  }, [status]);
-
   const failLogin = useCallback((reason: string) => setError(reason === 'access_denied' ? 'denied' : 'failed'), []);
 
   const completeLogin = useCallback(async (code: string) => {
@@ -93,6 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!res.ok) throw new Error(String(res.status));
       const { token } = await res.json();
       await saveToken(token);
+      // Solo al conectar la cuenta se importa sin pedirlo; después, con el botón de sincronizar.
+      requestSync().catch(() => {});
       // El perfil es accesorio: si falla se muestra al reabrir con red.
       const fresh = await fetchProfile(token);
       if (fresh && fresh !== 'unauthorized') {

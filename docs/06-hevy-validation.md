@@ -65,6 +65,7 @@ Consecuencias para DUTY:
 ## Cómo publica DUTY un programa
 
 - Actualiza con `PUT` la misma rutina de Hevy, semana a semana. No crea rutinas. Solo envía cuando el usuario pulsa el botón (decisión del 22 de diciembre de 2026): los Términos dan menos probabilidad de aprobación a la sincronización continua (§5) y la prohíben sin aprobación expresa a las apps que reemplazan a Hevy (§6.a).
+- Lee de Hevy (rutinas, catálogo y entrenos) solo cuando el usuario pulsa «Sync now», como máximo una vez cada 5 minutos, y al conectar la cuenta; al crear un programa relee las rutinas elegidas (decisión del 23 de diciembre de 2026, por el §5 de los Términos). Abrir pantallas muestra lo guardado.
 - Antes de escribir lee la rutina: si cambió en Hevy desde el último envío, no la reemplaza hasta que el usuario lo permite en la app. Las notas del usuario se conservan.
 - Envía solo campos propios de las rutinas: peso, reps o rango, series y su tipo, descanso y superseries. El RIR, el % de 1RM, las series por músculo y el volumen en kg se quedan en DUTY, sin notas (decisión del 22 de diciembre de 2026).
 - Guarda la rutina original y puede restaurarla.

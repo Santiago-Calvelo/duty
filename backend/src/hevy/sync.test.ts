@@ -10,7 +10,7 @@ const { prisma } = await import('../db');
 const { encrypt } = await import('../auth/crypto');
 const { purgeDisconnected } = await import('../auth/hevy');
 const { createLimiter, retry } = await import('./client');
-const { cooldown, startSync } = await import('./sync');
+const { cooldown, refreshRoutines, startSync, syncStatus } = await import('./sync');
 
 const HEVY_USER = 'test-hevy-user-sync';
 const realFetch = globalThis.fetch;
@@ -136,6 +136,20 @@ test('el cooldown evita sincronizar de nuevo: el usuario no puede agotar el lím
   await again.done;
   assert.equal(calls.length, 0);
   cooldown.ms = 0;
+});
+
+test('el estado dice cuánto falta para volver a sincronizar y sobrevive a un reinicio', async () => {
+  cooldown.ms = 60_000;
+  const status = await syncStatus(userId);
+  assert.ok(status.finishedAt && status.waitSeconds > 0 && status.waitSeconds <= 60);
+  assert.ok(await prisma.syncCursor.findUnique({ where: { userId_resource: { userId, resource: 'profile' } } }));
+  cooldown.ms = 0;
+});
+
+test('refreshRoutines: si Hevy no devuelve la rutina, queda la guardada', async () => {
+  const row = await prisma.hevyRoutine.findFirstOrThrow({ where: { userId, deletedAt: null } });
+  await refreshRoutines(userId, [row.id]); // el Hevy simulado no responde una rutina suelta
+  assert.deepEqual((await prisma.hevyRoutine.findUniqueOrThrow({ where: { id: row.id } })).raw, row.raw);
 });
 
 test('el limitador espacia las peticiones al pasar el presupuesto', async () => {

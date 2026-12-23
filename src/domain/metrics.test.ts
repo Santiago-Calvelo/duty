@@ -18,6 +18,8 @@ const program: Program = {
     index: i + 1,
     mesocycle: 0,
     deload: i === 4,
+    kind: null,
+    rirAvg: null,
     rir: null,
     muscles: [],
     tonnageKg: 0,
