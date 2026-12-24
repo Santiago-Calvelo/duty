@@ -77,7 +77,7 @@ Consecuencias para DUTY:
 
 | Tema | Estado | Detalle |
 |---|---|---|
-| Unidades e identidad | Documentada | `GET /v1/user/info` devuelve `id`, `weight_unit`, `distance_unit` e `is_pro` |
+| Unidades e identidad | Documentada | `GET /v1/user/info` devuelve `id`, `weight_unit` (`kg` o `lbs`), `distance_unit` e `is_pro`. Los pesos de rutinas y entrenos van siempre en `weight_kg`. No documenta cómo redondea Hevy al mostrar libras: falta probarlo con una cuenta en `lbs` |
 | Límites de frecuencia | Documentada | 1.000 peticiones / 5 min por IP; crear rutinas 40 / 5 min y actualizar 20 / 5 min por cuenta. Tabla completa en [07](07-database-schema.md) |
 | Respuesta 429 | Documentada | Ventana fija, cuerpo vacío y **sin** `Retry-After`: hay que esperar a que termine la ventana |
 | Paginación de rutinas | Documentada | Máximo 10 por página |

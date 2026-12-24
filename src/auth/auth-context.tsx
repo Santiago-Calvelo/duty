@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { API_URL } from './config';
 import { requestSync } from '@/api/hevy';
+import { setWeightUnit } from '@/domain/units';
 import { clearSession, loadProfile, loadToken, saveProfile, saveToken, type Profile } from './storage';
 
 /** `null`: sin conexión o error de red. `'unauthorized'`: la sesión ya no es válida. */
@@ -13,8 +14,8 @@ async function fetchProfile(token: string): Promise<Profile | 'unauthorized' | n
     const res = await fetch(`${API_URL}/me`, { headers: { authorization: `Bearer ${token}` } });
     if (res.status === 401) return 'unauthorized';
     if (!res.ok) return null;
-    const { username, profilePicUrl } = await res.json();
-    return { username, profilePicUrl };
+    const { username, profilePicUrl, weightUnit } = await res.json();
+    return { username, profilePicUrl, weightUnit };
   } catch {
     return null;
   }
@@ -49,13 +50,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AuthError | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfileState] = useState<Profile | null>(null);
+  const setProfile = useCallback((next: Profile | null) => {
+    setWeightUnit(next?.weightUnit);
+    setProfileState(next);
+  }, []);
 
   const signOut = useCallback(async () => {
     await clearSession();
     setProfile(null);
     setStatus('signedOut');
-  }, []);
+  }, [setProfile]);
 
   // Con sesión guardada se muestra el perfil en caché y se refresca en segundo plano si hay red.
   useEffect(() => {
@@ -71,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         saveProfile(fresh).catch(() => {});
       }
     })();
-  }, [signOut]);
+  }, [signOut, setProfile]);
 
   const failLogin = useCallback((reason: string) => setError(reason === 'access_denied' ? 'denied' : 'failed'), []);
 
@@ -107,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [setProfile]);
 
   const signIn = useCallback(async () => {
     setError(null);

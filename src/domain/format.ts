@@ -1,3 +1,5 @@
+import { weightUnit } from './units.ts';
+
 /** Number and label formatting (en). Sin dependencias de Intl para ser determinista en tests. */
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -32,8 +34,8 @@ export const formatRir = (rir: { min: number; max: number } | null) => (rir ? `R
 /** Músculo como lo nombra Hevy: `upper_back` → `Upper back`. */
 export const formatMuscle = (muscle: string) => muscle.charAt(0).toUpperCase() + muscle.slice(1).replaceAll('_', ' ');
 
-/** `12,340 kg`. */
-export const formatKg = (kg: number) => `${String(kg).replace(/\B(?=(\d{3})+$)/g, ',')} kg`;
+/** `12,340 kg`, sin decimales. */
+export const formatKg = (kg: number) => `${String(Math.round(kg)).replace(/\B(?=(\d{3})+$)/g, ',')} ${weightUnit()}`;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

@@ -1,6 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import type { WeightUnit } from '@/domain/units';
+
 const TOKEN_KEY = 'duty.session';
 const PROFILE_KEY = 'duty.profile';
 
@@ -8,6 +10,8 @@ const PROFILE_KEY = 'duty.profile';
 export interface Profile {
   username: string;
   profilePicUrl: string | null;
+  /** Falta en los perfiles guardados por versiones anteriores. */
+  weightUnit?: WeightUnit;
 }
 
 // shortcut: en web los valores viven en localStorage (sin almacén seguro); aceptable para desarrollo y la demo web.

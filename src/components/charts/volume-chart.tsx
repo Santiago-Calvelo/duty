@@ -6,6 +6,7 @@ import { AppText } from '@/components/ui/app-text';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { weekAxisLabel } from '@/domain/format';
 import type { Program } from '@/domain/types';
+import { weightUnit } from '@/domain/units';
 import { createStyles, fontFamily, useTheme } from '@/theme';
 
 import { axisLabel, buildReadout, chartAxis, hasActualSeries, metricValue, pctAxis, weekA11yLabel, weekKind, type Metric } from './chart-model';
@@ -72,7 +73,7 @@ export function VolumeChart({ program }: VolumeChartProps) {
   const [picked, setMetric] = useState<Metric>('sets');
   const hasRir = weeks.every((w) => w.rirAvg != null);
   const hasKg = weeks.some((w) => w.tonnageKg > 0);
-  const options = [{ value: 'sets' as const, label: 'Sets' }, ...(hasKg ? [{ value: 'kg' as const, label: 'Kg' }] : []), ...(hasRir ? [{ value: 'rir' as const, label: 'Avg RIR' }] : [])];
+  const options = [{ value: 'sets' as const, label: 'Sets' }, ...(hasKg ? [{ value: 'kg' as const, label: weightUnit() === 'lbs' ? 'Lbs' : 'Kg' }] : []), ...(hasRir ? [{ value: 'rir' as const, label: 'Avg RIR' }] : [])];
   const metric = options.some((o) => o.value === picked) ? picked : 'sets';
   const { max, ticks } = chartAxis(weeks, metric);
   const bars = metric === 'sets';

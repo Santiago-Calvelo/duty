@@ -11,6 +11,7 @@ import { Surface } from '@/components/ui/surface';
 import { weekday } from '@/domain/format';
 import { describeProgression, KIND_LABEL, MAX_MESOCYCLES, toMesocycles, type ProgramDraft } from '@/domain/planner';
 import { formatSetReps, weekRange, weeksText } from '@/domain/program';
+import { weightUnit } from '@/domain/units';
 import { spacing } from '@/theme';
 
 import { onceText, type WeekPlan } from './days-panel';
@@ -96,7 +97,7 @@ function Example({ draft, preview }: { draft: ProgramDraft; preview: ProgramPrev
                 {`${w.week}. ${KIND_LABEL[w.kind]}`}
               </AppText>
               <AppText variant="data" color={w.kind === 'load' ? 'success' : 'textMuted'}>
-                {[reps.includes('×') ? reps : `${sets} × ${reps || '1'}`, kg == null ? null : `${kg} kg`].filter(Boolean).join(', ')}
+                {[reps.includes('×') ? reps : `${sets} × ${reps || '1'}`, kg == null ? null : `${kg} ${weightUnit()}`].filter(Boolean).join(', ')}
               </AppText>
             </View>
           );

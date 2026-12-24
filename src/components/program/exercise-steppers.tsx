@@ -1,6 +1,7 @@
 import type { WeekSummary } from '@/api/programs';
 import { Stepper } from '@/components/ui/stepper';
 import { formatSetReps, lowestReps, moveReps, nextLoad, sharedRange } from '@/domain/program';
+import { weightUnit } from '@/domain/units';
 
 /** Lo que se ajusta de un ejercicio en una semana. `reps`: diferencia con las de partida, para no perder rangos ni pirámides; `top`: lo que además se mueve la máxima. */
 export interface Adjustment {
@@ -31,7 +32,7 @@ export function ExerciseSteppers({ exercise, value, onChange, stepKg, withRir = 
   const setRange = (min: number, max: number) => set({ reps: min - range!.min, top: max - range!.max - (min - range!.min) });
   return (
     <>
-      {kg != null ? <Stepper label="Weight" value={`${kg} kg`} type={{ value: kg, min: 0, max: 1000, decimal: true, onType: (n) => set({ kg: n })() }} onDecrease={kg > 0 ? set({ kg: nextLoad(kg, stepKg, -1) }) : undefined} onIncrease={kg < 1000 ? set({ kg: nextLoad(kg, stepKg, 1) }) : undefined} /> : null}
+      {kg != null ? <Stepper label="Weight" value={`${kg} ${weightUnit()}`} type={{ value: kg, min: 0, max: 1000, decimal: true, onType: (n) => set({ kg: n })() }} onDecrease={kg > 0 ? set({ kg: nextLoad(kg, stepKg, -1) }) : undefined} onIncrease={kg < 1000 ? set({ kg: nextLoad(kg, stepKg, 1) }) : undefined} /> : null}
       {range ? (
         <>
           <Stepper label="Min reps" value={String(low)} type={{ value: low, min: 1, max: 500, onType: (n) => setRange(n, Math.max(high, n))() }} onDecrease={low > 1 ? setRange(low - 1, high) : undefined} onIncrease={low < 500 ? setRange(low + 1, Math.max(high, low + 1)) : undefined} />

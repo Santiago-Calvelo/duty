@@ -32,7 +32,7 @@ function RootNavigator() {
     colors: { ...base.colors, background: colors.background, card: colors.surface, border: colors.border, primary: colors.primary, text: colors.textPrimary },
   };
   const fontsReady = useDutyFonts();
-  const { status } = useAuth();
+  const { status, profile } = useAuth();
 
   useEffect(() => {
     if (fontsReady) {
@@ -49,7 +49,8 @@ function RootNavigator() {
     <SafeAreaProvider>
       <ThemeProvider value={navigationTheme}>
         <StatusBar style={scheme === 'surface' ? 'dark' : 'light'} />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        {/* Otra unidad de peso: las pantallas se montan de nuevo y releen sus datos. */}
+        <Stack key={profile?.weightUnit ?? 'kg'} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Protected guard={status === 'signedIn'}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="programs/new" />

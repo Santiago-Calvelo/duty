@@ -3,6 +3,7 @@ import { prisma } from '../db';
 import { requireSession } from './session';
 import { env } from '../env';
 import { randomCode, sha256 } from './crypto';
+import { syncWeightUnit } from '../hevy/sync';
 import { authorizeUrl, exchangeCode, saveTokens } from './hevy';
 
 const CODE_TTL_MS = 60_000;
@@ -95,6 +96,10 @@ export async function authRoutes(app: FastifyInstance) {
   // En su propio plugin: el resto de las rutas de este archivo no exige sesión.
   app.register(async (own) => {
     requireSession(own);
-    own.get('/me', (req) => prisma.user.findUniqueOrThrow({ where: { id: req.userId }, select: { id: true, username: true, profilePicUrl: true } }));
+    own.get('/me', async (req) => {
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: req.userId }, select: { id: true, username: true, profilePicUrl: true, weightUnit: true } });
+      // La primera vez se lee de Hevy; después la actualiza cada sincronización.
+      return { ...user, weightUnit: user.weightUnit ?? (await syncWeightUnit(req.userId)) ?? 'kg' };
+    });
   });
 }

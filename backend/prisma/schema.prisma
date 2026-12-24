@@ -63,6 +63,8 @@ model User {
   hevyUserId   String   @unique
   username     String
   profilePicUrl String?
+  /// Unidad de peso elegida en Hevy: `kg` o `lbs`. `null`: todavía no se leyó.
+  weightUnit   String?
   createdAt    DateTime @default(now())
 
   credential         HevyCredential?

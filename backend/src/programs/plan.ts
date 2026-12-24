@@ -1,11 +1,17 @@
 import type { HevyRoutineRaw } from '../hevy/routes';
 
+/** Unidad de peso del usuario en Hevy. DUTY y la API de Hevy guardan siempre kilos; esta decide a qué se redondea. */
+export type WeightUnit = 'kg' | 'lbs';
+const KG_PER_LB = 0.45359237;
+
 /** Reglas de un mesociclo: generan una propuesta que el usuario ajusta semana a semana (RN-28, RN-31). */
 export interface Progression {
   /** Qué sube: el peso cada semana; las reps y cada `stepWeeks` semanas el peso; el % del 1RM; o nada (`hold`). */
   mode: 'weight' | 'reps' | 'percent' | 'hold';
   /** Salto de peso, en kilos, cada vez que sube. */
   stepKg: number;
+  /** Sale del usuario, no se guarda con el programa. Sin ella, kilos. */
+  unit?: WeightUnit;
   /** Modo `reps`: reps que se suman por semana y semanas mínimas con cada peso; al subirlo, vuelven al inicio. */
   stepReps: number;
   stepWeeks: number;
@@ -30,10 +36,13 @@ export interface Progression {
 
 export type WeekKind = 'normal' | 'load' | 'deload';
 
-/** Un tipo de semana. `setsPct`: sets, en % de los de la rutina. `pct`: % del 1RM, en modo `percent`. */
+/** Un tipo de semana. `pct`: % del 1RM, en modo `percent`. */
 export interface WeekType {
   weeks: number;
-  setsPct: number;
+  /** Sets de más o de menos que en la rutina. */
+  sets?: number;
+  /** Lo mismo en % de los de la rutina: programas y versiones de la app anteriores a `sets`. */
+  setsPct?: number;
   rir: number;
   pct: number;
   /**
@@ -86,7 +95,8 @@ export interface WeekRule {
 }
 
 export const isWork = (s: { setType: string }) => s.setType !== 'warmup';
-const round = (n: number, step = 0.01) => Math.round(Math.round(n / step) * step * 100) / 100;
+// Cuatro decimales: con dos, 280 lb guardadas en kilos volverían como 280,01.
+const round = (n: number, step = 0.0001) => Math.round(Math.round(n / step) * step * 1e4) / 1e4;
 
 type RawExercise = NonNullable<HevyRoutineRaw['exercises']>[number];
 
@@ -124,10 +134,10 @@ function cycleRules(rules: Progression, cycle: Cycle, block: number, before: num
       deload,
       kind,
       rir: cycle[kind].rir,
-      setsPct: deload ? 100 : cycle[kind].setsPct,
+      setsPct: deload ? 100 : (cycle[kind].setsPct ?? 100),
       raise: before + i > 0 && kind === 'load' && rules.mode === 'weight',
       pct: rules.mode === 'percent' ? Math.min(100, pct) : null,
-      rules: { ...rules, deloadSetsPct: 100 - cycle.deload.setsPct },
+      rules: { ...rules, deloadSetsPct: 100 - (cycle.deload.setsPct ?? 100) },
     };
   });
 }
@@ -162,12 +172,21 @@ export function weekRules(blocks: Block[]): WeekRule[] {
 
 // En los ejercicios asistidos el peso es la ayuda: progresar es quitarla.
 const direction = (exerciseType: string | null) => (exerciseType === 'bodyweight_assisted_reps' ? -1 : 1);
-/** Los pesos que propone DUTY son múltiplos de 1 kg; con saltos de 2,5 o 1,25 kg, del salto. */
-export const plate = (rules: Progression) => (rules.stepKg % 2.5 === 0 ? 2.5 : rules.stepKg % 1.25 === 0 ? 1.25 : 1);
+const kgPer = (rules: Progression) => (rules.unit === 'lbs' ? KG_PER_LB : 1);
+/** El salto en la unidad del usuario. En libras se recupera el medio que se pierde al pasar por kilos. */
+const stepOf = (rules: Progression) => (rules.unit === 'lbs' ? round(rules.stepKg / KG_PER_LB, 0.5) : rules.stepKg);
+/** Los pesos que propone DUTY son múltiplos de 1 kg; con saltos de 2,5 o 1,25 kg, del salto. En libras, de 1, o de 5 o 2,5. */
+function plate(rules: Progression): number {
+  const [step, big] = [stepOf(rules), rules.unit === 'lbs' ? 5 : 2.5];
+  return step % big === 0 ? big : step % (big / 2) === 0 ? big / 2 : 1;
+}
+export const plateKg = (rules: Progression) => round(plate(rules) * kgPer(rules));
+/** Lleva unos kilos al múltiplo de `step` más cercano, en la unidad del usuario. */
+const snap = (kg: number, step: number, rules: Progression) => round(round(kg / kgPer(rules), step) * kgPer(rules));
 // Al sumar un salto se admite el medio kilo: si no, 82,5 + 1 daría 84.
-const grid = (rules: Progression) => (plate(rules) === 1 ? 0.5 : plate(rules));
-const deloaded = (kg: number, rules: Progression, dir: number) => round(kg * (1 - (dir * rules.deloadLoadPct) / 100), plate(rules));
-const jumped = (kg: number, rules: Progression, dir: number) => Math.max(0, round(kg + dir * rules.stepKg, grid(rules)));
+const grid = (rules: Progression) => (kg: number) => snap(kg, plate(rules) === 1 ? 0.5 : plate(rules), rules);
+const deloaded = (kg: number, rules: Progression, dir: number) => snap(kg * (1 - (dir * rules.deloadLoadPct) / 100), plate(rules), rules);
+const jumped = (kg: number, rules: Progression, dir: number) => Math.max(0, grid(rules)(kg + dir * stepOf(rules) * kgPer(rules)));
 
 /**
  * Lo que puede crecer el peso por semana. Un salto de 2,5 kg es un 3 % en un press de 80 kg y un 25 % en unas
@@ -176,12 +195,12 @@ const jumped = (kg: number, rules: Progression, dir: number) => Math.max(0, roun
 const WEEKLY_GROWTH = 0.025;
 
 /** Lleva el set más pesado a `kg`; los demás se mueven lo mismo, así se conservan pirámides y back-offs. */
-export function shiftTo(sets: PlanSet[], kg: number, step: number): PlanSet[] {
+export function shiftTo(sets: PlanSet[], kg: number, toGrid: (kg: number) => number = (n) => round(n)): PlanSet[] {
   const top = topLoad(sets);
-  return top == null ? sets : sets.map((s) => (isWork(s) && s.loadValue != null ? { ...s, loadValue: Math.max(0, round(s.loadValue + kg - top, step)) } : s));
+  return top == null ? sets : sets.map((s) => (isWork(s) && s.loadValue != null ? { ...s, loadValue: Math.max(0, toGrid(s.loadValue + kg - top)) } : s));
 }
 
-const percentOf = (oneRepMax: number, pct: number, rules: Progression) => round((oneRepMax * pct) / 100, plate(rules));
+const percentOf = (oneRepMax: number, pct: number, rules: Progression) => snap((oneRepMax * pct) / 100, plate(rules), rules);
 
 /** El 1RM solo tiene sentido si el peso anotado es toda la carga: ni asistidos, ni lastre, ni tiempo. */
 export const usesOneRepMax = (exerciseType: string | null) => exerciseType === 'weight_reps';
@@ -288,7 +307,7 @@ export function rulesByTag(weeks: WeekRule[], accessory: boolean): WeekRule[] {
   return weeks.map((w) => {
     const { normal, accessories } = w.rules.cycle!;
     const same = w.kind === 'load' && accessories !== 'reps';
-    return { ...w, pct: null, rir: same ? normal.rir : w.rir, setsPct: w.deload ? w.setsPct : normal.setsPct, rules: { ...w.rules, mode: w.rules.mode === 'percent' ? 'reps' : w.rules.mode } };
+    return { ...w, pct: null, rir: same ? normal.rir : w.rir, setsPct: w.deload ? w.setsPct : (normal.setsPct ?? 100), rules: { ...w.rules, mode: w.rules.mode === 'percent' ? 'reps' : w.rules.mode } };
   });
 }
 
@@ -311,7 +330,7 @@ export function generateByType(base: PlanSet[], weeks: WeekRule[], exerciseType:
   let kg = start; // peso de la semana
   let room = 0; // lo mismo que `credit`, dentro del mesociclo
   let gained = 0; // reps de las semanas de carga
-  return rulesByTag(weeks, accessory).map(({ kind, block, rir, setsPct, pct, rules }, i) => {
+  return rulesByTag(weeks, accessory).map(({ kind, block, rir, pct, rules }, i) => {
     const { normal, load, deload, accessories } = rules.cycle!;
     if (i > 0 && weeks[i - 1].block !== block) {
       // Un mesociclo sin carga mantiene: el siguiente empieza igual.
@@ -338,7 +357,10 @@ export function generateByType(base: PlanSet[], weeks: WeekRule[], exerciseType:
         else gained++;
       } else if (!byPercent) gained++; // sin peso o sin 1RM, solo pueden subir las reps
     }
-    const count = kind === 'deload' ? Math.ceil((workSets * deload.setsPct) / 100) : Math.round((workSets * (counted ? setsPct : normal.setsPct)) / 100);
+    // Los sets extra de una semana de carga son para los principales con reps.
+    const type = kind === 'deload' ? deload : kind === 'load' && counted && !accessory ? load : normal;
+    const byPct = (workSets * (type.setsPct ?? 100)) / 100;
+    const count = type.sets != null ? workSets + type.sets : kind === 'deload' ? Math.ceil(byPct) : Math.round(byPct);
     const by = kind === 'deload' ? Math.min(0, deload.reps ?? 0) : extra + (kind === 'load' ? gained : 0);
     const move = (n: number | null) => n && Math.max(1, n + by);
     let sets = workSets ? resize(base, Math.max(1, count)) : base;
@@ -372,7 +394,7 @@ function moveTo(week: PlanSet[], target: PlanSet[], kg: number): PlanSet[] {
     const from = own[Math.min(n++, own.length - 1)];
     return { ...s, repsMin: from.repsMin, repsMax: from.repsMax };
   });
-  return top == null ? moved : shiftTo(moved, top + kg, 0.01);
+  return top == null ? moved : shiftTo(moved, top + kg);
 }
 
 /**
@@ -575,7 +597,7 @@ export function withReachedLoads(
       .filter(({ rule, exercises }) => !rule.deload && !(main && rule.pct != null) && exercises[i]?.exercise_template_id === e.exercise_template_id)
       .flatMap(({ exercises }) => topLoad(setsFromHevy(exercises[i] as RawExercise)) ?? []);
     if (!reached.length) return e;
-    const loads = shiftTo(setsFromHevy(e), direction(type) > 0 ? Math.max(...reached) : Math.min(...reached), 0.01);
+    const loads = shiftTo(setsFromHevy(e), direction(type) > 0 ? Math.max(...reached) : Math.min(...reached));
     return { ...e, sets: e.sets?.map((s, n) => ({ ...s, weight_kg: loads[n].loadValue })) };
   });
 }

@@ -18,7 +18,8 @@ let refreshCalls = 0;
 
 before(() => {
   // Hevy simulado: intercambio de código y refresh.
-  globalThis.fetch = (async (_url: string, init: { body: URLSearchParams }) => {
+  globalThis.fetch = (async (url: string, init: { body: URLSearchParams }) => {
+    if (url.includes('/v1/user/info')) return Response.json({ data: { weight_unit: 'lbs' } });
     const grant = init.body.get('grant_type');
     if (grant === 'refresh_token') refreshCalls++;
     const body =
@@ -67,6 +68,7 @@ test('flujo OAuth completo: start, callback, exchange de un solo uso, /me', asyn
 
   const me = await app.inject({ url: '/me', headers: { authorization: `Bearer ${token}` } });
   assert.equal(me.json().username, 'tester');
+  assert.equal(me.json().weightUnit, 'lbs'); // la elegida en Hevy
   // Un token de state no vale como sesión.
   assert.equal((await app.inject({ url: '/me', headers: { authorization: `Bearer ${state}` } })).statusCode, 401);
 

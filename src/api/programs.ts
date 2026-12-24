@@ -58,10 +58,10 @@ export interface Progression {
 
 export type WeekKind = 'normal' | 'load' | 'deload';
 
-/** Un tipo de semana. `setsPct`: sets, en % de los de la rutina. `pct`: % del 1RM, en modo `percent`. */
+/** Un tipo de semana. `sets`: de más o de menos que en la rutina. `pct`: % del 1RM, en modo `percent`. */
 export interface WeekType {
   weeks: number;
-  setsPct: number;
+  sets: number;
   rir: number;
   pct: number;
   /** Reps que cambian respecto a las de la rutina. En las de carga del modo `reps`, cada semana suma las suyas. */

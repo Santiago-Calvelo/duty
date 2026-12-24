@@ -10,7 +10,8 @@ import { Sheet } from '@/components/ui/sheet';
 import { Stepper } from '@/components/ui/stepper';
 import { Surface } from '@/components/ui/surface';
 import { ValueCell } from '@/components/ui/value-cell';
-import { KIND_LABEL, KINDS, maxReps, rulesProblem, signed, withMode } from '@/domain/planner';
+import { KIND_LABEL, KINDS, MAX_SETS_CHANGE, maxReps, rulesProblem, signed, withMode } from '@/domain/planner';
+import { minStep, weightUnit } from '@/domain/units';
 import { borderWidth, createStyles, minTouchTarget, radius, spacing } from '@/theme';
 
 type Mode = CycleProgression['mode'];
@@ -29,13 +30,15 @@ const HELP: Record<WeekKind, string> = {
 type Row = { label: string; values: Record<WeekKind, string>; /** Sale de las otras filas: no se toca. */ derived?: boolean };
 const row = (label: string, value: (kind: WeekKind) => string, derived = false): Row => ({ label, values: { normal: value('normal'), load: value('load'), deload: value('deload') }, derived });
 
+const changeText = (n: number) => (n ? signed(n) : 'Same');
+
 /** Las filas de cada modo. Lo que no está en la tabla no cambia: en `reps`, el peso. */
 function rowsOf({ mode, stepKg, deloadLoadPct, cycle }: CycleProgression): Row[] {
-  const reps = row('Reps', (k) => (k === 'normal' || !cycle[k].reps ? 'Same' : signed(cycle[k].reps)));
-  const sets = row('Sets', (k) => `${cycle[k].setsPct}%`);
+  const reps = row('Reps', (k) => changeText(k === 'normal' ? 0 : (cycle[k].reps ?? 0)));
+  const sets = row('Sets', (k) => changeText(cycle[k].sets));
   const rir = row('RIR', (k) => String(cycle[k].rir));
   if (mode === 'reps') return [reps, sets, rir];
-  if (mode === 'weight') return [row('Weight', (k) => ({ normal: 'Same', load: `+${stepKg} kg`, deload: deloadLoadPct ? `−${deloadLoadPct}%` : 'Same' })[k]), reps, sets, rir];
+  if (mode === 'weight') return [row('Weight', (k) => ({ normal: 'Same', load: `+${stepKg} ${weightUnit()}`, deload: deloadLoadPct ? `−${deloadLoadPct}%` : 'Same' })[k]), reps, sets, rir];
   return [row('% of 1RM', (k) => `${cycle[k].pct}%`), rir, row('Max. reps', (k) => String(maxReps(cycle[k].pct, cycle[k].rir)), true), sets];
 }
 
@@ -85,7 +88,7 @@ export function WeekTypes({ value, onChange }: { value: CycleProgression; onChan
         ))}
       </View>
       <AppText variant="secondary" color="textMuted">
-        {`${NOTE[value.mode]} Sets are a percentage of the sets in your routine.`}
+        {`${NOTE[value.mode]} Sets are compared with your routine, and each exercise keeps at least one.`}
       </AppText>
       {open ? <WeekTypeSheet kind={open} value={value} onChange={onChange} onClose={() => setOpen(null)} /> : null}
     </Surface>
@@ -106,8 +109,7 @@ function WeekTypeSheet({ kind, value, onChange, onClose }: { kind: WeekKind; val
   };
   const percent = (n: number) => `${n}%`;
   const reps = type.reps ?? 0;
-  const repsText = (n: number) => (n ? signed(n) : 'Same');
-  const sets = stepper('Sets', '100% is your routine', type.setsPct, 10, [10, 200], percent, (setsPct) => patch({ setsPct }));
+  const sets = stepper('Sets', 'Compared with your routine', type.sets, 1, [-MAX_SETS_CHANGE, MAX_SETS_CHANGE], changeText, (n) => patch({ sets: n }));
   const rir = stepper('RIR', 'Reps left before failure', type.rir, 1, [0, 10], String, (n) => patch({ rir: n }));
   return (
     <Sheet onClose={onClose}>
@@ -124,10 +126,10 @@ function WeekTypeSheet({ kind, value, onChange, onClose }: { kind: WeekKind; val
         </>
       ) : (
         <>
-          {mode === 'weight' && kind === 'load' ? stepper('Add weight', 'Each load week', draft.stepKg, 0.5, [1, 20], (n) => `${n} kg`, (stepKg) => ({ ...draft, stepKg }), true) : null}
+          {mode === 'weight' && kind === 'load' ? stepper('Add weight', 'Each load week', draft.stepKg, weightUnit() === 'lbs' ? 2.5 : 0.5, [minStep(), weightUnit() === 'lbs' ? 45 : 20], (n) => `${n} ${weightUnit()}`, (stepKg) => ({ ...draft, stepKg }), true) : null}
           {mode === 'weight' && kind === 'deload' ? stepper('Less weight', undefined, draft.deloadLoadPct, 5, [0, 50], (n) => (n ? `−${n}%` : 'Same'), (deloadLoadPct) => ({ ...draft, deloadLoadPct })) : null}
-          {kind === 'load' ? stepper('Reps', mode === 'reps' ? 'Each load week' : 'Compared with your routine', reps, 1, [-5, 5], repsText, (n) => patch({ reps: n })) : null}
-          {kind === 'deload' ? stepper('Reps', 'Compared with your routine', reps, 1, [-10, 10], repsText, (n) => patch({ reps: n })) : null}
+          {kind === 'load' ? stepper('Reps', mode === 'reps' ? 'Each load week' : 'Compared with your routine', reps, 1, [-5, 5], changeText, (n) => patch({ reps: n })) : null}
+          {kind === 'deload' ? stepper('Reps', 'Compared with your routine', reps, 1, [-10, 10], changeText, (n) => patch({ reps: n })) : null}
           {sets}
           {rir}
         </>
