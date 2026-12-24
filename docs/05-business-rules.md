@@ -91,15 +91,17 @@ No confundir carga nula, desconocida o no aplicable (por ejemplo, ejercicios bas
 
 El salto propuesto es de 1 kg y el usuario lo cambia (mínimo 1 kg). Los pesos que propone DUTY son múltiplos de 1 kg (al sumar un salto se conserva el medio kilo); con saltos de 2,5 o 1,25 kg, del salto. El peso inicial es el de la rutina y lo que escribe el usuario no se redondea.
 
+La unidad es la que el usuario eligió en Hevy. En libras, el salto propuesto es de 5 lb (mínimo 2,5) y los pesos son múltiplos de 5, 2,5 o 1 lb según el salto. En la base y hacia Hevy todo va en kilos.
+
 Ejemplo matemático: con saltos de 2,5 kg y tres semanas de carga, 100 kg generan 100; 102,5; 105; 107,5 kg, y el mesociclo siguiente empieza en 102,5. Con 80 kg, la primera semana de carga espera: suma una rep y el salto llega en la segunda. No constituye recomendación de carga ni garantía de que sea apropiada.
 
 Un programa se arma con los tres niveles juntos. El usuario elige un objetivo y sus rutinas; DUTY completa el resto y el usuario lo revisa. Todos los números se pueden cambiar: son puntos de partida, no recomendaciones (RN-18).
 
 | Nivel | Qué se configura | Propuesta |
 |---|---|---|
-| Microciclo | Cómo es cada tipo de semana: qué sube en las de carga (reps, peso o % de 1RM) y, por tipo, reps, series y RIR. | Normal: RIR 3 y las series de la rutina. Carga: RIR 1. Descarga: RIR 4 y 50 % de las series. Por reps: +1 rep y 120 % de las series en carga, −2 reps en descarga. Por peso: +1 kg y −1 rep en carga, 10 % menos de peso en descarga. Por % de 1RM: 75, 80 y 65 %, y cada semana de carga después de la primera suma 2,5 %. |
+| Microciclo | Cómo es cada tipo de semana: qué sube en las de carga (reps, peso o % de 1RM) y, por tipo, reps, series y RIR. | Normal: RIR 3 y las series de la rutina. Carga: RIR 1. Descarga: RIR 4 y 2 series menos. Las series se dicen de más o de menos que en la rutina, y queda al menos una por ejercicio. Por reps: +1 rep y +1 serie en carga, −2 reps en descarga. Por peso: +1 kg (o 5 lb) y −1 rep en carga, 10 % menos de peso en descarga. Por % de 1RM: 75, 80 y 65 %, y cada semana de carga después de la primera suma 2,5 %. |
 | Mesociclo | Cuántas semanas hay de cada tipo, siempre en el orden normal, carga y descarga; hasta 8 en total. | 1 normal, 3 de carga y 1 de descarga. |
-| Macrociclo | Cuántos mesociclos, hasta 12. Cualquiera puede tener sus propias reglas y su propia cantidad de semanas. | 3. Músculo repite el mismo. Mantenimiento repite 4 semanas normales, con 60 % de las series, y una descarga. Fuerza va por % de 1RM y termina en un pico (2 semanas de carga desde 87,5 % y 60 % de las series); antes, alterna con mesociclos por reps. |
+| Macrociclo | Cuántos mesociclos, hasta 12. Cualquiera puede tener sus propias reglas y su propia cantidad de semanas. | 3. Músculo repite el mismo. Mantenimiento repite 4 semanas normales, con una serie menos, y una descarga. Fuerza va por % de 1RM y termina en un pico (2 semanas de carga desde 87,5 % y una serie menos); antes, alterna con mesociclos por reps. |
 
 - Cada mesociclo empieza un paso más pesado que como empezó el anterior, con las reps de la rutina, también por % de 1RM. No sigue desde el peso máximo, porque con el RIR de una semana normal no saldría. Si el salto todavía no es realista, empieza con el mismo peso y una rep más. Sin semanas de carga, repite.
 
@@ -126,7 +128,7 @@ En las reglas, los botones se frenan en el límite y explican por qué. Al edita
 - Los programas ya creados conservan la progresión con la que se armaron.
 - Un programa creado sobre una rutina que tiene en Hevy una semana de otro parte de los sets y reps de la rutina original, con el mejor peso enviado fuera de las descargas (las semanas por % de 1RM no cuentan). Restaurar devuelve siempre la original. Si en Hevy cambiaron los ejercicios, vale la rutina de ahora.
 - El reparto en días busca que cada músculo entrene dos veces por semana y que no se repita en días seguidos. Si uno entrena una sola vez, se avisa y se sugiere un día libre.
-- Referencias: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (carga, series y frecuencia), [consenso sobre descargas](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) y [revisión sobre la puesta a punto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7552788/). La evidencia no muestra que periodizar dé siempre mejores resultados: la app no lo promete. El largo de los mesociclos, los porcentajes de series y los topes son elecciones de DUTY.
+- Referencias: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (carga, series y frecuencia), [consenso sobre descargas](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) y [revisión sobre la puesta a punto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7552788/). La evidencia no muestra que periodizar dé siempre mejores resultados: la app no lo promete. El largo de los mesociclos, los cambios de series y los topes son elecciones de DUTY.
 
 Cada semana se muestra lo que cambia en Hevy respecto a la anterior (en la primera, respecto a la rutina original). Un ajuste rápido suma la misma diferencia a esa semana o también a las siguientes; las descargas conservan sus series.
 

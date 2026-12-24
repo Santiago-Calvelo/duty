@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Firma,
     [switch]$Emulador,
     # versionCode del ultimo APK publicado: actualizarlo al publicar.
-    [int]$UltimaPublicada = 6,
+    [int]$UltimaPublicada = 7,
     # Ruta corta: el codigo nativo falla pasados los 260 caracteres.
     [string]$Trabajo = 'C:\dtb'
 )

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessoryByDefault, applyEdit, applyPlanEdits, averagePct, bodyFromPlan, estimateOneRepMax, generate, generateByType, repercent, restep, retarget, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
+import { accessoryByDefault, applyEdit, applyPlanEdits, averagePct, bodyFromPlan, estimateOneRepMax, generate, generateByType, plateKg, repercent, restep, retarget, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
 const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, mainOnly: false, setsStartPct: 100, setsEndPct: 100, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
@@ -91,6 +91,25 @@ test('por reps: el peso no se mueve en el mesociclo y el siguiente arranca un pa
   assert.deepEqual(plan.slice(0, 5).map((s) => summarize(s).rir), [3, 1, 1, 1, 4]);
   // Las reps también se restan, y nunca bajan de una.
   assert.deepEqual(lows(typed({ ...cycle, cycle: { ...cycle.cycle!, load: { ...cycle.cycle!.load, reps: -3 } } }, four)).slice(0, 5), [6, 3, 1, 1, 4]);
+});
+
+test('los sets de un tipo de semana son de más o de menos que en la rutina, y queda al menos uno', () => {
+  const c = cycle.cycle!;
+  const by = (load: number, deload: number): Progression => ({ ...cycle, cycle: { normal: { ...c.normal, setsPct: undefined, sets: 0 }, load: { ...c.load, setsPct: undefined, sets: load }, deload: { ...c.deload, setsPct: undefined, sets: deload } } });
+  assert.deepEqual(counts(typed(by(1, -2), four)).slice(0, 5), [4, 5, 5, 5, 2]);
+  assert.deepEqual(counts(typed(by(1, -2), four.slice(0, 2))).slice(0, 5), [2, 3, 3, 3, 1]);
+  assert.deepEqual(counts(typed(by(1, -2), four, { accessory: true })).slice(0, 5), [4, 4, 4, 4, 2]); // los extra son para los principales
+});
+
+test('en libras, los pesos propuestos son múltiplos del salto en libras', () => {
+  const kg = (lbs: number) => Math.round(lbs * 4535.9237) / 1e4;
+  const lbs = (plan: PlanSet[][]) => tops(plan).map((n) => Math.round((n! / 0.45359237) * 10) / 10);
+  const inLbs = (p: Progression, step: number): Progression => ({ ...p, unit: 'lbs', stepKg: kg(step) });
+  const bench = Array(4).fill(set({ loadValue: kg(225) }));
+  assert.deepEqual(lbs(typed(inLbs(byWeight, 5), bench)), [225, 230, 235, 240, 215, 230, 235, 240, 245, 220]);
+  assert.deepEqual(lbs(typed(inLbs(byWeight, 2.5), bench, { blocks: 1 })), [225, 227.5, 230, 232.5, 210]);
+  assert.ok(lbs(typed(inLbs(byPercent, 5), bench, { max: kg(285) })).every((n) => n % 5 === 0));
+  assert.deepEqual([plateKg(inLbs(rules, 5)), plateKg(inLbs(rules, 2.5)), plateKg(rules)], [2.268, 1.134, 2.5]);
 });
 
 test('por peso: las reps quedan iguales o bajan; si el salto espera, suben ellas', () => {

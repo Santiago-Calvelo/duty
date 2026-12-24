@@ -1,6 +1,7 @@
 import type { CycleProgression, NewMesocycle, PlanEdit, Progression, WeekKind, WeekSummary } from '@/api/programs';
 
 import { formatSetReps, lowestReps, moveReps, prescription } from './program.ts';
+import { defaultStep, weightUnit } from './units.ts';
 
 export type Goal = 'strength' | 'muscle' | 'maintenance';
 
@@ -20,6 +21,8 @@ export const KIND_LABEL: Record<WeekKind, string> = { normal: 'Normal', load: 'L
 /** Más de 8 semanas no entran con su valor en el gráfico de un mesociclo. */
 export const MAX_WEEKS = 8;
 export const MAX_MESOCYCLES = 12;
+/** Sets que un tipo de semana puede sumar o quitar a los de la rutina. */
+export const MAX_SETS_CHANGE = 10;
 
 // Puntos de partida editables, no recomendaciones (RN-18). Fuentes y supuestos: docs/05-business-rules.md.
 const MUSCLE: CycleProgression = {
@@ -29,18 +32,21 @@ const MUSCLE: CycleProgression = {
   stepWeeks: 2,
   mainOnly: true,
   deloadLoadPct: 10,
-  cycle: { normal: { weeks: 1, setsPct: 100, rir: 3, pct: 75 }, load: { weeks: 3, setsPct: 120, rir: 1, pct: 80, pctStep: 2.5, reps: 1 }, deload: { weeks: 1, setsPct: 50, rir: 4, pct: 65, reps: -2 } },
+  cycle: { normal: { weeks: 1, sets: 0, rir: 3, pct: 75 }, load: { weeks: 3, sets: 1, rir: 1, pct: 80, pctStep: 2.5, reps: 1 }, deload: { weeks: 1, sets: -2, rir: 4, pct: 65, reps: -2 } },
 };
 
 /** El múltiplo de los pesos para un salto: la misma regla que `plate` del backend. */
-export const plate = (stepKg: number) => (stepKg % 2.5 === 0 ? 2.5 : stepKg % 1.25 === 0 ? 1.25 : 1);
+export function plate(step: number): number {
+  const big = weightUnit() === 'lbs' ? 5 : 2.5;
+  return step % big === 0 ? big : step % (big / 2) === 0 ? big / 2 : 1;
+}
 
 /** Otra cosa que sube en las semanas de carga, con las reps y los sets que le tocan: los extra son solo para `reps`. */
 export function withMode(p: CycleProgression, mode: CycleProgression['mode']): CycleProgression {
   if (mode === p.mode) return p;
   const { normal, load, deload } = p.cycle;
-  const setsPct = mode === 'reps' ? Math.min(200, Math.round((normal.setsPct * 1.2) / 10) * 10) : normal.setsPct;
-  const next = (pctStep: number): CycleProgression => ({ ...p, mode, cycle: { normal, load: { ...load, setsPct, pctStep, reps: { reps: 1, weight: -1, percent: 0 }[mode] }, deload: { ...deload, reps: mode === 'reps' ? -2 : 0 } } });
+  const sets = mode === 'reps' ? Math.min(MAX_SETS_CHANGE, normal.sets + 1) : normal.sets;
+  const next = (pctStep: number): CycleProgression => ({ ...p, mode, cycle: { normal, load: { ...load, sets, pctStep, reps: { reps: 1, weight: -1, percent: 0 }[mode] }, deload: { ...deload, reps: mode === 'reps' ? -2 : 0 } } });
   let { pctStep } = load;
   // Con muchas semanas de carga, la última podría pedir un % sin reps posibles.
   while (pctStep > 0 && rulesProblem(next(pctStep))) pctStep -= 0.5;
@@ -54,10 +60,10 @@ export const maxReps = (pct: number, rir: number) => Math.max(1, Math.floor(30 *
 export function rulesProblem({ mode, cycle }: CycleProgression): string | null {
   const { normal, load, deload } = cycle;
   if (load.rir > normal.rir) return 'A load week is never easier than a normal one.';
-  if (deload.rir < normal.rir || deload.setsPct > normal.setsPct) return 'A deload is never harder than a normal week.';
+  if (deload.rir < normal.rir || deload.sets > normal.sets) return 'A deload is never harder than a normal week.';
   if ((deload.reps ?? 0) > 0) return 'A deload never adds reps.';
   if (mode === 'reps') return null;
-  if (load.setsPct > normal.setsPct) return 'Extra sets only go with Reps, where the weight stays the same.';
+  if (load.sets > normal.sets) return 'Extra sets only go with Reps, where the weight stays the same.';
   if (mode === 'weight') return (load.reps ?? 0) > 0 ? 'With more weight, the reps never go up.' : null;
   if (deload.pct > normal.pct || normal.pct > load.pct) return 'From lighter to heavier: deload, normal, load.';
   for (const [pct, rir] of [[normal.pct, normal.rir], [load.pct + load.pctStep * Math.max(0, load.weeks - 1), load.rir], [deload.pct, deload.rir]]) {
@@ -68,17 +74,18 @@ export function rulesProblem({ mode, cycle }: CycleProgression): string | null {
 }
 const { normal, load, deload } = MUSCLE.cycle;
 const STRENGTH = withMode(MUSCLE, 'percent');
-const PEAK: CycleProgression = { ...STRENGTH, cycle: { normal: { ...normal, setsPct: 60, rir: 2, pct: 85 }, load: { ...STRENGTH.cycle.load, weeks: 2, setsPct: 60, pct: 87.5 }, deload: { ...STRENGTH.cycle.deload, setsPct: 40 } } };
-const MAINTENANCE: CycleProgression = { ...MUSCLE, cycle: { normal: { ...normal, weeks: 4, setsPct: 60, rir: 2 }, load: { ...load, weeks: 0, setsPct: 70 }, deload: { ...deload, setsPct: 40 } } };
+const PEAK: CycleProgression = { ...STRENGTH, cycle: { normal: { ...normal, sets: -1, rir: 2, pct: 85 }, load: { ...STRENGTH.cycle.load, weeks: 2, sets: -1, pct: 87.5 }, deload: STRENGTH.cycle.deload } };
+const MAINTENANCE: CycleProgression = { ...MUSCLE, cycle: { normal: { ...normal, weeks: 4, sets: -1, rir: 2 }, load: { ...load, weeks: 0, sets: 0 }, deload } };
 
 /**
  * El programa que propone DUTY. Fuerza termina en un pico (pocos sets y mucho peso) y, antes, alterna
  * mesociclos de más sets con los de más peso; los otros objetivos repiten el mismo mesociclo.
  */
 export function planProgram(goal: Goal, mesocycles = 3): ProgramDraft {
-  if (goal !== 'strength') return { general: goal === 'muscle' ? MUSCLE : MAINTENANCE, own: Array(mesocycles).fill(null) };
+  const own = (p: CycleProgression) => ({ ...p, stepKg: defaultStep() });
+  if (goal !== 'strength') return { general: own(goal === 'muscle' ? MUSCLE : MAINTENANCE), own: Array(mesocycles).fill(null) };
   // Contando desde el final: pico, peso, sets, peso, sets…
-  return { general: STRENGTH, own: Array.from({ length: mesocycles }, (_, i) => mesocycles - 1 - i).map((left) => (left === 0 && mesocycles > 1 ? PEAK : left && left % 2 === 0 ? MUSCLE : null)) };
+  return { general: own(STRENGTH), own: Array.from({ length: mesocycles }, (_, i) => mesocycles - 1 - i).map((left) => (left === 0 && mesocycles > 1 ? own(PEAK) : left && left % 2 === 0 ? own(MUSCLE) : null)) };
 }
 
 /** Cambia la cantidad de mesociclos. Si ninguno se tocó, la propuesta se arma de nuevo; si no, se suman o quitan al final. */
@@ -173,7 +180,7 @@ export function weekWarning(weeks: WeekSummary[], places: WeekPlace[], index: nu
       const title = (what: string) => `A deload with ${what} than week ${normal + 1}`;
       if (kgMoved && harder(next, ref)) {
         const kg = harder(planned, ref) ? ref.kg : planned.kg;
-        return { title: title(more.toLowerCase()), detail, fix: { label: `Use ${kg} kg`, kg } };
+        return { title: title(more.toLowerCase()), detail, fix: { label: `Use ${kg} ${weightUnit()}`, kg } };
       }
       if (setsMoved && next.sets > ref.sets) {
         const sets = Math.min(planned.sets, ref.sets);
@@ -212,12 +219,12 @@ export function describeProgression(p: Pick<Progression, 'mode' | 'stepKg' | 'st
     // Los programas anteriores no guardan las reps de la semana de carga.
     const added = load.reps ?? p.stepReps;
     if (p.mode === 'reps' && !added) return 'same weight and reps';
-    return p.mode === 'reps' ? `${signed(added)} ${Math.abs(added) === 1 ? 'rep' : 'reps'} in each load week` : `+${p.stepKg} kg in load weeks`;
+    return p.mode === 'reps' ? `${signed(added)} ${Math.abs(added) === 1 ? 'rep' : 'reps'} in each load week` : `+${p.stepKg} ${weightUnit()} in load weeks`;
   }
   if (weeks === 1 && p.deload) return `${p.deloadLoadPct}% less weight, ${p.deloadSetsPct}% fewer sets`;
   if (p.mode === 'percent') return p.pctStart === p.pctEnd ? `${p.pctStart}% of 1RM` : `${p.pctStart} to ${p.pctEnd}% of 1RM`;
   if (p.mode === 'reps') return `+${reps(p.stepReps)} each week`;
-  return p.mode === 'hold' ? 'same weight' : `weight goes up ${p.stepKg} kg at a time`;
+  return p.mode === 'hold' ? 'same weight' : `weight goes up ${p.stepKg} ${weightUnit()} at a time`;
 }
 
 // ---------- Días ----------

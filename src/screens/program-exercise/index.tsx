@@ -15,6 +15,7 @@ import { TextField } from '@/components/ui/text-field';
 import { UnavailableState } from '@/components/ui/unavailable-state';
 import { weekAxisLabel } from '@/domain/format';
 import { formatSetReps, parseNumber, parseReps, programToday } from '@/domain/program';
+import { defaultStep, minStep, weightUnit } from '@/domain/units';
 import { useApiData } from '@/hooks/use-api-data';
 import { spacing } from '@/theme';
 
@@ -23,7 +24,7 @@ type Draft = Record<number, Partial<Record<Field, string>>>;
 
 const COLUMNS: { field: Field; label: string; spoken: string }[] = [
   { field: 'sets', label: 'SETS', spoken: 'sets' },
-  { field: 'kg', label: 'KG', spoken: 'weight in kilograms' },
+  { field: 'kg', get label() { return weightUnit().toUpperCase(); }, get spoken() { return `weight in ${weightUnit()}`; } },
   { field: 'reps', label: 'REPS', spoken: 'reps' },
   { field: 'rir', label: 'RIR', spoken: 'reps in reserve' },
 ];
@@ -97,7 +98,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
     if (changed.length) edits.push(Object.assign({ week: w.week }, ...parsed));
   }
   const stepKg = parseNumber(step);
-  const stepValid = stepKg != null && stepKg >= 1 && stepKg <= 50;
+  const stepValid = stepKg != null && stepKg >= minStep() && stepKg <= 50;
   const { oneRepMax } = plan;
   const maxText = max ?? (oneRepMax ? String(oneRepMax.kg) : '');
   const maxKg = parseNumber(maxText);
@@ -130,7 +131,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
             subtitle={`${oneRepMax.estimated ? 'Calculated from your routine. Enter yours if you know it.' : 'Used wherever you train this exercise.'}${percent ? ` Saving recalculates the % weeks from week ${from}.` : ''}`}
           />
           <View style={styles.step}>
-            <TextField label="1RM, kg" value={maxText} onChangeText={setMax} inputMode="decimal" selectTextOnFocus invalid={!maxValid} style={styles.flex} />
+            <TextField label={`1RM, ${weightUnit()}`} value={maxText} onChangeText={setMax} inputMode="decimal" selectTextOnFocus invalid={!maxValid} style={styles.flex} />
             <Button
               label="Save 1RM"
               variant="secondary"
@@ -145,7 +146,7 @@ function Editor({ plan, save }: { plan: ExercisePlan; save: (body: Parameters<ty
         <Surface style={styles.card}>
           <SectionHeader title={assisted ? 'Reduction of assistance' : 'Weight increase'} subtitle={`Recalculates the weights after week ${from}. Deload weeks stay lighter.`} />
           <View style={styles.step}>
-            <TextField label="Kg per jump" value={step} onChangeText={setStep} inputMode="decimal" placeholder="1" invalid={stepKg === undefined || (stepKg != null && !stepValid)} style={styles.flex} />
+            <TextField label={`${weightUnit() === 'lbs' ? 'Lbs' : 'Kg'} per jump`} value={step} onChangeText={setStep} inputMode="decimal" placeholder={String(defaultStep())} invalid={stepKg === undefined || (stepKg != null && !stepValid)} style={styles.flex} />
             <Button
               label="Apply"
               variant="secondary"

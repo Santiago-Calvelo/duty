@@ -5,6 +5,7 @@ import type { RoutineExercise as Exercise, RoutineSet } from '@/api/hevy';
 import { Icon, type IconName } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { formatClock, formatRest, setLabels } from '@/domain/format';
+import { weightUnit } from '@/domain/units';
 import { borderWidth, createStyles, fontFamily, radius, screenInset, spacing, useTheme, type ColorToken } from '@/theme';
 
 const num = (n: number) => String(Math.round(n * 100) / 100);
@@ -21,7 +22,7 @@ const REPS: Column = {
 };
 
 const COLUMNS: Column[] = [
-  { label: 'KG', icon: 'dumbbell', value: (s) => (s.weightKg != null ? num(s.weightKg) : null) },
+  { get label() { return weightUnit().toUpperCase(); }, icon: 'dumbbell', value: (s) => (s.weightKg != null ? num(s.weightKg) : null) },
   { label: 'METERS', value: (s) => (s.distanceMeters != null ? num(s.distanceMeters) : null) },
   REPS,
   { label: 'TIME', value: (s) => (s.durationSeconds != null ? formatClock(s.durationSeconds) : null) },

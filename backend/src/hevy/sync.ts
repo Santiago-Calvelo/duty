@@ -2,6 +2,7 @@ import { prisma } from '../db';
 import { HevyDisconnected } from '../auth/hevy';
 import { syncWorkouts } from './workouts';
 import { hevyGet, HevyRateLimited } from './client';
+import type { WeightUnit } from '../programs/plan';
 
 interface HevyRoutine {
   id: string;
@@ -20,6 +21,20 @@ export async function* pages<T>(userId: string, path: string, key: string, pageS
     const res = await hevyGet<Paged & Record<string, T[]>>(userId, path, { ...query, page, pageSize });
     yield res[key] ?? [];
     if (page >= res.page_count) return;
+  }
+}
+
+/** Lee la unidad de peso que el usuario eligió en Hevy. Es accesoria: si Hevy no la da, queda la guardada. */
+export async function syncWeightUnit(userId: string): Promise<WeightUnit | null> {
+  try {
+    const { data } = await hevyGet<{ data: { weight_unit?: string } }>(userId, '/v1/user/info');
+    const weightUnit = data.weight_unit === 'lbs' ? 'lbs' : 'kg'; // Hevy: kg si no eligió
+    await prisma.user.update({ where: { id: userId }, data: { weightUnit } });
+    return weightUnit;
+  } catch (err) {
+    if (err instanceof HevyDisconnected) throw err;
+    console.error('weight unit failed', err);
+    return null;
   }
 }
 
@@ -127,6 +142,7 @@ export function startSync(userId: string): { state: SyncState; done: Promise<voi
   states.set(userId, state);
   const done = (async () => {
     try {
+      await syncWeightUnit(userId);
       state.templates = await syncExerciseTemplates(userId);
       state.routines = await syncRoutines(userId);
       await syncWorkouts(userId);

@@ -7,6 +7,8 @@ import { Icon, type IconName } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/surface';
+import { formatKg } from '@/domain/format';
+import { weightUnit } from '@/domain/units';
 import { createStyles, maxContentWidth, radius, spacing, useTheme } from '@/theme';
 
 type Card = { icon: IconName; value: string; label: string };
@@ -15,9 +17,9 @@ function cardsOf({ workouts, sets, kg, records, lifts }: Analysis): Card[] {
   const ups = lifts.filter((l) => l.pct).sort((a, b) => b.pct! - a.pct!).slice(0, 3);
   return [
     { icon: 'dumbbell', value: String(workouts), label: `${workouts === 1 ? 'workout' : 'workouts'} completed, ${sets.toLocaleString('en-US')} sets` },
-    ...(kg ? [{ icon: 'volume' as const, value: `${kg.toLocaleString('en-US')} kg`, label: 'lifted in total' }] : []),
+    ...(kg ? [{ icon: 'volume' as const, value: formatKg(kg), label: 'lifted in total' }] : []),
     ...(records.length ? [{ icon: 'trophy' as const, value: String(records.length), label: records.length === 1 ? 'record broken' : 'records broken' }] : []),
-    ...ups.map((l) => ({ icon: 'arrowUp' as const, value: `+${l.pct}%`, label: `${l.title}, now ${l.kg} kg estimated max` })),
+    ...ups.map((l) => ({ icon: 'arrowUp' as const, value: `+${l.pct}%`, label: `${l.title}, now ${l.kg} ${weightUnit()} estimated max` })),
   ];
 }
 

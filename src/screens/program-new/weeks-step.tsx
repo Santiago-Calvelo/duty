@@ -11,6 +11,7 @@ import { ValueCell } from '@/components/ui/value-cell';
 import { weekday } from '@/domain/format';
 import { editedFields, KIND_LABEL, type EditedField } from '@/domain/planner';
 import { formatSetReps } from '@/domain/program';
+import { weightUnit } from '@/domain/units';
 import { borderWidth, createStyles, radius, spacing } from '@/theme';
 
 import type { WeekPlan } from './days-panel';
@@ -30,7 +31,7 @@ export interface WeeksStepProps {
 }
 
 /** Los valores de una semana que se pueden tocar; `null` si el ejercicio no los usa. */
-const valuesOf = (w: WeekSummary): Record<EditedField, string | null> => ({ sets: String(w.sets), kg: w.kg == null ? null : `${w.kg} kg`, reps: formatSetReps(w.setReps) || null, rir: w.rir == null ? null : String(w.rir) });
+const valuesOf = (w: WeekSummary): Record<EditedField, string | null> => ({ sets: String(w.sets), kg: w.kg == null ? null : `${w.kg} ${weightUnit()}`, reps: formatSetReps(w.setReps) || null, rir: w.rir == null ? null : String(w.rir) });
 const SPOKEN: Record<EditedField, string> = { sets: 'sets', kg: 'weight', reps: 'reps', rir: 'RIR' };
 
 /** Paso 3: el programa entero, semana a semana, antes de crearlo. */
@@ -113,7 +114,7 @@ const CELL: Record<EditedField, { flex: number }> = { sets: { flex: 0.95 }, kg: 
 
 const COLUMNS = [
   { field: 'sets', label: 'Sets' },
-  { field: 'kg', label: 'Kg' },
+  { field: 'kg', get label() { return weightUnit() === 'lbs' ? 'Lbs' : 'Kg'; } },
   { field: 'reps', label: 'Reps' },
   { field: 'rir', label: 'RIR' },
 ] as const;
@@ -169,7 +170,7 @@ function ByExercise({ preview, week, onEdit }: WeeksStepProps) {
                 </AppText>
               </View>
               {columns.map((c) => (
-                <ValueCell key={c.field} value={weeks[i][c.field]?.replace(' kg', '') ?? '–'} accessibilityLabel={`Week ${w.week}, ${SPOKEN[c.field]}`} edited={edited.includes(c.field)} onPress={() => onEdit(exercise, i)} style={WIDTH[c.field]} />
+                <ValueCell key={c.field} value={weeks[i][c.field]?.replace(` ${weightUnit()}`, '') ?? '–'} accessibilityLabel={`Week ${w.week}, ${SPOKEN[c.field]}`} edited={edited.includes(c.field)} onPress={() => onEdit(exercise, i)} style={WIDTH[c.field]} />
               ))}
             </View>
           );

@@ -1,5 +1,6 @@
 import { API_URL } from '@/auth/config';
 import { loadToken } from '@/auth/storage';
+import { fromServer, toServer } from '@/domain/units';
 
 /** La sesión ya no es válida: hay que volver a iniciar sesión. */
 export class UnauthorizedError extends Error {}
@@ -18,9 +19,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new UnauthorizedError();
   if (!res.ok) throw new ApiError(res.status, path);
-  return (await res.json()) as T;
+  return fromServer((await res.json()) as T);
 }
 
 /** Igual que `api`, con cuerpo JSON. */
 export const send = <T>(method: 'POST' | 'PUT', path: string, body: object) =>
-  api<T>(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  api<T>(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(toServer(body)) });

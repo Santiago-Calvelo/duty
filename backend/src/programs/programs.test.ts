@@ -259,6 +259,25 @@ test('por % de 1RM: se estima desde la rutina y el del usuario vale para todas l
   await call('DELETE', `/programs/${body.id}`);
 });
 
+test('con libras en Hevy, el plan sube en libras y se guarda en kilos', async () => {
+  remote.push = makeRoutine('push', 'Push');
+  await prisma.hevyRoutine.update({ where: { id: routineIds[0] }, data: { raw: remote.push } });
+  await prisma.user.update({ where: { id: userId }, data: { weightUnit: 'lbs' } });
+  const type = (weeks: number, sets: number, rir: number) => ({ weeks, sets, rir, pct: 75, reps: 0 });
+  const cycle = { normal: type(1, 0, 3), load: type(2, 0, 1), deload: type(1, -1, 4) };
+  const body = { ...payload(), mesocycles: [{ name: 'M', weeks: 4, progression: { mode: 'weight', stepKg: 2.268, deloadLoadPct: 10, cycle } }], routines: [payload().routines[0]] };
+  const created = await call('POST', '/programs', body);
+  assert.equal(created.status, 201);
+  const [routine] = (await call('GET', `/programs/${created.body.id}`)).body.routines;
+  const weeks = async () => (await call('GET', `/programs/${created.body.id}/routines/${routine.id}/exercises/0`)).body.weeks;
+  assert.deepEqual((await weeks()).map((w: any) => w.sets), [2, 2, 2, 1]);
+  const lbs = (await weeks()).map((w: any) => Math.round(w.kg / 0.045359237) / 10);
+  assert.deepEqual(lbs, [176.4, 180, 185, 165]); // 80 kg de la rutina y, después, múltiplos de 5 lb
+  assert.equal((await call('GET', `/programs/${created.body.id}/weeks/2`)).body.stepKg, 2.268);
+  await call('DELETE', `/programs/${created.body.id}`);
+  await prisma.user.update({ where: { id: userId }, data: { weightUnit: null } });
+});
+
 test('un programa por tipos de semana se ve entero y se edita antes de guardarlo', async () => {
   // Crear un plan relee de Hevy: el estado se declara acá. En Pull las series van a 20 reps, así que es accesorio.
   const pull = makeRoutine('pull', 'Pull');

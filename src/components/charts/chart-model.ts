@@ -1,4 +1,4 @@
-import { formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
+import { formatKg, formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
 import { niceAxisMax, weeklyVolumeChange } from '@/domain/metrics';
 import type { Program, WeekPlan } from '@/domain/types';
 
@@ -39,8 +39,6 @@ export const axisLabel = (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n))
 export const KIND_LABEL = { normal: 'Normal', load: 'Load', deload: 'Deload' } as const;
 export const weekKind = (w: WeekPlan) => (w.kind ? KIND_LABEL[w.kind] : w.deload ? 'Deload' : null);
 
-const kgText = (n: number) => `${Math.round(n).toLocaleString('en-US')} kg`;
-
 export function hasActualSeries(weeks: WeekPlan[]): boolean {
   return weeks.some((w) => w.actualSets != null);
 }
@@ -48,7 +46,7 @@ export function hasActualSeries(weeks: WeekPlan[]): boolean {
 /** Texto accesible por columna: dato, unidad, estado y si es la semana actual. */
 export function weekA11yLabel(week: WeekPlan, currentWeek: number, metric: Metric = 'sets'): string {
   if (metric !== 'sets') {
-    const value = metric === 'kg' ? `${kgText(week.tonnageKg)} planned` : `average RIR ${week.rirAvg}`;
+    const value = metric === 'kg' ? `${formatKg(week.tonnageKg)} planned` : `average RIR ${week.rirAvg}`;
     return `Week ${week.index}, ${weekKind(week) ?? WEEK_STATUS_LABEL[week.status]}: ${value}${week.index === currentWeek ? ', current week' : ''}`;
   }
   const actual = week.actualSets == null ? (formatRir(week.rir) ?? 'no RIR') : `${week.actualSets} sets performed`;
@@ -64,7 +62,7 @@ export function buildReadout(program: Program, week: WeekPlan, metric: Metric = 
   const kind = weekKind(week);
   return {
     title: `Week ${week.index} · ${kind?.toLowerCase() ?? WEEK_STATUS_LABEL[week.status]}`,
-    planned: metric === 'sets' ? `${week.plannedSets} planned sets` : metric === 'kg' ? `${kgText(week.tonnageKg)} planned` : `RIR ${week.rirAvg} on average`,
+    planned: metric === 'sets' ? `${week.plannedSets} planned sets` : metric === 'kg' ? `${formatKg(week.tonnageKg)} planned` : `RIR ${week.rirAvg} on average`,
     actual: metric !== 'sets' ? null : [pctText(week), week.actualSets == null ? formatRir(week.rir) : `Performed: ${week.actualSets} sets`].filter(Boolean).join('  ·  ') || null,
     delta:
       change == null || text == null

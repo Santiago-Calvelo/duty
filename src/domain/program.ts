@@ -1,6 +1,7 @@
 import type { ProgramDetail, ProgramSummary, WeekExercise } from '@/api/programs';
 
 import type { Program } from './types.ts';
+import { weightUnit } from './units.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -161,7 +162,7 @@ export function weekChange(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps' | 'pr
   const { previous: was } = e;
   const changes: string[] = [];
   const [from, to] = [formatSetReps(was.setReps), formatSetReps(e.setReps)];
-  if (e.kg !== was.kg) changes.push(was.kg == null || e.kg == null ? `${e.kg ?? 0} kg` : `${was.kg} to ${e.kg} kg`);
+  if (e.kg !== was.kg) changes.push(was.kg == null || e.kg == null ? `${e.kg ?? 0} ${weightUnit()}` : `${was.kg} to ${e.kg} ${weightUnit()}`);
   if (from !== to) {
     // Se comparan los sets que están en las dos semanas.
     const by = e.setReps.slice(0, was.setReps.length).flatMap((r, i) => [(r.min ?? 0) - (was.setReps[i].min ?? 0), (r.max ?? 0) - (was.setReps[i].max ?? 0)]);
@@ -175,7 +176,7 @@ export function weekChange(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps' | 'pr
 /** `4 sets, 82.5 kg, 6-8 reps`, con lo que tenga el ejercicio. */
 export function prescription(e: Pick<WeekExercise, 'sets' | 'kg' | 'setReps'>): string {
   const reps = formatSetReps(e.setReps);
-  return [setsText(e.sets), e.kg == null ? null : `${e.kg} kg`, reps && `${reps} reps`].filter(Boolean).join(', ');
+  return [setsText(e.sets), e.kg == null ? null : `${e.kg} ${weightUnit()}`, reps && `${reps} reps`].filter(Boolean).join(', ');
 }
 
 /** El siguiente múltiplo de `step` hacia arriba o abajo: de 44 a 45, no a 46.5. */

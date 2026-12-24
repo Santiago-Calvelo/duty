@@ -14,6 +14,7 @@ import { Surface } from '@/components/ui/surface';
 import { UnavailableState } from '@/components/ui/unavailable-state';
 import { formatShortDate } from '@/domain/format';
 import { pickActive, programContext, programToday } from '@/domain/program';
+import { weightUnit } from '@/domain/units';
 import { useApiData } from '@/hooks/use-api-data';
 import { createStyles, spacing, useTheme } from '@/theme';
 
@@ -109,7 +110,7 @@ function Progress({ program, analysis }: Data) {
           [
             [workouts, workouts === 1 ? 'workout' : 'workouts'],
             [sets, sets === 1 ? 'set' : 'sets'],
-            [kg, 'kg lifted'],
+            [Math.round(kg), `${weightUnit()} lifted`],
           ] as const
         ).map(([value, label]) => (
           <View key={label} accessible accessibilityLabel={`${value} ${label}`}>
@@ -136,7 +137,7 @@ function Progress({ program, analysis }: Data) {
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong">{l.title}</AppText>
                   <AppText variant="data" color={l.pct ? 'success' : 'textMuted'}>
-                    {`${l.kg} kg${l.pct ? ` · +${l.pct}%` : ''}`}
+                    {`${l.kg} ${weightUnit()}${l.pct ? ` · +${l.pct}%` : ''}`}
                   </AppText>
                 </View>
                 {record ? (

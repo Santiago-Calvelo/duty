@@ -10,6 +10,7 @@ import { Surface } from '@/components/ui/surface';
 import { formatKg, formatMuscle, formatShortDate } from '@/domain/format';
 import { currentMesocycle } from '@/domain/program';
 import type { Program } from '@/domain/types';
+import { weightUnit } from '@/domain/units';
 import { spacing } from '@/theme';
 
 type Section = 'muscles' | 'load' | 'settings';
@@ -33,7 +34,7 @@ export function PlanExtras({ program, onChanged, onDeleted }: { program: Program
           </AppText>
         </View>
       ) : null}
-      {hasLoad ? row('load', 'Weekly load in kg', program.mesocycles[program.weeks[program.currentWeek - 1].mesocycle].name) : null}
+      {hasLoad ? row('load', `Weekly load in ${weightUnit()}`, program.mesocycles[program.weeks[program.currentWeek - 1].mesocycle].name) : null}
       {open === 'load' ? (
         <View style={styles.content}>
           <BarList items={block.weeks.map((w) => ({ key: String(w.index), label: `Week ${w.index}${w.deload ? ', deload' : ''}`, value: w.tonnageKg, text: formatKg(w.tonnageKg), highlighted: w.index === program.currentWeek }))} />

@@ -4,7 +4,7 @@ import { requireSession } from '../auth/session';
 import { prisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
 import type { HevyRoutineRaw } from '../hevy/routes';
-import { accessoryByDefault, applyEdit, applyPlanEdits, averagePct, estimateOneRepMax, hasWeekTypes, isWork, planExercise, plate, raises, repercent, restep, retarget, rulesByTag, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, withReachedLoads, type Block, type HevyExerciseBody, type PlanEdit, type PlanSet, type Progression, type WeekEdit, type WeekRule, type WeekShift } from './plan';
+import { accessoryByDefault, applyEdit, applyPlanEdits, averagePct, estimateOneRepMax, hasWeekTypes, isWork, planExercise, plateKg, raises, repercent, restep, retarget, rulesByTag, rulesFor, setsByMuscle, setsFromHevy, shiftWeeks, summarize, tonnage, usesOneRepMax, weekRules, withReachedLoads, type Block, type HevyExerciseBody, type PlanEdit, type PlanSet, type Progression, type WeightUnit, type WeekEdit, type WeekRule, type WeekShift } from './plan';
 import { PUBLISHED, publishWeek, type RoutineContent } from './publish';
 import { refreshRoutines } from '../hevy/sync';
 import { dropOrphanWorkouts, forgetWorkoutCursor, type HevyWorkoutRaw } from '../hevy/workouts';
@@ -20,8 +20,10 @@ const PROGRESSION = { mode: 'weight', stepReps: 1, stepWeeks: 2, pctStart: 70, p
 
 const weekType = {
   type: 'object',
-  required: ['weeks', 'setsPct', 'rir', 'pct'],
-  properties: { weeks: int(0, 16), setsPct: num(10, 200), rir: int(0, 10), pct: num(30, 100), reps: int(-10, 10), pctStep: { ...num(0, 10), default: 0 } },
+  required: ['weeks', 'rir', 'pct'],
+  // `setsPct`: lo mandan las versiones de la app anteriores a `sets`.
+  anyOf: [{ required: ['sets'] }, { required: ['setsPct'] }],
+  properties: { weeks: int(0, 16), sets: int(-10, 10), setsPct: num(10, 200), rir: int(0, 10), pct: num(30, 100), reps: int(-10, 10), pctStep: { ...num(0, 10), default: 0 } },
 } as const;
 
 const createBody = {
@@ -124,10 +126,10 @@ const idParams = { type: 'object', properties: { id: uuid, sessionId: uuid, rout
 const weekParams = { type: 'object', properties: { id: uuid, week: int(1, 128) } } as const;
 
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
-const withBlocks = { macrocycles: { include: { mesocycles: { orderBy: { ordinal: 'asc' } } } } } as const;
-type ProgramRow = { macrocycles: { startDate: Date | null; mesocycles: { phase: string; weeks: number; progression: unknown }[] }[] };
+const withBlocks = { user: { select: { weightUnit: true } }, macrocycles: { include: { mesocycles: { orderBy: { ordinal: 'asc' } } } } } as const;
+type ProgramRow = { user: { weightUnit: string | null }; macrocycles: { startDate: Date | null; mesocycles: { phase: string; weeks: number; progression: unknown }[] }[] };
 // Un programa tiene un solo macrociclo por ahora.
-const blocksOf = (p: ProgramRow): Block[] => p.macrocycles[0].mesocycles.map((m) => ({ weeks: m.weeks, progression: { ...PROGRESSION, ...(m.progression as Progression) } }));
+const blocksOf = (p: ProgramRow): Block[] => p.macrocycles[0].mesocycles.map((m) => ({ weeks: m.weeks, progression: { ...PROGRESSION, ...(m.progression as Progression), unit: p.user.weightUnit as WeightUnit } }));
 const summary = (p: ProgramRow & { id: string; name: string; objective: string | null }) => ({
   id: p.id,
   name: p.name,
@@ -230,7 +232,8 @@ export async function programRoutes(app: FastifyInstance) {
       ).map((t) => [t.hevyId, t]),
     );
     if ([...raw.values()].some((r) => !r.exercises?.length || r.exercises.some((e) => !catalog.has(e.exercise_template_id ?? '')))) return { code: 409, error: 'routine_not_ready' } as const;
-    const rules = weekRules(body.mesocycles);
+    const { weightUnit } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { weightUnit: true } });
+    const rules = weekRules(body.mesocycles.map((m) => ({ ...m, progression: { ...m.progression, unit: weightUnit as WeightUnit } })));
     const plans = body.routines.map((r) =>
       raw.get(r.routineId)!.exercises!.map((e, position) => {
         const template = catalog.get(e.exercise_template_id!)!;
@@ -420,7 +423,7 @@ export async function programRoutes(app: FastifyInstance) {
     const routines = [...new Map(now.map((s) => [s.templateId, s])).values()];
     return {
       week,
-      stepKg: plate(rule.rules),
+      stepKg: plateKg(rule.rules),
       exercises: routines.flatMap((s) => {
         const last = sessions.find((p) => p.templateId === s.templateId && p.microcycle.weekIndex === week - 1);
         const original = (s.template!.content as unknown as HevyRoutineRaw).exercises ?? [];

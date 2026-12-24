@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { formatClock, formatKg, formatMuscle, formatRest, formatSignedPercent, setLabels } from './format.ts';
+import { fromServer, setWeightUnit, toServer } from './units.ts';
 import { niceAxisMax, nextSession, relativeChange, weeklyVolumeChange } from './metrics.ts';
 import type { Program } from './types.ts';
 
@@ -75,6 +76,18 @@ test('formatRest: minutos con segundos y solo segundos', () => {
 test('formatClock: minutos y horas', () => {
   assert.equal(formatClock(90), '1:30');
   assert.equal(formatClock(3605), '1:00:05');
+});
+
+test('unidades: los pesos se convierten al entrar y al salir, y lo demás no', () => {
+  const week = { weeks: [{ week: 3, sets: 4, kg: 83.91, previous: { kg: null } }], stepKg: 2.27, tonnageKg: 1000, pctAvg: 80 };
+  assert.equal(fromServer(week), week); // en kilos no se toca nada
+  setWeightUnit('lbs');
+  assert.deepEqual(fromServer(week), { weeks: [{ week: 3, sets: 4, kg: 185, previous: { kg: null } }], stepKg: 5, tonnageKg: 2204.6, pctAvg: 80 });
+  assert.equal(formatKg(2204.6), '2,205 lbs');
+  // Cualquier peso escrito, de media en media libra, vuelve igual.
+  for (let lbs = 0; lbs <= 1000; lbs += 0.5) assert.equal(fromServer(toServer({ kg: lbs })).kg, lbs);
+  setWeightUnit(undefined);
+  assert.equal(formatKg(980), '980 kg');
 });
 
 test('setLabels: solo los sets normales llevan número', () => {
