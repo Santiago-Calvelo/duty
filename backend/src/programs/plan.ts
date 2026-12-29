@@ -592,13 +592,16 @@ export function applyKind(plan: PlanSet[][], weeks: WeekRule[], { week, onward, 
     // Una décima de libra: el peso solo se redondeó al ir y volver de la unidad del usuario.
     return { ...s, loadValue: kg != null && was != null && Math.abs(kg - was) < 0.025 ? was : kg };
   });
+  // Un salto elegido antes de cambiar el modo del mesociclo es de otra unidad: no vale.
+  const unit = climbUnit(first, to, exercise.oneRepMax);
+  const climb = unit && step?.[unit] != null ? step : null;
   const heads = new Map<number, { sets: PlanSet[]; at: number }>();
   return plan.map((own, i) => {
     const { block, kind, rules, pct } = weeks[i];
     if (i < at || kind !== first.kind || (block !== first.block && !onward)) return own;
     const head = heads.get(block);
     // Un mesociclo que progresa de otra forma sigue con sus propios saltos.
-    if (head && step && rules.mode === first.rules.mode && (pct == null) === (first.pct == null)) return climbed(head.sets, i - head.at, step, rules, exercise);
+    if (head && climb && rules.mode === first.rules.mode && (pct == null) === (first.pct == null)) return climbed(head.sets, i - head.at, climb, rules, exercise);
     const moved = moveLike(own, from, to);
     if (!head) heads.set(block, { sets: moved, at: i });
     return moved;

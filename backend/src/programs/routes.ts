@@ -269,6 +269,7 @@ export async function programRoutes(app: FastifyInstance) {
     if ([...raw.values()].some((r) => !r.exercises?.length || r.exercises.some((e) => !catalog.has(e.exercise_template_id ?? '')))) return { code: 409, error: 'routine_not_ready' } as const;
     const { weightUnit } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { weightUnit: true } });
     const rules = weekRules(body.mesocycles.map((m) => ({ ...m, progression: { ...m.progression, unit: weightUnit as WeightUnit } })));
+    const byType = rules.every((w) => hasWeekTypes(w.rules));
     const plans = body.routines.map((r) =>
       raw.get(r.routineId)!.exercises!.map((e, position) => {
         const template = catalog.get(e.exercise_template_id!)!;
@@ -277,7 +278,8 @@ export async function programRoutes(app: FastifyInstance) {
         const oneRepMax = oneRepMaxOf(template, [...raw.values()]).kg;
         const planned = planExercise(base, rules, template.type, oneRepMax, accessory);
         const edits = body.edits?.filter((x) => x.routineId === r.routineId && x.position === position) ?? [];
-        return { template, base, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, accessory, oneRepMax, planned, edited: edits.length > 0, weeks: applyPlanEdits(planned, rules, edits, { type: template.type, oneRepMax }) };
+        const own = byType ? rulesByTag(rules, accessory) : rules;
+        return { template, base, supersetId: e.superset_id ?? null, restSeconds: e.rest_seconds ?? null, accessory, oneRepMax, rules: own, planned, edited: edits.length > 0, weeks: applyPlanEdits(planned, own, edits, { type: template.type, oneRepMax }) };
       }),
     );
     return { routines, raw, rules, plans };
@@ -305,7 +307,7 @@ export async function programRoutes(app: FastifyInstance) {
           oneRepMaxKg: e.oneRepMax,
           targets: e.weeks.map((s) => s.map(setTarget)),
           plannedTargets: e.edited ? e.planned.map((s) => s.map(setTarget)) : null,
-          climbs: (e.accessory && plan.rules.every((w) => hasWeekTypes(w.rules)) ? rulesByTag(plan.rules, true) : plan.rules).map((w, i) => climbUnit(w, e.weeks[i], e.oneRepMax)),
+          climbs: e.rules.map((w, i) => climbUnit(w, e.weeks[i], e.oneRepMax)),
         })),
       ),
     };

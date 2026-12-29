@@ -336,6 +336,12 @@ test('editar por tipo de semana: se ve antes, se prueba sin guardar y se guarda'
   for (const kind of [{ sets: [] }, { sets: [{ ...plain.targets[1].at(-1), setType: 'warmup' }] }, { sets: [{ ...plain.targets[1].at(-1), repsMin: 9, repsMax: 3 }] }, { sets: plain.targets[1], step: { kg: 1, reps: 1 } }])
     assert.equal((await call('POST', '/programs/preview', { ...body, edits: [{ ...edit, kind }] })).status, 400);
 
+  // En un mesociclo por %, un complementario sube por reps: vale el salto en reps.
+  const percent = { ...block.progression, mode: 'percent' };
+  const byPercent = { ...body, mesocycles: [{ name: 'M1', ...block, progression: percent }], routines: body.routines.map((r: any) => ({ ...r, accessories: [0] })) };
+  const accessory = (await call('POST', '/programs/preview', { ...byPercent, edits: [edit] })).body.exercises[0];
+  assert.deepEqual([accessory.climbs[1], accessory.weeks[2].repsMin - accessory.weeks[1].repsMin], ['reps', 2]);
+
   const created = await call('POST', '/programs', { ...body, edits: [edit] });
   const detail = (await call('GET', `/programs/${created.body.id}`)).body;
   const url = `/programs/${created.body.id}/routines/${detail.routines.find((r: any) => r.title === 'Push').id}/exercises/0`;

@@ -68,6 +68,13 @@ test('1RM: el porcentaje solo si subió, sin mirar la descarga', () => {
   assert.deepEqual(a.lifts.map((l) => [l.exerciseId, l.kg, l.pct]), [['bench', 108, 13], ['squat', 144, null]]);
 });
 
+test('las reps planificadas son las del set más pesado, como las hechas', () => {
+  const planned = [{ ...entry(1, 'bench', 1, 80, 10), sets: [...entry(1, 'bench', 1, 80, 10).sets, ...entry(1, 'bench', 1, 100, 5).sets] }];
+  const [bench] = analyze([workout('2026-12-22T12:00:00Z', [['bench', [[100, 5], [80, 10]]]])], { ...ctx, planned }).exercises;
+  const { planned: plan, done } = bench.weeks[0];
+  assert.deepEqual([plan!.sets, plan!.kg, plan!.repsMin, plan!.repsMax, done!.kg, done!.reps], [2, 100, 5, 5, 100, 5]);
+});
+
 test('plan y real por ejercicio: suma los días, sin calentamientos ni ejercicios de afuera', () => {
   const a = analyze(
     [

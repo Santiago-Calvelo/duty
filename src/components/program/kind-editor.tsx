@@ -150,7 +150,8 @@ export function KindEditor({ exercise, weeks: all, planned, block, from, current
                     hideLabel
                     compact
                     edited={!plannedSets[i] || fieldText(plannedSets[i], f) !== saved}
-                    editable={!past}
+                    // Hace falta al menos un set de trabajo para guardar el cambio.
+                    editable={!past && count > 0}
                     inputMode={f === 'reps' || f === 'time' ? 'text' : 'decimal'}
                     selectTextOnFocus
                     placeholder="–"

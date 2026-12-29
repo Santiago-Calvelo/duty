@@ -70,7 +70,8 @@ export function withField(s: SetTarget, field: SetField, text: string): SetTarge
   if (n === undefined) return undefined;
   if (field === 'kg') return n == null || n <= 1000 ? { ...s, kg: n } : undefined;
   if (field === 'rir') return n == null || n <= 10 ? { ...s, rir: n } : undefined;
-  return n ? { ...s, distanceMeters: n } : undefined;
+  // Hevy pide metros enteros.
+  return n && Number.isInteger(n) ? { ...s, distanceMeters: n } : undefined;
 }
 
 export const MAX_SETS = 20;

@@ -234,14 +234,19 @@ test('editar un tipo de semana: la primera queda como se escribió y las demás 
 });
 
 test('editar un tipo de semana: el salto que se elige es parejo y también puede ir a los mesociclos que siguen', () => {
-  const w = kindWeeks([{}, {}]);
+  const w = kindWeeks([{ mode: 'weight' }, { mode: 'weight' }]);
   const plan = generateByType(four, w, 'weight_reps', null, false);
   const sets = plan[1].map(target).map((s) => ({ ...s, kg: 90 }));
   const kg = applyKind(plan, w, { week: 2, onward: true, kind: { sets, step: { kg: 2.5 } } });
-  const next = tops(plan)[6]! + 10;
-  assert.deepEqual(tops(kg), [80, 90, 92.5, 95, 80, tops(plan)[5], next, next + 2.5, next + 5, tops(plan)[9]]);
+  const next = tops(plan)[6]! + 90 - tops(plan)[1]!;
+  assert.deepEqual(tops(kg), [80, 90, 92.5, 95, tops(plan)[4], tops(plan)[5], next, next + 2.5, next + 5, tops(plan)[9]]);
   assert.deepEqual(reps(kg)[3], reps(kg)[1]);
-  assert.deepEqual(reps(applyKind(plan, w, { week: 2, onward: false, kind: { sets, step: { reps: 2 } } })).slice(1, 4), [[7, 9], [9, 11], [11, 13]]);
+  const byReps = kindWeeks([{}]);
+  const own = generateByType(four, byReps, 'weight_reps', null, false);
+  const kind = { sets: own[1].map(target) };
+  assert.deepEqual(reps(applyKind(own, byReps, { week: 2, onward: false, kind: { ...kind, step: { reps: 2 } } })).slice(1, 4), [[7, 9], [9, 11], [11, 13]]);
+  // Un salto de otra unidad es de antes de cambiar el modo: no vale.
+  assert.deepEqual(applyKind(own, byReps, { week: 2, onward: false, kind: { ...kind, step: { kg: 5 } } }), own);
   // Asistidos: el salto quita ayuda.
   const help = [set({ loadValue: 20 })];
   assert.deepEqual(tops(applyKind(generateByType(help, w, 'bodyweight_assisted_reps', null, false), w, { week: 2, onward: false, kind: { sets: help.map(target), step: { kg: 5 } } }, { type: 'bodyweight_assisted_reps', oneRepMax: null })).slice(1, 4), [20, 15, 10]);

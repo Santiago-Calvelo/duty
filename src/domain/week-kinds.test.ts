@@ -20,6 +20,7 @@ test('cada tipo de ejercicio muestra lo que usa, y solo se aplica lo que vale', 
   assert.equal(withField(set(), 'kg', '82.')?.kg, undefined);
   assert.deepEqual([withField(set(), 'reps', '6-8')?.repsMin, withField(set(), 'reps', ''), withField(set(), 'reps', '0')], [6, undefined, undefined]);
   assert.equal(withField(set(), 'rir', '11'), undefined);
+  assert.deepEqual([withField(set(), 'meters', '12')?.distanceMeters, withField(set(), 'meters', '12.5')], [12, undefined]);
   const plank = withField(set(), 'time', '1:30')!;
   assert.deepEqual([plank.durationSeconds, fieldText(plank, 'time'), withField(set(), 'time', '45')?.durationSeconds], [90, '1:30', 45]);
 });

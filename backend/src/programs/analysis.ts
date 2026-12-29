@@ -1,5 +1,5 @@
 import type { HevyWorkoutRaw } from '../hevy/workouts';
-import { averagePct, isWork, summarize, tonnage, usesOneRepMax, type PlanSet } from './plan';
+import { averagePct, isWork, tonnage, usesOneRepMax, type PlanSet } from './plan';
 
 export interface AnalysisContext {
   /** Lunes de la semana 1: `YYYY-MM-DD`. */
@@ -59,14 +59,15 @@ export interface Lift {
 /** Lo planificado de un ejercicio en una semana, sumando los días en que aparece. */
 function plannedWeek(entries: PlannedEntry[], type: string | null): ExerciseWeek['planned'] {
   if (!entries.length) return null;
-  const days = entries.map((e) => summarize(e.sets));
-  const top = days.reduce((a, b) => ((b.kg ?? 0) > (a.kg ?? 0) ? b : a));
+  const work = entries.flatMap((e) => e.sets.filter(isWork));
+  const mostReps = (s: PlanSet) => s.repsMax ?? s.repsMin ?? 0;
+  const top = [...work].sort((a, b) => (b.loadValue ?? 0) - (a.loadValue ?? 0) || mostReps(b) - mostReps(a)).at(0);
   const rirs = entries.flatMap((e) => e.sets.flatMap((s) => s.rir ?? []));
   return {
-    sets: days.reduce((n, d) => n + d.sets, 0),
-    kg: top.kg,
-    repsMin: top.repsMin,
-    repsMax: top.repsMax,
+    sets: work.length,
+    kg: top?.loadValue ?? null,
+    repsMin: top?.repsMin ?? null,
+    repsMax: top?.repsMax ?? null,
     rir: rirs.length ? Math.round((rirs.reduce((a, b) => a + b, 0) / rirs.length) * 10) / 10 : null,
     pct: averagePct(entries),
     tonnageKg: tonnage(entries.map((e) => ({ type, sets: e.sets }))),
