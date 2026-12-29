@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { getProgram, getPrograms } from '@/api/programs';
+import { getAnalysis, getProgram, getPrograms, type Analysis } from '@/api/programs';
+import { ScopeControl, type ScopeTab } from '@/components/charts/scope-control';
 import { VolumeChart } from '@/components/charts/volume-chart';
 import { HevyWeekCard } from '@/components/program/hevy-week-card';
 import { ProgramCard } from '@/components/program/program-card';
@@ -16,27 +18,34 @@ import { Surface } from '@/components/ui/surface';
 import { UnavailableState } from '@/components/ui/unavailable-state';
 import { formatShortDate, formatSignedPercent, weekAxisLabel } from '@/domain/format';
 import { getWeek, nextSession, weeklyVolumeChange } from '@/domain/metrics';
-import { currentMesocycle, pickActive, programContext, toProgram } from '@/domain/program';
+import { pickActive, programContext, toProgram } from '@/domain/program';
 import type { Program } from '@/domain/types';
 import { useApiData } from '@/hooks/use-api-data';
 import { useProgramHeroImage } from '@/hooks/use-program-hero-image';
 import { spacing } from '@/theme';
 
-async function loadActive(): Promise<Program | null> {
+interface Data {
+  program: Program;
+  analysis: Analysis;
+}
+
+async function loadActive(): Promise<Data | null> {
   const today = new Date();
   const active = pickActive(await getPrograms(), today);
-  return active ? toProgram(await getProgram(active.id), today) : null;
+  if (!active) return null;
+  const [program, analysis] = await Promise.all([getProgram(active.id), getAnalysis(active.id)]);
+  return { program: toProgram(program, today), analysis };
 }
 
 /** Inicio. Orden del mockup: marca, programa activo, métricas, progresión de volumen, próxima sesión. */
 export function HomeScreen() {
   const router = useRouter();
-  const { data: program, failed, reload } = useApiData(loadActive);
+  const { data, failed, reload } = useApiData(loadActive);
 
   return (
     <Screen backdrop="rays" header={<AppHeader variant="brand" onProfile={() => router.push('/profile')} />}>
-      {program ? <ActiveProgram key={program.id} program={program} onChanged={reload} /> : null}
-      {program === null ? (
+      {data ? <ActiveProgram key={data.program.id} {...data} onChanged={reload} /> : null}
+      {data === null ? (
         <UnavailableState
           icon="layers"
           title="No program yet"
@@ -44,15 +53,16 @@ export function HomeScreen() {
           action={<Button label="New plan" onPress={() => router.push('/programs/new')} />}
         />
       ) : null}
-      {failed && program === undefined ? (
+      {failed && data === undefined ? (
         <UnavailableState icon="info" title="Could not reach the server" message="Check your connection and try again." action={<Button label="Try again" onPress={reload} />} />
       ) : null}
     </Screen>
   );
 }
 
-function ActiveProgram({ program, onChanged }: { program: Program; onChanged: () => Promise<unknown> }) {
+function ActiveProgram({ program, analysis, onChanged }: Data & { onChanged: () => Promise<unknown> }) {
   const router = useRouter();
+  const [scope, setScope] = useState<ScopeTab>('all');
   const heroImage = useProgramHeroImage();
   const week = getWeek(program, program.currentWeek);
   const volumeChange = weeklyVolumeChange(program, program.currentWeek);
@@ -101,7 +111,8 @@ function ActiveProgram({ program, onChanged }: { program: Program; onChanged: ()
 
       <Surface style={styles.chart}>
         <SectionHeader title="Weekly progression" />
-        <VolumeChart program={currentMesocycle(program)} />
+        <ScopeControl analysis={analysis} value={scope} onChange={setScope} />
+        <VolumeChart program={program} analysis={analysis} block={program.weeks[program.currentWeek - 1].mesocycle} scope={scope === 'main' ? 'main' : 'all'} />
       </Surface>
 
       {next ? (

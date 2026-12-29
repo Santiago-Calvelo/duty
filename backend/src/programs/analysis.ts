@@ -1,5 +1,5 @@
 import type { HevyWorkoutRaw } from '../hevy/workouts';
-import { isWork, usesOneRepMax } from './plan';
+import { averagePct, isWork, summarize, tonnage, usesOneRepMax, type PlanSet } from './plan';
 
 export interface AnalysisContext {
   /** Lunes de la semana 1: `YYYY-MM-DD`. */
@@ -12,6 +12,31 @@ export interface AnalysisContext {
   /** Ejercicios principales (`exercise_template_id`). */
   mains: Set<string>;
   types: Map<string, string | null>;
+  /** Cada ejercicio de cada sesión planificada. */
+  planned: PlannedEntry[];
+}
+
+export interface PlannedEntry {
+  week: number;
+  exerciseId: string;
+  title: string;
+  oneRepMax: number | null;
+  sets: PlanSet[];
+}
+
+/** Un ejercicio del plan en una semana. `kg` y reps son los del set más pesado; `tonnageKg` solo cuenta donde el peso es toda la carga. */
+export interface ExerciseWeek {
+  planned: { sets: number; kg: number | null; repsMin: number | null; repsMax: number | null; rir: number | null; pct: number | null; tonnageKg: number } | null;
+  /** `maxKg`: 1RM estimado. */
+  done: { sets: number; kg: number | null; reps: number | null; maxKg: number | null; tonnageKg: number } | null;
+  record: { kg: number | null; reps: number } | null;
+}
+
+export interface ExerciseProgress {
+  exerciseId: string;
+  title: string;
+  main: boolean;
+  weeks: ExerciseWeek[];
 }
 
 export interface LiftRecord {
@@ -31,7 +56,24 @@ export interface Lift {
   pct: number | null;
 }
 
-/** Lo entrenado dentro del programa. Solo mide avances: nada se compara contra lo planificado. */
+/** Lo planificado de un ejercicio en una semana, sumando los días en que aparece. */
+function plannedWeek(entries: PlannedEntry[], type: string | null): ExerciseWeek['planned'] {
+  if (!entries.length) return null;
+  const days = entries.map((e) => summarize(e.sets));
+  const top = days.reduce((a, b) => ((b.kg ?? 0) > (a.kg ?? 0) ? b : a));
+  const rirs = entries.flatMap((e) => e.sets.flatMap((s) => s.rir ?? []));
+  return {
+    sets: days.reduce((n, d) => n + d.sets, 0),
+    kg: top.kg,
+    repsMin: top.repsMin,
+    repsMax: top.repsMax,
+    rir: rirs.length ? Math.round((rirs.reduce((a, b) => a + b, 0) / rirs.length) * 10) / 10 : null,
+    pct: averagePct(entries),
+    tonnageKg: tonnage(entries.map((e) => ({ type, sets: e.sets }))),
+  };
+}
+
+/** Lo entrenado dentro del programa y, ejercicio por ejercicio, lo planificado para comparar. */
 export function analyze(workouts: HevyWorkoutRaw[], ctx: AnalysisContext) {
   const start = Date.parse(`${ctx.startDate}T00:00:00Z`);
   const own = workouts
@@ -46,8 +88,14 @@ export function analyze(workouts: HevyWorkoutRaw[], ctx: AnalysisContext) {
   const top = new Map<string, { kg: number; reps: number }>();
   // 1RM estimado de cada ejercicio principal, semana a semana.
   const maxes = new Map<string, { title: string; weeks: Map<number, number> }>();
+  const weekWorkouts = ctx.weeks.map(() => 0);
+  const inPlan = new Set(ctx.planned.map((p) => p.exerciseId));
+  // Sets de ejercicios que no están en el plan: no tienen con qué compararse.
+  const weekExtraSets = ctx.weeks.map(() => 0);
+  const done = new Map<string, NonNullable<ExerciseWeek['done']>>();
 
   for (const workout of own) {
+    weekWorkouts[workout.week - 1]++;
     // Un ejercicio repetido en el mismo entreno cuenta una vez.
     const byExercise = new Map<string, HevyWorkoutRaw['exercises'][number]>();
     for (const e of workout.exercises) {
@@ -58,6 +106,12 @@ export function analyze(workouts: HevyWorkoutRaw[], ctx: AnalysisContext) {
       const sets = e.sets.filter((s) => isWork({ setType: s.type }));
       weekSets[workout.week - 1] += sets.length;
       const type = ctx.types.get(exerciseId) ?? null;
+      if (!inPlan.has(exerciseId)) weekExtraSets[workout.week - 1] += sets.length;
+      const key = `${exerciseId}/${workout.week}`;
+      const week = done.get(key) ?? { sets: 0, kg: null, reps: null, maxKg: null, tonnageKg: 0 };
+      done.set(key, week);
+      week.sets += sets.length;
+      if (usesOneRepMax(type)) for (const s of sets) week.tonnageKg += (s.weight_kg ?? 0) * (s.reps ?? 0);
       // En los asistidos, más peso es más ayuda: ni suman kilos ni marcan récords.
       if (type?.includes('assisted')) continue;
       for (const s of sets) kg += (s.weight_kg ?? 0) * (s.reps ?? 0);
@@ -67,16 +121,19 @@ export function analyze(workouts: HevyWorkoutRaw[], ctx: AnalysisContext) {
         .map((s) => ({ kg: s.weight_kg ?? 0, reps: s.reps! }))
         .sort((a, b) => b.kg - a.kg || b.reps - a.reps);
       if (!best) continue;
+      if (week.reps == null || best.kg > (week.kg ?? 0) || (best.kg === (week.kg ?? 0) && best.reps > week.reps)) [week.kg, week.reps] = [best.kg || null, best.reps];
       const before = top.get(exerciseId);
       if (!before || best.kg > before.kg || (best.kg === before.kg && best.reps > before.reps)) {
         if (before) records.push({ exerciseId, title: e.title, week: workout.week, kg: best.kg || null, reps: best.reps });
         top.set(exerciseId, best);
       }
 
-      if (!ctx.mains.has(exerciseId) || !usesOneRepMax(type)) continue;
+      if (!usesOneRepMax(type)) continue;
       // Epley se aleja con series largas: solo hasta 12 reps.
       const estimates = sets.filter((s) => s.weight_kg && s.reps && s.reps <= 12).map((s) => s.weight_kg! * (s.reps === 1 ? 1 : 1 + s.reps! / 30));
       if (!estimates.length) continue;
+      week.maxKg = Math.max(week.maxKg ?? 0, ...estimates);
+      if (!ctx.mains.has(exerciseId)) continue;
       const lift = maxes.get(exerciseId) ?? { title: e.title, weeks: new Map<number, number>() };
       lift.weeks.set(workout.week, Math.max(lift.weeks.get(workout.week) ?? 0, ...estimates));
       maxes.set(exerciseId, lift);
@@ -92,5 +149,25 @@ export function analyze(workouts: HevyWorkoutRaw[], ctx: AnalysisContext) {
     return { exerciseId, title, kg: Math.round(shown * 2) / 2, pct: pct > 0 ? pct : null };
   });
 
-  return { workouts: own.length, sets: weekSets.reduce((a, b) => a + b, 0), kg: Math.round(kg), weekSets, records, lifts };
+  const exercises: ExerciseProgress[] = [...inPlan].map((exerciseId) => {
+    const entries = ctx.planned.filter((p) => p.exerciseId === exerciseId);
+    return {
+      exerciseId,
+      title: entries[0].title,
+      main: ctx.mains.has(exerciseId),
+      weeks: ctx.weeks.map((_, i) => {
+        const week = done.get(`${exerciseId}/${i + 1}`);
+        // El último de la semana es el mejor: cada récord supera al anterior.
+        const record = records.findLast((r) => r.exerciseId === exerciseId && r.week === i + 1);
+        return {
+          planned: plannedWeek(entries.filter((e) => e.week === i + 1), ctx.types.get(exerciseId) ?? null),
+          done: week ? { ...week, tonnageKg: Math.round(week.tonnageKg), maxKg: week.maxKg && Math.round(week.maxKg * 10) / 10 } : null,
+          record: record ? { kg: record.kg, reps: record.reps } : null,
+        };
+      }),
+    };
+  });
+
+  // `lifts`, `weekSets`, `sets` y `kg` los usan las versiones de la app anteriores a `exercises`.
+  return { exercises, weekWorkouts, weekExtraSets, workouts: own.length, sets: weekSets.reduce((a, b) => a + b, 0), kg: Math.round(kg), weekSets, records, lifts };
 }

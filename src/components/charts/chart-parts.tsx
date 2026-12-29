@@ -1,8 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { Icon } from '@/components/icons/icon';
-import { AppText } from '@/components/ui/app-text';
 import { SurfaceFill } from '@/components/ui/surface-fill';
 import { borderWidth, radius, spacing, useTheme } from '@/theme';
 
@@ -55,7 +53,11 @@ export function ChartColumns({ count, height, inset, selectedIndex, onSelect, ac
           >
             {({ pressed }) => (
               <>
-                {selected || pressed ? <SurfaceFill tone="well" /> : null}
+                {selected || pressed ? (
+                  <View style={styles.fill}>
+                    <SurfaceFill tone="well" />
+                  </View>
+                ) : null}
                 <View style={styles.footer}>{renderFooter(i, selected)}</View>
               </>
             )}
@@ -66,75 +68,11 @@ export function ChartColumns({ count, height, inset, selectedIndex, onSelect, ac
   );
 }
 
-export interface ChartReadoutProps {
-  title: string;
-  /** Texto de la serie planificada. */
-  planned: string;
-  /** % del 1RM y la serie ejecutada o, sin ella, el RIR planificado. */
-  actual: string | null;
-  delta: { text: string; direction: 'up' | 'down' | 'flat'; reference: string } | null;
-}
-
-/** Lectura del dato seleccionado en dos líneas. Región viva: se anuncia al cambiar la selección. */
-export function ChartReadout({ title, planned, actual, delta }: ChartReadoutProps) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.readout} accessibilityLiveRegion="polite">
-      <View style={styles.readoutTop}>
-        <AppText variant="bodyStrong" style={styles.readoutTitle}>
-          {title}
-        </AppText>
-        {delta ? (
-          <View style={styles.delta}>
-            <Icon
-              name={delta.direction === 'up' ? 'arrowUp' : delta.direction === 'down' ? 'arrowDown' : 'minus'}
-              size={14}
-              color={colors.primary}
-            />
-            <AppText variant="secondaryStrong" color="primary">
-              {delta.text}
-            </AppText>
-            <AppText variant="secondary" color="textMuted">
-              {delta.reference}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
-      <AppText variant="secondary" color="textMuted">
-        <AppText variant="secondaryStrong" color="highlight">
-          {planned}
-        </AppText>
-        {actual ? `  ·  ${actual}` : ''}
-      </AppText>
-    </View>
-  );
-}
-
-/** Leyenda: solo se muestra cuando hay más de una serie. */
-export function ChartLegend({ children }: { children: ReactNode }) {
-  return <View style={styles.legend}>{children}</View>;
-}
-
-export function LegendItem({ label, swatch }: { label: string; swatch: ReactNode }) {
-  return (
-    <View style={styles.legendItem}>
-      {swatch}
-      <AppText variant="secondary" color="textMuted">
-        {label}
-      </AppText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   columns: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row' },
-  column: { flex: 1, borderRadius: radius.sm, justifyContent: 'flex-end', borderWidth: borderWidth.hairline, borderColor: 'transparent', overflow: 'hidden' },
+  column: { flex: 1, borderRadius: radius.sm, justifyContent: 'flex-end', borderWidth: borderWidth.hairline, borderColor: 'transparent' },
+  fill: { ...StyleSheet.absoluteFill, borderRadius: radius.sm, overflow: 'hidden' },
   columnActive: {},
-  footer: { alignItems: 'center', paddingBottom: spacing.xxs },
-  readout: { gap: 2, marginBottom: spacing.sm },
-  readoutTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  readoutTitle: { flexShrink: 1 },
-  delta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xs },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // Puede ser más ancho que su columna: con muchas semanas, un número de dos cifras no entra en ella.
+  footer: { alignSelf: 'center', alignItems: 'center', minWidth: 28, paddingBottom: spacing.xxs },
 });

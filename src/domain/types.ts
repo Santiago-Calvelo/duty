@@ -27,8 +27,6 @@ export interface WeekPlan {
   tonnageKg: number;
   /** % promedio del 1RM planificado; `null` si ningún ejercicio tiene 1RM. */
   pctAvg: number | null;
-  /** Series ejecutadas; `null` = sin datos (no es cero). */
-  actualSets: number | null;
 }
 
 export interface TrainingSession {

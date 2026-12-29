@@ -206,15 +206,31 @@ export const getWeekReview = (id: string, week: number) => api<WeekReview>(`${pr
 export const previewProgram = (body: NewProgram) => send<ProgramPreview>('POST', '/programs/preview', body);
 export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', '/programs', body);
 export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
-/** Lo entrenado en Hevy desde las rutinas del programa, hasta la última sincronización. */
+/** Un ejercicio en una semana. `kg` y reps son los del set más pesado; `tonnageKg`, peso × reps donde el peso es toda la carga. */
+export interface ProgressWeek {
+  planned: { sets: number; kg: number | null; repsMin: number | null; repsMax: number | null; rir: number | null; pct: number | null; tonnageKg: number } | null;
+  /** `maxKg`: 1RM estimado. */
+  done: { sets: number; kg: number | null; reps: number | null; maxKg: number | null; tonnageKg: number } | null;
+  record: { kg: number | null; reps: number } | null;
+}
+export interface ExerciseProgress {
+  exerciseId: string;
+  title: string;
+  main: boolean;
+  /** Una entrada por semana del programa. */
+  weeks: ProgressWeek[];
+}
+/** Plan y real del programa. Las listas llevan una entrada por semana. */
 export interface Analysis {
-  workouts: number;
-  sets: number;
-  kg: number;
-  weekSets: number[];
-  records: { exerciseId: string; title: string; week: number; kg: number | null; reps: number }[];
-  /** 1RM estimado de los ejercicios principales. `pct` solo cuando subió. */
-  lifts: { exerciseId: string; title: string; kg: number; pct: number | null }[];
+  /** Semana en que se creó el programa: las anteriores no se entrenaron con él. */
+  firstWeek: number;
+  /** Semana de la última lectura de Hevy; menor que 1 si no hubo durante el programa. */
+  syncedWeek: number;
+  plannedWorkouts: number[];
+  weekWorkouts: number[];
+  /** Sets de ejercicios que no están en el plan. */
+  weekExtraSets: number[];
+  exercises: ExerciseProgress[];
 }
 export const getAnalysis = (id: string) => api<Analysis>(`${program(id)}/analysis?utcOffset=${new Date().getTimezoneOffset()}`);
 export const getSession = (id: string, sessionId: string) => api<SessionDetail>(`${program(id)}/sessions/${encodeURIComponent(sessionId)}`);

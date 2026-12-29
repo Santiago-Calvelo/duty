@@ -342,6 +342,11 @@ test('analysis: guarda los entrenos de las rutinas del programa, refleja bajas y
   await syncWorkouts(userId);
   const first = await call('GET', url);
   assert.deepEqual([first.status, first.body.workouts, first.body.records.length, first.body.lifts[0].pct], [200, 2, 1, 6]);
+  const bench = first.body.exercises.find((e: any) => e.exerciseId === 'tpl-bench');
+  assert.deepEqual([bench.title, bench.weeks[0].planned.sets, bench.weeks[0].done.sets, bench.weeks[1].record], ['Bench Press', 2, 1, { kg: 85, reps: 6 }]);
+  assert.deepEqual([first.body.plannedWorkouts[0], first.body.weekWorkouts.slice(0, 2)], [1, [1, 1]]);
+  // Recién creado y sincronizado: las dos cosas pasaron en la semana de hoy.
+  assert.deepEqual([first.body.firstWeek, first.body.syncedWeek].map((n) => Number.isInteger(n) && n >= 0), [true, true]);
   events = [{ type: 'deleted', id: 'w2' }];
   await syncWorkouts(userId);
   assert.equal((await call('GET', url)).body.workouts, 1);

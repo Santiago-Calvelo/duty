@@ -210,14 +210,17 @@ Ejemplo coherente de evaluación semanal (ilustrativo): 3 sesiones completadas d
 
 Para este ejemplo los grupos se consideran disjuntos en el cálculo; en datos reales evitar doble conteo de una misma serie. Estos resultados cuantifican adherencia, no calidad fisiológica.
 
-### Analysis (implementado, 23 de diciembre de 2026)
+### Analysis (implementado, 29 de diciembre de 2026)
 
-La pestaña muestra **solo avances**: no hay veredictos, porcentajes de cumplimiento ni planificado contra hecho, para no desmotivar. Por eso RN-53 a RN-56, RN-58, RN-59, RN-61 y los cálculos de referencia quedan sin implementar.
+La pestaña compara, un mesociclo a la vez, lo planificado con lo hecho, y muestra también lo que bajó. Reemplaza la decisión anterior de mostrar solo avances. RN-53 a RN-56, RN-59 y los cálculos de referencia siguen sin implementar: se compara por semana y ejercicio, no por sesión.
 
 - Cuentan los entrenamientos hechos desde rutinas del programa, dentro de sus semanas y en la hora local. Sin series de calentamiento y sin usar RPE.
+- **Gráfico semanal** (también en Inicio): todos los ejercicios, solo los principales o uno. Solo suma ejercicios del plan; los agregados en Hevy se informan aparte, en el resumen.
+- **Kilos:** peso × reps, con la misma cuenta para lo planificado y lo hecho. Solo donde el peso es toda la carga; un rango de reps planificado cuenta por su punto medio.
 - **Récord:** más peso, o más repeticiones con el mismo peso, que antes dentro del programa. El primer entrenamiento de cada ejercicio no cuenta. Los ejercicios asistidos quedan fuera.
-- **1RM estimado** (Epley, series de hasta 12 reps), en los ejercicios principales y sin comparar semanas de descarga. El porcentaje se muestra solo si subió; si no, el mejor valor.
-- El recap del programa se puede ver en cualquier momento y se destaca cuando termina.
+- **1RM estimado** (Epley, series de hasta 12 reps), el mejor de cada semana. El cambio va de la primera a la última semana del mesociclo, sin descargas, suba o baje.
+- **Sin datos no es cero (RN-60):** las semanas posteriores a la última lectura de Hevy, o anteriores a la creación del programa, no muestran sets hechos.
+- **Resumen del mesociclo:** solo semanas terminadas y leídas de Hevy por completo. La semana en curso no cuenta.
 
 ## 7. Decisiones propuestas y pendientes
 

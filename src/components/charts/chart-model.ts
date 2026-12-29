@@ -1,76 +1,99 @@
-import { formatKg, formatRir, formatSignedPercent, weekAxisLabel } from '@/domain/format';
-import { niceAxisMax, weeklyVolumeChange } from '@/domain/metrics';
-import type { Program, WeekPlan } from '@/domain/types';
+import type { Analysis, ExerciseProgress } from '@/api/programs';
+import { formatKg } from '@/domain/format';
+import { formatReps } from '@/domain/program';
+import type { ChartWeek } from '@/domain/progress';
+import { weightUnit } from '@/domain/units';
 
-import type { ChartReadoutProps } from './chart-parts';
+export type Pt = { x: number; y: number };
 
-export const WEEK_STATUS_LABEL: Record<WeekPlan['status'], string> = {
-  completed: 'completed',
-  'in-progress': 'in progress',
-  planned: 'planned',
-};
-
-export type Metric = 'sets' | 'kg' | 'rir';
-
-export const metricValue = (w: WeekPlan, metric: Metric) => (metric === 'sets' ? w.plannedSets : metric === 'kg' ? w.tonnageKg : (w.rirAvg ?? 0));
-
-/** Máximo y marcas del eje Y; siempre parte de 0. */
-export function chartAxis(weeks: WeekPlan[], metric: Metric): { max: number; ticks: number[] } {
-  const values = weeks.flatMap((w) => [metricValue(w, metric), metric === 'sets' ? (w.actualSets ?? 0) : 0]);
-  const rough = Math.max(1, ...values) / 4;
-  const unit = 10 ** Math.floor(Math.log10(rough));
-  const step = metric === 'sets' ? 25 : metric === 'rir' ? 1 : unit * [1, 2, 5, 10].find((m) => m * unit >= rough)!;
-  const max = niceAxisMax(values, step);
-  return { max, ticks: Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step) };
+/** Curva cúbica monótona por los puntos (Fritsch–Carlson): sin sobreoscilaciones entre datos. */
+export function smoothPath(p: Pt[]): string {
+  const n = p.length;
+  const f = (v: number) => v.toFixed(1);
+  if (n === 0) return '';
+  if (n === 1) return `M${f(p[0].x)} ${f(p[0].y)}`;
+  const dx = p.slice(1).map((q, i) => q.x - p[i].x);
+  const m = p.slice(1).map((q, i) => (q.y - p[i].y) / dx[i]);
+  const t = p.map((_, i) => (i === 0 ? m[0] : i === n - 1 ? m[n - 2] : m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2));
+  m.forEach((mi, i) => {
+    if (mi === 0) {
+      t[i] = 0;
+      t[i + 1] = 0;
+      return;
+    }
+    const a = t[i] / mi;
+    const b = t[i + 1] / mi;
+    const s = a * a + b * b;
+    if (s > 9) {
+      const k = 3 / Math.sqrt(s);
+      t[i] = k * a * mi;
+      t[i + 1] = k * b * mi;
+    }
+  });
+  let d = `M${f(p[0].x)} ${f(p[0].y)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C${f(p[i].x + h)} ${f(p[i].y + t[i] * h)} ${f(p[i + 1].x - h)} ${f(p[i + 1].y - t[i + 1] * h)} ${f(p[i + 1].x)} ${f(p[i + 1].y)}`;
+  }
+  return d;
 }
-
-/** Eje derecho, del % del 1RM. No parte de 0: ahí, una suba de 75 a 85 % casi no se vería. Muestra al menos 20 puntos. */
-export function pctAxis(weeks: WeekPlan[]): { min: number; max: number; ticks: number[] } {
-  const values = weeks.map((w) => w.pctAvg ?? 0);
-  const min = Math.max(0, Math.floor((Math.min(...values) - 5) / 10) * 10);
-  const max = Math.max(min + 20, Math.ceil(Math.max(...values) / 10) * 10);
-  return { min, max, ticks: Array.from({ length: (max - min) / 10 + 1 }, (_, k) => min + k * 10) };
-}
-
-const pctText = (w: WeekPlan) => (w.pctAvg == null ? null : `${Math.round(w.pctAvg)}% of 1RM`);
 
 export const axisLabel = (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n));
 
-export const KIND_LABEL = { normal: 'Normal', load: 'Load', deload: 'Deload' } as const;
-export const weekKind = (w: WeekPlan) => (w.kind ? KIND_LABEL[w.kind] : w.deload ? 'Deload' : null);
+const KIND_LABEL = { normal: 'Normal', load: 'Load', deload: 'Deload' } as const;
+export const weekKind = (w: Pick<ChartWeek, 'kind' | 'deload'>) => (w.kind ? KIND_LABEL[w.kind] : w.deload ? 'Deload' : null);
 
-export function hasActualSeries(weeks: WeekPlan[]): boolean {
-  return weeks.some((w) => w.actualSets != null);
+export const count = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+/** `+4%`, `−3%` o `same`. */
+export const signedPct = (pct: number) => (pct === 0 ? 'same' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`);
+
+const STATUS = { completed: 'Finished', 'in-progress': 'In progress', planned: 'Planned' } as const;
+
+function weekStatus(w: ChartWeek, { firstWeek, syncedWeek }: Analysis): string {
+  if (w.doneSets != null || w.status === 'planned') return STATUS[w.status];
+  if (w.index < firstWeek) return 'Before you started';
+  return w.index > syncedWeek ? 'Not synced yet' : STATUS[w.status];
 }
 
-/** Texto accesible por columna: dato, unidad, estado y si es la semana actual. */
-export function weekA11yLabel(week: WeekPlan, currentWeek: number, metric: Metric = 'sets'): string {
-  if (metric !== 'sets') {
-    const value = metric === 'kg' ? `${formatKg(week.tonnageKg)} planned` : `average RIR ${week.rirAvg}`;
-    return `Week ${week.index}, ${weekKind(week) ?? WEEK_STATUS_LABEL[week.status]}: ${value}${week.index === currentWeek ? ', current week' : ''}`;
+const doneOf = (w: ChartWeek, kg: boolean) => (kg ? w.doneKg : w.doneSets);
+
+function amount(w: ChartWeek, kg: boolean): string {
+  const done = doneOf(w, kg);
+  const planned = kg ? formatKg(w.plannedKg) : count(w.plannedSets, 'set');
+  if (done == null) return `${planned} planned`;
+  return `${Math.round(done).toLocaleString('en-US')} of ${planned}`;
+}
+
+/** `81 kg × 7`, o solo las reps si no lleva peso; `null` si no tiene ninguna de las dos (por tiempo). */
+function topSet(kg: number | null, reps: string, unit = ` ${weightUnit()}`): string | null {
+  if (kg == null) return reps ? `${reps} reps` : null;
+  return `${kg}${unit}${reps ? ` × ${reps}` : ''}`;
+}
+
+/** Con un ejercicio, su set más pesado; con varios, la intensidad planificada. */
+function detail(w: ChartWeek, exercise: ExerciseProgress | undefined): string | null {
+  if (!exercise) {
+    const parts = [w.pct == null ? null : `${Math.round(w.pct)}% of 1RM`, w.rir == null ? null : `RIR ${w.rir}`].filter(Boolean);
+    return parts.length ? `${parts.join(' and ')} planned` : null;
   }
-  const actual = week.actualSets == null ? (formatRir(week.rir) ?? 'no RIR') : `${week.actualSets} sets performed`;
-  const current = week.index === currentWeek ? ', current week' : '';
-  return `Week ${week.index}: ${week.plannedSets} planned sets, ${week.pctAvg == null ? '' : `average ${pctText(week)}, `}${actual}, ${week.deload ? 'deload' : WEEK_STATUS_LABEL[week.status]}${current}`;
+  const { planned, done } = exercise.weeks[w.index - 1];
+  const best = done?.reps == null ? null : topSet(done.kg, String(done.reps));
+  const target = planned && topSet(planned.kg, formatReps(planned.repsMin, planned.repsMax), best ? '' : undefined);
+  const max = w.max == null ? null : `Est. 1RM ${w.max} ${weightUnit()}`;
+  return [best ? [best, target && `planned ${target}`].filter(Boolean).join(', ') : target && `Planned ${target}`, max].filter(Boolean).join('. ') || null;
 }
 
-/** Lectura del dato seleccionado, derivada siempre de los datos fuente. */
-export function buildReadout(program: Program, week: WeekPlan, metric: Metric = 'sets'): ChartReadoutProps {
-  const before = program.weeks.find((w) => w.index === week.index - 1);
-  const change = metric === 'sets' ? weeklyVolumeChange(program, week.index) : metric === 'kg' && before?.tonnageKg ? (week.tonnageKg - before.tonnageKg) / before.tonnageKg : null;
-  const text = formatSignedPercent(change);
-  const kind = weekKind(week);
-  return {
-    title: `Week ${week.index} · ${kind?.toLowerCase() ?? WEEK_STATUS_LABEL[week.status]}`,
-    planned: metric === 'sets' ? `${week.plannedSets} planned sets` : metric === 'kg' ? `${formatKg(week.tonnageKg)} planned` : `RIR ${week.rirAvg} on average`,
-    actual: metric !== 'sets' ? null : [pctText(week), week.actualSets == null ? formatRir(week.rir) : `Performed: ${week.actualSets} sets`].filter(Boolean).join('  ·  ') || null,
-    delta:
-      change == null || text == null
-        ? null
-        : {
-            text,
-            direction: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
-            reference: `vs ${weekAxisLabel(week.index - 1)}`,
-          },
-  };
+export interface Readout {
+  title: string;
+  status: string;
+  amount: string;
+  detail: string | null;
 }
+
+/** Lectura de la semana seleccionada. */
+export function buildReadout(w: ChartWeek, analysis: Analysis, kg: boolean, exercise?: ExerciseProgress): Readout {
+  return { title: [`Week ${w.index}`, weekKind(w)?.toLowerCase()].filter(Boolean).join(', '), status: weekStatus(w, analysis), amount: amount(w, kg), detail: detail(w, exercise) };
+}
+
+/** Texto accesible por columna: los mismos datos que la lectura y los récords. */
+export const weekA11yLabel = (r: Readout, records: number) => [r.title, r.status, r.amount, r.detail, records ? count(records, 'record') : null].filter(Boolean).join('. ');

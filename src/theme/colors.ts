@@ -61,6 +61,8 @@ export const abyssColors = {
   // Series de gráficos
   chartPlanned: palette.oceanCyan,
   chartPlannedActive: palette.glacialCyan,
+  /** Barra de la semana elegida: más clara, pero con contraste para la línea que la cruza (provisional). */
+  chartSelected: '#35A9BE',
   chartGrid: palette.border,
   pointFill: palette.orcaBlack,
 
@@ -116,6 +118,7 @@ export const surfaceColors: ColorSet = {
 
   chartPlanned: '#2D93A2',
   chartPlannedActive: '#0B8795',
+  chartSelected: '#06596A',
   chartGrid: '#BCDCE2',
   pointFill: '#FFFFFF',
 
