@@ -22,6 +22,8 @@ export interface ChartWeek {
   rir: number | null;
   /** 1RM estimado de lo entrenado; solo con un ejercicio y fuera de la descarga, que baja a propósito. */
   max: number | null;
+  /** Peso del set más pesado, solo con un ejercicio: lo levantado o, si la semana aún no se entrenó, lo planificado. */
+  top: { kg: number; done: boolean } | null;
   records: { title: string; kg: number | null; reps: number }[];
 }
 
@@ -37,9 +39,16 @@ export function inScope({ exercises }: Analysis, scope: Scope): ExerciseProgress
   return exercises.filter((e) => (scope === 'main' ? e.main : e.exerciseId === scope.exerciseId));
 }
 
+function topWeight({ planned, done }: ExerciseProgress['weeks'][number], status: WeekPlan['status']): ChartWeek['top'] {
+  if (done?.kg) return { kg: done.kg, done: true };
+  return !done && status !== 'completed' && planned?.kg ? { kg: planned.kg, done: false } : null;
+}
+
 /** Las semanas de un mesociclo, sumando los ejercicios elegidos. */
 export function chartWeeks(program: Pick<Program, 'weeks'>, analysis: Analysis, scope: Scope, block: number): ChartWeek[] {
   const own = inScope(analysis, scope);
+  // Los asistidos, donde más peso es más ayuda, nunca traen un peso levantado: sin ninguno, no hay línea.
+  const lifted = typeof scope === 'object' && own.some((e) => e.weeks.some((w) => w.done?.kg));
   return program.weeks
     .filter((w) => w.mesocycle === block)
     .map((w) => {
@@ -62,6 +71,7 @@ export function chartWeeks(program: Pick<Program, 'weeks'>, analysis: Analysis, 
         pct: pcts.length ? sum(pcts) / pcts.length : null,
         rir: efforts.length ? Math.round((sum(efforts.map((p) => p.rir! * p.sets)) / sum(efforts.map((p) => p.sets))) * 10) / 10 : null,
         max: typeof scope === 'object' && !w.deload ? halvesOrNull(done[0]?.maxKg) : null,
+        top: lifted ? topWeight(cells[0], w.status) : null,
         records: cells.flatMap((c) => (c.record ? [{ title: c.title, ...c.record }] : [])),
       };
     });

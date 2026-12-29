@@ -38,6 +38,20 @@ test('gráfico: el 1RM es de un solo ejercicio y saltea la descarga', () => {
   assert.deepEqual(chartWeeks({ weeks }, analysis(), 'main', 0).map((w) => w.max), [null, null, null, null]);
 });
 
+test('gráfico: el peso máximo es lo levantado y, en lo que falta entrenar, lo planificado', () => {
+  const top = (a: Analysis, scope: Parameters<typeof chartWeeks>[2], block = 0) => chartWeeks({ weeks }, a, scope, block).map((w) => w.top);
+  const real = { kg: 80, done: true };
+  assert.deepEqual(top(analysis(), { exerciseId: 'bench' }), [real, real, real, real]); // la descarga también
+  assert.deepEqual(top(analysis(), { exerciseId: 'bench' }, 1), [{ kg: 80, done: false }]);
+  // Una semana terminada sin entrenar queda vacía; la que está en curso todavía muestra el plan.
+  assert.deepEqual(top(analysis(), { exerciseId: 'curl' }), [real, null, real, { kg: 80, done: false }]);
+  assert.deepEqual(top(analysis(), 'main'), [null, null, null, null]);
+
+  const assisted = analysis();
+  for (const w of assisted.exercises[0].weeks) if (w.done) Object.assign(w.done, { kg: null, reps: null });
+  assert.deepEqual(top(assisted, { exerciseId: 'bench' }), [null, null, null, null]);
+});
+
 test('lo que no se sabe no es cero: semanas futuras, sin sincronizar o anteriores al programa', () => {
   const curl = (over: Partial<Analysis>) => chartWeeks({ weeks }, analysis(over), { exerciseId: 'curl' }, 0).map((w) => w.doneSets);
   assert.deepEqual(curl({}), [2, 0, 1, 0]);
