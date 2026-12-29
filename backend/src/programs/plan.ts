@@ -552,7 +552,7 @@ function moveLike(own: PlanSet[], from: PlanSet[], to: PlanSet[]): PlanSet[] {
     if (!o || !f) return t;
     const by = (key: 'loadValue' | 'repsMin' | 'repsMax' | 'rir' | 'durationSeconds' | 'distanceMeters' | 'customMetric', min = 0) => move(o[key], f[key], t[key], min);
     const [repsMin, repsMax, rir] = [by('repsMin', 1), by('repsMax', 1), by('rir')];
-    return { setType: f.setType === t.setType ? o.setType : t.setType, loadValue: by('loadValue'), repsMin, repsMax: repsMin == null || repsMax == null ? repsMax : Math.max(repsMin, repsMax), rir: rir && Math.min(10, rir), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters'), customMetric: by('customMetric') };
+    return { setType: f.setType === t.setType ? o.setType : t.setType, loadValue: by('loadValue'), repsMin, repsMax: repsMin == null || repsMax == null ? repsMax : Math.max(repsMin, repsMax), rir: o.setType === 'normal' ? rir && Math.min(10, rir) : o.rir, durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters'), customMetric: by('customMetric') };
   };
   const apply = (out: PlanSet[], inGroup: (s: PlanSet) => boolean, min: number): PlanSet[] => {
     const [mine, was, now] = [own, from, to].map((sets) => sets.filter(inGroup));

@@ -299,6 +299,9 @@ test('editar un tipo de semana no borra lo que otra semana tiene de más o de me
   assert.deepEqual(kgs(extra, up), [['warmup', 40], ['warmup', 60], ['normal', 83], ['normal', 83], ['dropset', 62]]);
   assert.deepEqual(kgs(extra, (sets) => [...sets, { ...sets[2], kg: 70 }]), [['warmup', 40], ['warmup', 60], ['normal', 81], ['normal', 81], ['normal', 71], ['dropset', 60]]);
   assert.deepEqual(kgs([set({ loadValue: 81 })], up), [['normal', 83]]);
+  // Un dropset no lleva RIR, aunque se mueva como un set normal.
+  const plan = Array.from({ length: 10 }, (_, i) => [set({ rir: 3 }), ...(i === 5 ? [set({ setType: 'dropset' })] : [])]);
+  assert.deepEqual(applyKind(plan, w, { week: 1, onward: true, kind: { sets: [target(set({ rir: 2 }))] } })[5].map((s) => s.rir), [2, null]);
 });
 
 test('editar un tipo de semana: el RIR no pasa de 10', () => {
