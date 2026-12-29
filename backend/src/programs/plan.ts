@@ -642,7 +642,7 @@ export function applyPlanEdits(sets: PlanSet[][], weeks: WeekRule[], edits: Plan
     const moved = shiftWeeks(plan, weeks, { week, onward, kg: by(kg, now.kg), reps: dReps, repsTop, sets: by(count, now.sets) });
     const dr = by(rir, now.rir);
     if (!dr) return moved;
-    return moved.map((own, i) => (i === at || (onward && i > at && !weeks[i].deload) ? own.map((s) => (s.rir == null ? s : { ...s, rir: Math.min(10, Math.max(0, s.rir + dr)) })) : own));
+    return moved.map((own, i) => (i === at || (onward && i > at && !weeks[i].deload) ? own.map((s) => (s.rir == null ? s : { ...s, rir: Math.min(10, Math.max(0, round(s.rir + dr))) })) : own));
   }, sets);
 }
 

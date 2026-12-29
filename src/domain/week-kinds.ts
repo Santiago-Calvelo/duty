@@ -140,10 +140,10 @@ export interface KindWarning {
 
 /** Un mesociclo con las semanas al revés: carga más liviana que la normal, o descarga más pesada. Solo mira las que se pueden cambiar. */
 export function kindWarning(weeks: KindWeek[], planned: KindWeek[], from: number, step: number, assisted: boolean): KindWarning | null {
-  const normal = topKg(weeks.find((w) => w.kind === 'normal')?.targets ?? []);
+  const first = (kind: WeekKind) => weeks.find((w) => w.kind === kind && w.week >= from);
+  const normal = topKg((first('normal') ?? weeks.findLast((w) => w.kind === 'normal'))?.targets ?? []);
   if (normal == null) return null;
   const harder = (a: number, b: number) => (assisted ? a < b : a > b); // en asistidos, más kilos es más ayuda
-  const first = (kind: WeekKind) => weeks.find((w) => w.kind === kind && w.week >= from);
   const unit = weightUnit();
   const load = first('load');
   const loadKg = load && topKg(load.targets);

@@ -205,6 +205,7 @@ test('cambios antes de guardar: valen para una semana o las siguientes, y se con
   assert.deepEqual(reps(onward), [[6, 8], [7, 9], [5, 7], [6, 8], [1, 3]]);
   assert.deepEqual(onward.map((s) => summarize(s).sets), [4, 5, 4, 4, 2]);
   assert.deepEqual(onward.map((s) => summarize(s).rir), [3, 1, 0, 0, 4]);
+  assert.equal(applyPlanEdits(plan, w, [{ week: 5, onward: false, rir: 1.2 }])[4][0].rir, 1.2);
   const other = weekRules([{ weeks: 5, progression: byWeight }]);
   assert.equal(tops(applyPlanEdits(generateByType(four, other, 'weight_reps', null, false), other, [{ week: 3, onward: false, kg: 90 }]))[2], 90);
   const back = (onward: boolean) => tops(applyPlanEdits(plan, w, [{ week: 2, onward: true, kg: 90 }, { week: 4, onward, reset: true }]));

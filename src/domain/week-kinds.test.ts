@@ -83,4 +83,8 @@ test('avisa si las semanas quedan al revés, con el arreglo', () => {
   one[2] = week(3, 'deload', set({ kg: 120 }), set({ kg: 72.5 }));
   assert.deepEqual(kindWarning(one, plan(80, 82.5, 72.5), 1, 2.5, false)?.fix.sets.map((s) => s.kg), [72.5, 72.5]);
   assert.equal(kindWarning(plan(20, 15, 25), planned, 1, 2.5, true), null);
+  // Con el programa en curso manda la normal que todavía se puede cambiar; si ya pasaron todas, la última.
+  const running = (past: number, normal: number, load: number) => [week(1, 'normal', set({ kg: past })), week(2, 'normal', set({ kg: normal })), week(3, 'load', set({ kg: load }))];
+  const label = (weeks: KindWeek[], from: number) => kindWarning(weeks, weeks, from, 1, false)?.fix.label;
+  assert.deepEqual([label(running(80, 100, 81), 2), label(running(80, 60, 62), 2), label(running(80, 100, 81), 3)], ['Start Load at 101 kg', undefined, 'Start Load at 101 kg']);
 });
