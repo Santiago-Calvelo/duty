@@ -14,6 +14,8 @@ import { borderWidth, createStyles, fontFamily, minTouchTarget, radius, spacing,
 import { axisLabel, buildReadout, smoothPath, weekA11yLabel, weekKind } from './chart-model';
 import { ChartColumns, useChartWidth } from './chart-parts';
 
+type LineKey = 'top' | 'load' | 'rir';
+
 /** Franja de los récords, sobre las barras. */
 const TOP = 30;
 const PLOT_HEIGHT = 128;
@@ -32,7 +34,7 @@ export interface VolumeChartProps {
 
 /**
  * Un mesociclo, semana a semana: barras con lo hecho dentro del contorno de lo planificado (si lo supera, un corte marca el plan), una línea de intensidad con su
- * propio eje y los récords arriba. Línea punteada = planificado (% del 1RM o RIR); continua = real (1RM estimado de un ejercicio).
+ * propio eje y los récords arriba. Línea punteada = planificado (% del 1RM o RIR); continua = real (peso máximo o 1RM estimado de un ejercicio).
  * Los botones de abajo son a la vez la leyenda.
  */
 export function VolumeChart({ program, analysis, block, scope }: VolumeChartProps) {
@@ -42,7 +44,7 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
   const [picked, setPicked] = useState<number | null>(null);
   const [wantsKg, setWantsKg] = useState(false);
   const [shown, setShown] = useState({ done: true, planned: true, records: true });
-  const [wantedLine, setLine] = useState<'load' | 'rir' | null>('load');
+  const [wantedLine, setLine] = useState<LineKey | null>('top');
 
   const weeks = chartWeeks(program, analysis, scope, block);
   const exercise = typeof scope === 'object' ? inScope(analysis, scope)[0] : undefined;
@@ -55,13 +57,15 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
   const hasKg = weeks.some((w) => w.plannedKg > 0 || w.doneKg);
   const has = {
     done: weeks.some((w) => w.doneSets != null),
+    top: weeks.some((w) => w.top),
     load: weeks.some((w) => (exercise ? w.max : w.pct) != null),
     rir: weeks.some((w) => w.rir != null),
     records: weeks.some((w) => w.records.length > 0),
   };
   const kg = wantsKg && hasKg;
-  const line = wantedLine && has[wantedLine] ? wantedLine : null;
-  const real = line === 'load' && !!exercise;
+  // Entre varios ejercicios ganaría siempre el más pesado: ahí, en vez del peso máximo va el % del 1RM.
+  const wanted = wantedLine === 'top' && !exercise ? 'load' : wantedLine;
+  const line = wanted && has[wanted] ? wanted : null;
 
   const inset = { left: 38, right: line ? 42 : spacing.xs };
   const cw = (width - inset.left - inset.right) / weeks.length;
@@ -75,18 +79,24 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
   const yBar = (v: number) => TOP + PLOT_HEIGHT * (1 - v / bars.max);
 
   const values = weeks.flatMap((w, i) => {
-    const value = line === 'rir' ? w.rir : exercise ? w.max : w.pct;
-    return value == null ? [] : [{ i, value }];
+    const value = line === 'top' ? w.top?.kg : line === 'rir' ? w.rir : exercise ? w.max : w.pct;
+    const real = line === 'top' ? !!w.top?.done : line === 'load' && !!exercise;
+    return value == null ? [] : [{ i, value, real }];
   });
   const axis = line ? lineAxis(values.map((v) => v.value), line === 'rir' ? 4 : exercise ? values[0].value * 0.1 : 20) : null;
   const yLine = (v: number) => TOP + 8 + (PLOT_HEIGHT - 8) * (1 - (v - axis!.min) / (axis!.max - axis!.min));
-  const points = axis ? values.map(({ i, value }) => ({ i, x: xAt(i), y: yLine(value) })) : [];
-  const path = smoothPath(points);
+  const points = axis ? values.map(({ i, value, real }) => ({ i, real, x: xAt(i), y: yLine(value) })) : [];
+  // Lo real va siempre antes que lo planificado: la punteada sigue desde el último punto real.
+  const done = points.filter((p) => p.real);
+  const paths = [
+    { d: smoothPath(done), dash: undefined },
+    { d: smoothPath(points.slice(Math.max(0, done.length - 1))), dash: '5 5' },
+  ];
 
   const readout = buildReadout(week, analysis, kg, exercise);
-  const unitLabel = weightUnit() === 'lbs' ? 'Lbs' : 'Kg';
+  const unitLabel = `Volume (${weightUnit()})`;
   const toggle = (key: keyof typeof shown) => () => setShown({ ...shown, [key]: !shown[key] });
-  const toggleLine = (key: 'load' | 'rir') => () => setLine(line === key ? null : key);
+  const toggleLine = (key: LineKey) => () => setLine(line === key ? null : key);
 
   return (
     <View onLayout={onLayout} style={styles.chart}>
@@ -110,7 +120,7 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
       <View>
         <View style={[styles.between, styles.axisRow]}>
           {hasKg ? (
-            <View style={styles.units} accessibilityRole="radiogroup" accessibilityLabel="Volume in">
+            <View style={styles.units} accessibilityRole="radiogroup" accessibilityLabel="Bars show">
               <Unit label="Sets" selected={!kg} onPress={() => setWantsKg(false)} />
               <Unit label={unitLabel} selected={kg} onPress={() => setWantsKg(true)} />
             </View>
@@ -121,7 +131,7 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
           )}
           {line ? (
             <AppText variant="secondary" color="textMuted">
-              {line === 'rir' ? 'RIR' : exercise ? `Est. 1RM, ${weightUnit()}` : '% of 1RM'}
+              {line === 'top' ? `Top weight, ${weightUnit()}` : line === 'rir' ? 'RIR' : exercise ? `Est. 1RM, ${weightUnit()}` : '% of 1RM'}
             </AppText>
           ) : null}
         </View>
@@ -154,10 +164,14 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
               ];
             })}
             {/* Un halo del color del fondo separa la línea de las barras. */}
-            <Path d={path} stroke={colors.ambientBase} strokeWidth={6} strokeOpacity={0.55} fill="none" />
-            <Path d={path} stroke={colors.textPrimary} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={real ? undefined : '5 5'} fill="none" />
+            {paths.map((p) => (
+              <Path key={`h${p.dash}`} d={p.d} stroke={colors.ambientBase} strokeWidth={6} strokeOpacity={0.55} fill="none" />
+            ))}
+            {paths.map((p) => (
+              <Path key={`s${p.dash}`} d={p.d} stroke={colors.textPrimary} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={p.dash} fill="none" />
+            ))}
             {points.map((p) => (
-              <Circle key={p.i} cx={p.x} cy={p.y} r={p.i === selected ? 6 : 4} fill={real && p.i !== selected ? colors.textPrimary : colors.pointFill} stroke={colors.textPrimary} strokeWidth={2} />
+              <Circle key={p.i} cx={p.x} cy={p.y} r={p.i === selected ? 6 : 4} fill={p.real && p.i !== selected ? colors.textPrimary : colors.pointFill} stroke={colors.textPrimary} strokeWidth={2} />
             ))}
           </Svg>
           <ChartColumns
@@ -211,6 +225,7 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
       <View style={styles.chips} accessibilityLabel="Show in the chart">
         {has.done ? <Chip label="Done" on={shown.done} onPress={toggle('done')} swatch={<View style={[styles.swatch, styles.swatchDone]} />} /> : null}
         <Chip label="Planned" on={shown.planned} onPress={toggle('planned')} swatch={<View style={[styles.swatch, styles.swatchPlanned]} />} />
+        {has.top ? <Chip label="Top weight" on={line === 'top'} onPress={toggleLine('top')} swatch={<LineSwatch dashed={false} />} /> : null}
         {has.load ? <Chip label={exercise ? 'Est. 1RM' : '% of 1RM'} on={line === 'load'} onPress={toggleLine('load')} swatch={<LineSwatch dashed={!exercise} />} /> : null}
         {has.rir ? <Chip label="RIR" on={line === 'rir'} onPress={toggleLine('rir')} swatch={<LineSwatch dashed />} /> : null}
         {has.records ? <Chip label="Records" on={shown.records} onPress={toggle('records')} swatch={<Icon name="trophy" size={18} color={colors.warning} />} /> : null}
