@@ -125,7 +125,13 @@ En las reglas, los botones se frenan en el límite y explican por qué. Al edita
 
 - Cada ejercicio de una rutina es principal o complementario. DUTY propone complementario con 12 reps o más, y el usuario lo cambia. En las semanas de carga, los complementarios siguen como en una normal o solo suman una rep, según elija; la descarga vale para todos.
 - Antes de crear el programa se ven todas las semanas y se pueden editar peso, reps, series y RIR, en una semana o también en las siguientes. Lo editado se conserva si después cambian las reglas y sigue a su semana aunque cambie de número. Si un cambio quita una semana editada, se pregunta antes.
-- Los programas ya creados conservan la progresión con la que se armaron.
+- Los sets de un ejercicio también se editan por tipo de semana, en un mesociclo: normal, carga y descarga, set por set y con el calentamiento. Vale antes de crear el programa y con el programa en curso.
+  - Lo escrito son los sets de la primera semana de ese tipo que se puede cambiar; las anteriores no se tocan (RN-09). Las demás de ese tipo conservan la diferencia que tenían con ella.
+  - En las de carga se puede elegir cuánto suma cada semana después de la primera: peso, reps o % de 1RM, según el modo del mesociclo. En asistidos, el peso que suma es ayuda que se quita. Por %, las reps bajan si no entran; nunca suben.
+  - Puede ir también a los mesociclos que siguen: sus semanas se mueven la misma diferencia. El salto elegido vale en los que progresan de la misma forma.
+  - Si la carga queda más liviana que la normal, o la descarga más pesada, se avisa y se ofrece el arreglo; se puede guardar igual.
+  - Antes de crear, el cambio sigue a su tipo de semana si después cambian las reglas. Si el mesociclo se queda sin semanas de ese tipo, se pregunta antes.
+- Los programas ya creados conservan la progresión con la que se armaron. Los anteriores a los tipos de semana se editan solo semana a semana.
 - Un programa creado sobre una rutina que tiene en Hevy una semana de otro parte de los sets y reps de la rutina original, con el mejor peso enviado fuera de las descargas (las semanas por % de 1RM no cuentan). Restaurar devuelve siempre la original. Si en Hevy cambiaron los ejercicios, vale la rutina de ahora.
 - El reparto en días busca que cada músculo entrene dos veces por semana y que no se repita en días seguidos. Si uno entrena una sola vez, se avisa y se sugiere un día libre.
 - Referencias: [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/) (carga, series y frecuencia), [consenso sobre descargas](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) y [revisión sobre la puesta a punto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7552788/). La evidencia no muestra que periodizar dé siempre mejores resultados: la app no lo promete. El largo de los mesociclos, los cambios de series y los topes son elecciones de DUTY.

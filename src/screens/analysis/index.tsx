@@ -11,6 +11,7 @@ import { SyncButton } from '@/components/hevy/sync-button';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { MesocycleStepper } from '@/components/program/mesocycle-stepper';
 import { ListRow } from '@/components/ui/list-row';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -106,18 +107,7 @@ function Progress({ program, analysis }: Data) {
 
   return (
     <>
-      <View style={styles.stepper}>
-        <IconButton icon="chevronLeft" accessibilityLabel="Previous mesocycle" disabled={block === 0} onPress={() => setBlock(block - 1)} />
-        <View style={styles.middle} accessible accessibilityLiveRegion="polite">
-          <AppText variant="section" style={styles.center}>
-            {name}
-          </AppText>
-          <AppText variant="secondary" color="textMuted" style={styles.center}>
-            {`${weekRange(weeks[0].index, weeks.length)}, ${state}`}
-          </AppText>
-        </View>
-        <IconButton icon="chevronRight" accessibilityLabel="Next mesocycle" disabled={block === program.mesocycles.length - 1} onPress={() => setBlock(block + 1)} />
-      </View>
+      <MesocycleStepper names={program.mesocycles.map((m) => m.name)} value={block} detail={`${weekRange(weeks[0].index, weeks.length)}, ${state}`} onChange={setBlock} />
 
       <Surface style={styles.block}>
         <ScopeControl analysis={analysis} value={tab} onChange={setTab} byExercise />

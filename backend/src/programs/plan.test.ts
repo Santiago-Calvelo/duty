@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessoryByDefault, applyEdit, applyPlanEdits, averagePct, bodyFromPlan, estimateOneRepMax, generate, generateByType, plateKg, repercent, restep, retarget, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
+import { accessoryByDefault, applyEdit, applyKind, applyPlanEdits, averagePct, bodyFromPlan, climbUnit, estimateOneRepMax, generate, generateByType, plateKg, repercent, restep, retarget, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
 const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, mainOnly: false, setsStartPct: 100, setsEndPct: 100, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
@@ -210,6 +210,63 @@ test('cambios antes de guardar: valen para una semana o las siguientes, y se con
   const back = (onward: boolean) => tops(applyPlanEdits(plan, w, [{ week: 2, onward: true, kg: 90 }, { week: 4, onward, reset: true }]));
   assert.deepEqual([back(false), back(true)], [[80, 90, 90, 80, 90], [80, 90, 90, 80, 80]]);
   assert.equal(applyPlanEdits(plan, w, [{ week: 9, onward: true, kg: 90 }]), plan);
+});
+
+const kindWeeks = (over: Partial<Progression>[]) => weekRules(over.map((o) => ({ weeks: 5, progression: { ...cycle, ...o } })));
+const target = (s: PlanSet) => ({ ...s, kg: s.loadValue });
+
+test('editar un tipo de semana: la primera queda como se escribió y las demás conservan su diferencia', () => {
+  const w = kindWeeks([{}, {}]);
+  const plan = generateByType([set({ setType: 'warmup', loadValue: 40 }), ...four], w, 'weight_reps', null, false);
+  const before = JSON.stringify(plan);
+  // Semana 2, la primera de carga: otro calentamiento, el primer set más pesado y un set más.
+  const sets = [{ ...target(plan[1][0]), kg: 50 }, { ...target(plan[1][1]), kg: 90, repsMin: 5, repsMax: 5, rir: 0 }, ...plan[1].slice(2).map(target), { ...target(plan[1][2]), kg: 70 }];
+  const out = applyKind(plan, w, { week: 2, onward: false, kind: { sets } });
+  assert.deepEqual(out[1].map((s) => s.loadValue), [50, 90, 80, 80, 80, 80, 70]);
+  assert.deepEqual(out[2].map((s) => s.loadValue), [50, 90, 80, 80, 80, 80, 70]);
+  assert.deepEqual([out[1][1].repsMin, out[2][1].repsMin, out[3][1].repsMax], [5, 6, 7]); // siguen subiendo una rep por semana
+  assert.deepEqual(out[3].map((s) => s.rir), [null, 0, 1, 1, 1, 1, 1]);
+  for (const i of [0, 4, 5, 6, 7, 8, 9]) assert.equal(out[i], plan[i]); // las otras semanas y el otro mesociclo
+  assert.equal(JSON.stringify(plan), before);
+  // Desde una semana ya empezada, las anteriores no se tocan.
+  const later = applyKind(plan, w, { week: 3, onward: false, kind: { sets: plan[2].map(target).map((s) => ({ ...s, kg: 100 })) } });
+  assert.deepEqual(tops(later).slice(0, 5), [80, 80, 100, 100, 80]);
+});
+
+test('editar un tipo de semana: el salto que se elige es parejo y también puede ir a los mesociclos que siguen', () => {
+  const w = kindWeeks([{}, {}]);
+  const plan = generateByType(four, w, 'weight_reps', null, false);
+  const sets = plan[1].map(target).map((s) => ({ ...s, kg: 90 }));
+  const kg = applyKind(plan, w, { week: 2, onward: true, kind: { sets, step: { kg: 2.5 } } });
+  const next = tops(plan)[6]! + 10;
+  assert.deepEqual(tops(kg), [80, 90, 92.5, 95, 80, tops(plan)[5], next, next + 2.5, next + 5, tops(plan)[9]]);
+  assert.deepEqual(reps(kg)[3], reps(kg)[1]);
+  assert.deepEqual(reps(applyKind(plan, w, { week: 2, onward: false, kind: { sets, step: { reps: 2 } } })).slice(1, 4), [[7, 9], [9, 11], [11, 13]]);
+  // Asistidos: el salto quita ayuda.
+  const help = [set({ loadValue: 20 })];
+  assert.deepEqual(tops(applyKind(generateByType(help, w, 'bodyweight_assisted_reps', null, false), w, { week: 2, onward: false, kind: { sets: help.map(target), step: { kg: 5 } } }, { type: 'bodyweight_assisted_reps', oneRepMax: null })).slice(1, 4), [20, 15, 10]);
+});
+
+test('editar un tipo de semana por % de 1RM: el salto es de % y las reps bajan si no entran', () => {
+  const w = kindWeeks([{ mode: 'percent' }]);
+  const plan = generateByType(four, w, 'weight_reps', 100, false);
+  const sets = [target(set({ loadValue: 80, repsMin: 6, repsMax: 6, rir: 1 }))];
+  const out = applyKind(plan, w, { week: 2, onward: false, kind: { sets, step: { pct: 5 } } }, { type: 'weight_reps', oneRepMax: 100 });
+  assert.deepEqual(tops(out).slice(1, 4), [80, 85, 90]);
+  assert.deepEqual(reps(out).slice(1, 4), [[6, 6], [4, 4], [2, 2]]);
+  assert.equal(climbUnit(w[1], plan[1], 100), 'pct');
+  assert.equal(climbUnit(kindWeeks([{ mode: 'weight' }])[1], plan[1], 100), 'kg');
+  assert.equal(climbUnit(kindWeeks([{ mode: 'weight' }])[1], [set({ loadValue: null })], null), 'reps');
+  assert.equal(climbUnit(w[1], [set({ loadValue: null, repsMin: null, repsMax: null, durationSeconds: 60 })], null), null);
+});
+
+test('editar un tipo de semana: una semana sin tipo no cambia, y un peso redondeado por la unidad no cuenta', () => {
+  const plan = generate(base, weeks, 'weight_reps', null);
+  assert.equal(applyKind(plan, weeks, { week: 1, onward: true, kind: { sets: base.map(target) } }), plan);
+  const w = kindWeeks([{}]);
+  const own = generateByType(four, w, 'weight_reps', null, false);
+  // 80 kg son 176,4 lb, que vuelven como 80,0137.
+  assert.equal(tops(applyKind(own, w, { week: 1, onward: false, kind: { sets: own[0].map((s) => ({ ...target(s), kg: 80.0137 })) } }))[0], 80);
 });
 
 test('ajuste rápido: una semana o todas las que siguen, sin perder pirámides ni descargas', () => {

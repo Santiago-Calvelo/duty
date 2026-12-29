@@ -30,7 +30,7 @@ const COLUMNS: Column[] = [
   { label: 'RPE', value: (s) => (s.rpe != null ? num(s.rpe) : null) },
 ];
 
-const SET_TYPE: Record<string, { name: string; color: ColorToken }> = {
+export const SET_TYPE: Record<string, { name: string; color: ColorToken }> = {
   warmup: { name: 'Warm-up set', color: 'warning' },
   dropset: { name: 'Drop set', color: 'primary' },
   failure: { name: 'Failure set', color: 'error' },

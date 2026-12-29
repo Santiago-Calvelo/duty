@@ -115,8 +115,8 @@ const samePlace = (a: WeekPlace, b: WeekPlace) => a.block === b.block && a.kind 
 const weekOf = (places: WeekPlace[], place: WeekPlace) => places.findIndex((p) => samePlace(p, place)) + 1;
 
 /** Los cambios con el número de semana que les toca ahora. */
-export function toPlanEdits(draft: ProgramDraft, edits: DraftEdit[]): PlanEdit[] {
-  const places = weekPlaces(draft);
+export const toPlanEdits = (draft: ProgramDraft, edits: DraftEdit[]): PlanEdit[] => numberEdits(weekPlaces(draft), edits);
+export function numberEdits(places: WeekPlace[], edits: DraftEdit[]): PlanEdit[] {
   return edits.map(({ place, ...e }) => ({ ...e, week: weekOf(places, place) })).filter((e) => e.week > 0);
 }
 
@@ -129,7 +129,7 @@ export function splitEdits(draft: ProgramDraft, next: ProgramDraft, edits: Draft
 
 type Target = Pick<DraftEdit, 'routineId' | 'position' | 'place'>;
 /** Un cambio de solo esa semana: todavía se puede pasar a las siguientes. */
-export const isOnlyThatWeek = (e: DraftEdit, t: Target) => !e.onward && !e.reset && e.routineId === t.routineId && e.position === t.position && samePlace(e.place, t.place);
+export const isOnlyThatWeek = (e: DraftEdit, t: Target) => !e.onward && !e.reset && !e.kind && e.routineId === t.routineId && e.position === t.position && samePlace(e.place, t.place);
 export const spreadEdits = (edits: DraftEdit[], target: Target) => edits.map((e) => (isOnlyThatWeek(e, target) ? { ...e, onward: true } : e));
 
 /** Vuelve a la propuesta en una semana, o también en las siguientes. */
@@ -137,9 +137,11 @@ export function resetEdits(draft: ProgramDraft, edits: DraftEdit[], target: Pick
   const places = weekPlaces(draft);
   const week = weekOf(places, target.place);
   const own = (e: DraftEdit) => e.routineId === target.routineId && e.position === target.position;
-  const kept = edits.filter((e) => !own(e) || (target.onward ? weekOf(places, e.place) < week : e.onward || !samePlace(e.place, target.place)));
+  // Un cambio de tipo de semana también mueve las otras de ese tipo.
+  const moves = (e: DraftEdit) => weekOf(places, e.place) <= week && (e.onward || (e.kind != null && e.place.block === target.place.block && e.place.kind === target.place.kind));
+  const kept = edits.filter((e) => !own(e) || (target.onward ? weekOf(places, e.place) < week : e.onward || e.kind != null || !samePlace(e.place, target.place)));
   // Un cambio anterior que también mueve esta semana sigue valiendo para las otras: acá se anula.
-  return kept.some((e) => own(e) && e.onward && weekOf(places, e.place) <= week) ? [...kept, { ...target, reset: true }] : kept;
+  return kept.some((e) => own(e) && moves(e)) ? [...kept, { ...target, reset: true }] : kept;
 }
 
 export type EditedField = 'sets' | 'kg' | 'reps' | 'rir';

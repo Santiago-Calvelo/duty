@@ -521,6 +521,89 @@ export function shiftWeeks(sets: PlanSet[][], weeks: WeekRule[], { week, onward,
   });
 }
 
+/** Un set tal como se escribe; `kg` en lugar de `loadValue`, para que la app lo pase a la unidad del usuario. */
+export type SetTarget = Omit<PlanSet, 'loadValue'> & { kg: number | null };
+export const setTarget = ({ setType, loadValue, repsMin, repsMax, rir, durationSeconds, distanceMeters, customMetric }: PlanSet): SetTarget => ({ setType, kg: loadValue, repsMin, repsMax, rir, durationSeconds, distanceMeters, customMetric });
+
+export type ClimbUnit = 'kg' | 'reps' | 'pct';
+/** Qué sube de una semana de carga a la otra; `null` si el ejercicio no lleva peso ni reps. */
+export function climbUnit(week: WeekRule, sets: PlanSet[], oneRepMax: number | null): ClimbUnit | null {
+  const loaded = topLoad(sets) != null;
+  if (loaded && week.pct != null && oneRepMax != null) return 'pct';
+  if (loaded && week.rules.mode !== 'reps') return 'kg';
+  return sets.some((s) => isWork(s) && (s.repsMin || s.repsMax)) ? 'reps' : loaded ? 'kg' : null;
+}
+
+/** Todos los sets de un tipo de semana en un mesociclo. `week`: la primera de ese tipo que se puede cambiar; las demás siguen desde ahí. */
+export interface KindEdit {
+  week: number;
+  /** También los mesociclos que siguen. */
+  onward: boolean;
+  /** `step`: lo que suma cada semana después de la primera. Sin él, conservan la diferencia que tenían. */
+  kind: { sets: SetTarget[]; step?: Partial<Record<ClimbUnit, number>> };
+}
+
+/** Aplica a `own` lo que cambió de `from` a `to`, set por set. Si `own` es igual a `from`, queda `to`. */
+function moveLike(own: PlanSet[], from: PlanSet[], to: PlanSet[]): PlanSet[] {
+  if (own === from) return to;
+  const split = (sets: PlanSet[]) => ({ work: sets.filter(isWork), warmup: sets.filter((s) => !isWork(s)) });
+  const [mine, was] = [split(own), split(from)];
+  const seen = { work: 0, warmup: 0 };
+  const move = (o: number | null, f: number | null, t: number | null, min: number) => (o == null || f == null || t == null ? t : Math.max(min, round(o + t - f)));
+  const out = to.map((t) => {
+    const group = isWork(t) ? 'work' : 'warmup';
+    const i = seen[group]++;
+    const [o, f] = [mine[group][i] ?? mine[group].at(-1), was[group][i] ?? was[group].at(-1)];
+    if (!o || !f) return t;
+    const by = (key: 'loadValue' | 'repsMin' | 'repsMax' | 'rir' | 'durationSeconds' | 'distanceMeters', min = 0) => move(o[key], f[key], t[key], min);
+    return { ...t, loadValue: by('loadValue'), repsMin: by('repsMin', 1), repsMax: by('repsMax', 1), rir: by('rir'), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters') };
+  });
+  return resize(out, Math.min(20, Math.max(1, out.filter(isWork).length + mine.work.length - was.work.length)));
+}
+
+/** Suma `n` saltos a los sets de trabajo. */
+function climbed(sets: PlanSet[], n: number, step: NonNullable<KindEdit['kind']['step']>, rules: Progression, { type, oneRepMax }: ExerciseInfo): PlanSet[] {
+  const top = topLoad(sets);
+  if (step.pct != null && oneRepMax != null && top != null) {
+    const kg = snap(top + (oneRepMax * step.pct * n) / 100, plate(rules), rules);
+    // Lo que se escribió en la primera semana entra seguro, aunque pida más que el 1RM guardado.
+    return shiftTo(sets, step.pct ? kg : top).map((s, i) => fitReps(s, Math.max(oneRepMax, (sets[i].loadValue ?? 0) * (1 + ((sets[i].repsMax ?? 0) + (s.rir ?? 0)) / 30)), s.rir ?? 0));
+  }
+  const moved = step.kg != null && top != null ? shiftTo(sets, Math.max(0, round(top + direction(type) * step.kg * n))) : sets;
+  const reps = (value: number | null) => value && Math.min(500, value + (step.reps ?? 0) * n);
+  return moved.map((s) => (isWork(s) ? { ...s, repsMin: reps(s.repsMin), repsMax: reps(s.repsMax) } : s));
+}
+
+/** Tipo de Hevy y 1RM de un ejercicio. */
+export interface ExerciseInfo {
+  type: string | null;
+  oneRepMax: number | null;
+}
+
+/** Cambia los sets de un tipo de semana. Las semanas de ese tipo anteriores a `week` no se tocan (RN-09). */
+export function applyKind(plan: PlanSet[][], weeks: WeekRule[], { week, onward, kind: { sets, step } }: KindEdit, exercise: ExerciseInfo = { type: null, oneRepMax: null }): PlanSet[][] {
+  const at = weeks.findIndex((w) => w.week === week);
+  const first = weeks[at];
+  if (!first?.kind) return plan;
+  const from = plan[at];
+  const to = sets.map(({ kg, ...s }, i): PlanSet => {
+    const was = from[i]?.loadValue;
+    // Una décima de libra: el peso solo se redondeó al ir y volver de la unidad del usuario.
+    return { ...s, loadValue: kg != null && was != null && Math.abs(kg - was) < 0.025 ? was : kg };
+  });
+  const heads = new Map<number, { sets: PlanSet[]; at: number }>();
+  return plan.map((own, i) => {
+    const { block, kind, rules, pct } = weeks[i];
+    if (i < at || kind !== first.kind || (block !== first.block && !onward)) return own;
+    const head = heads.get(block);
+    // Un mesociclo que progresa de otra forma sigue con sus propios saltos.
+    if (head && step && rules.mode === first.rules.mode && (pct == null) === (first.pct == null)) return climbed(head.sets, i - head.at, step, rules, exercise);
+    const moved = moveLike(own, from, to);
+    if (!head) heads.set(block, { sets: moved, at: i });
+    return moved;
+  });
+}
+
 /** Un cambio a mano sobre la propuesta, con el valor final de la semana. Con `onward`, las siguientes se mueven la misma diferencia. */
 export interface PlanEdit {
   week: number;
@@ -534,17 +617,20 @@ export interface PlanEdit {
   rir?: number;
   /** Vuelve a la propuesta de DUTY; no se mira el resto. */
   reset?: boolean;
+  /** Todos los sets de este tipo de semana, con `week` como la primera; no se mira el resto. */
+  kind?: KindEdit['kind'];
 }
 
 /**
  * Aplica los cambios, en orden, sobre la propuesta. Se guarda el valor y no la diferencia: si las reglas cambian,
  * la semana editada conserva lo que el usuario escribió.
  */
-export function applyPlanEdits(sets: PlanSet[][], weeks: WeekRule[], edits: PlanEdit[]): PlanSet[][] {
-  return edits.reduce((plan, { week, onward, kg, reps, repsMax, sets: count, rir, reset }) => {
+export function applyPlanEdits(sets: PlanSet[][], weeks: WeekRule[], edits: PlanEdit[], exercise?: ExerciseInfo): PlanSet[][] {
+  return edits.reduce((plan, { week, onward, kg, reps, repsMax, sets: count, rir, reset, kind }) => {
     const at = weeks.findIndex((w) => w.week === week);
     if (at < 0) return plan;
     if (reset) return plan.map((own, i) => (i === at || (onward && i > at) ? sets[i] : own));
+    if (kind) return applyKind(plan, weeks, { week, onward, kind }, exercise);
     const now = summarize(plan[at]);
     const by = (to: number | undefined, from: number | null) => (to == null || from == null ? 0 : to - from);
     const dReps = by(reps, now.repsMin ?? now.repsMax);
