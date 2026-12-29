@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { SetTarget } from '@/api/programs';
 
 import type { DraftEdit } from './planner.ts';
-import { addSet, climbStep, fieldText, kindOnward, kindWarning, pendingKind, putKind, removeSet, setFields, setKindOnward, withField, type KindWeek } from './week-kinds.ts';
+import { addSet, climbStep, fieldText, kindOnward, kindWarning, pendingKind, placeOf, putKind, removeSet, setFields, setKindOnward, withField, type KindWeek } from './week-kinds.ts';
 
 const set = (p: Partial<SetTarget> = {}): SetTarget => ({ setType: 'normal', kg: 80, repsMin: 8, repsMax: 8, rir: 2, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
 const warmup = set({ setType: 'warmup', kg: 40, rir: null });
@@ -56,6 +56,19 @@ test('los cambios seguidos del mismo tipo se juntan sin perder el salto', () => 
   assert.deepEqual(putKind([...one, next], edit('load', 100)).map((e) => e.kind!.sets[0].kg), [95, 70, 100]);
   assert.equal(putKind(one, { ...edit('load', 50), position: 1 }).length, 2);
   assert.deepEqual([kindOnward([], one[0], 0), kindOnward(setKindOnward(three, one[0], 0, true), one[0], 0)], [undefined, true]);
+});
+
+test('el arreglo del aviso conserva lo que se está escribiendo y va a su semana', () => {
+  const weeks = [week(1, 'normal', set({ kg: 100 })), week(2, 'load', set({ kg: 81 })), week(3, 'load', set({ kg: 82 })), week(4, 'deload', set({ kg: 70 }))];
+  const own = { routineId: 'a', position: 0 };
+  const edits: DraftEdit[] = [{ ...own, place: placeOf(weeks, weeks[1]), onward: false, kind: { sets: [set({ kg: 81, repsMin: 5, repsMax: 5 })] } }];
+  const written = weeks.map((w) => ({ ...w, targets: pendingKind(edits, own, placeOf(weeks, w))?.sets ?? w.targets }));
+  const { fix } = kindWarning(written, weeks, 1, 1, false)!;
+  const after = putKind(edits, { ...own, place: placeOf(weeks, fix.week), onward: false, kind: { sets: fix.sets } });
+  assert.deepEqual(after, [{ ...own, place: { block: 0, kind: 'load', nth: 0 }, onward: false, kind: { sets: [set({ kg: 101, repsMin: 5, repsMax: 5 })] } }]);
+  assert.equal(placeOf(weeks, { ...weeks[2] }).nth, 1);
+  const help = kindWarning([week(1, 'normal', set({ kg: 20.1 })), week(2, 'load', set({ kg: 25 }))], weeks, 1, 5, true)!;
+  assert.equal(help.fix.label, 'Start Load at 15.1 kg');
 });
 
 test('avisa si las semanas quedan al revés, con el arreglo', () => {

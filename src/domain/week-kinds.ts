@@ -99,6 +99,8 @@ export function climbStep(weeks: KindWeek[], unit: ClimbUnit, oneRepMax: number 
 
 // ---------- Cambios ----------
 
+/** El lugar de una semana en su mesociclo. Por número, porque puede llegar una copia con otros sets. */
+export const placeOf = (weeks: KindWeek[], w: KindWeek): WeekPlace => ({ block: w.block, kind: w.kind, nth: weeks.filter((o) => o.block === w.block && o.kind === w.kind).findIndex((o) => o.week === w.week) });
 const samePlace = (a: WeekPlace, b: WeekPlace) => a.block === b.block && a.kind === b.kind && a.nth === b.nth;
 type Own = Pick<DraftEdit, 'routineId' | 'position'>;
 const sameExercise = (a: Own, b: Own) => a.routineId === b.routineId && a.position === b.position;
@@ -146,7 +148,7 @@ export function kindWarning(weeks: KindWeek[], planned: KindWeek[], from: number
   const load = first('load');
   const loadKg = load && topKg(load.targets);
   if (load && loadKg != null && harder(normal, loadKg)) {
-    const kg = Math.max(0, normal + (load.climb === 'kg' ? step : 0) * (assisted ? -1 : 1));
+    const kg = Math.max(0, Math.round((normal + (load.climb === 'kg' ? step : 0) * (assisted ? -1 : 1)) * 100) / 100);
     return { title: 'Load is easier than Normal', detail: `Normal is ${normal} ${unit} and Load starts at ${loadKg} ${unit}.`, fix: { label: `Start Load at ${kg} ${unit}`, week: load, sets: shiftKg(load.targets, kg) } };
   }
   const deload = first('deload');

@@ -8,10 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Stepper } from '@/components/ui/stepper';
 import { TextField } from '@/components/ui/text-field';
 import { setLabels } from '@/domain/format';
-import { KIND_LABEL, KINDS, type DraftEdit, type WeekPlace } from '@/domain/planner';
+import { KIND_LABEL, KINDS, type DraftEdit } from '@/domain/planner';
 import { weekRange } from '@/domain/program';
 import { minStep, weightUnit } from '@/domain/units';
-import { addSet, climbStep, fieldText, hasField, isWork, kindOnward, kindWarning, lowReps, MAX_SETS, pendingKind, putKind, removeSet, sameTargets, setFields, setKindOnward, topKg, withField, type KindWeek, type SetField } from '@/domain/week-kinds';
+import { addSet, climbStep, fieldText, hasField, isWork, kindOnward, kindWarning, lowReps, MAX_SETS, pendingKind, placeOf, putKind, removeSet, sameTargets, setFields, setKindOnward, topKg, withField, type KindWeek, type SetField } from '@/domain/week-kinds';
 import { borderWidth, createStyles, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 // En web el color del botón encendido va aparte; sin él es verde.
@@ -63,11 +63,10 @@ export function KindEditor({ exercise, weeks: all, planned, block, from, current
   const plannedSets = planned.find((w) => w.week === first.week)?.targets ?? first.targets;
   const isEdited = (k: WeekKind) => ofKind(k).some((w) => !sameTargets(w.targets, planned.find((p) => p.week === w.week)?.targets ?? w.targets));
 
-  const placeOf = (w: KindWeek): WeekPlace => ({ block: w.block, kind: w.kind, nth: weeks.filter((o) => o.kind === w.kind).indexOf(w) });
-  const pending = pendingKind(edits, exercise, placeOf(first));
+  const pending = pendingKind(edits, exercise, placeOf(weeks, first));
   const sets = pending?.sets ?? first.targets;
   const onward = kindOnward(edits, exercise, block) ?? spread[block] ?? false;
-  const save = (week: KindWeek, change: KindSets) => onEdits(putKind(edits, { routineId: exercise.routineId, position: exercise.position, place: placeOf(week), onward, kind: change }));
+  const save = (week: KindWeek, change: KindSets) => onEdits(putKind(edits, { routineId: exercise.routineId, position: exercise.position, place: placeOf(weeks, week), onward, kind: change }));
 
   const fields = setFields(exercise.type);
   const labels = setLabels(sets.map((s) => s.setType));
@@ -76,9 +75,9 @@ export function KindEditor({ exercise, weeks: all, planned, block, from, current
 
   const loads = weeks.filter((w) => w.kind === 'load' && w.week >= from);
   const unit = loads[0]?.climb ?? null;
-  const loadStep = unit && (pendingKind(edits, exercise, placeOf(loads[0]))?.step?.[unit] ?? climbStep(loads, unit, exercise.oneRepMaxKg, assisted));
+  const loadStep = unit && (pendingKind(edits, exercise, placeOf(weeks, loads[0]))?.step?.[unit] ?? climbStep(loads, unit, exercise.oneRepMaxKg, assisted));
   // Con lo que se está escribiendo: el arreglo se arma sobre esos sets y no los pisa.
-  const written = weeks.map((w) => ({ ...w, targets: pendingKind(edits, exercise, placeOf(w))?.sets ?? w.targets }));
+  const written = weeks.map((w) => ({ ...w, targets: pendingKind(edits, exercise, placeOf(weeks, w))?.sets ?? w.targets }));
   const warning = past ? null : kindWarning(written, planned, from, unit === 'kg' ? Math.max(0, loadStep ?? 0) : 0, assisted);
 
   const steady = open.every((w) => sameTargets(w.targets, first.targets));
