@@ -77,7 +77,9 @@ export function KindEditor({ exercise, weeks: all, planned, block, from, current
   const loads = weeks.filter((w) => w.kind === 'load' && w.week >= from);
   const unit = loads[0]?.climb ?? null;
   const loadStep = unit && (pendingKind(edits, exercise, placeOf(loads[0]))?.step?.[unit] ?? climbStep(loads, unit, exercise.oneRepMaxKg, assisted));
-  const warning = past ? null : kindWarning(weeks, planned, from, unit === 'kg' ? Math.max(0, loadStep ?? 0) : 0, assisted);
+  // Con lo que se está escribiendo: el arreglo se arma sobre esos sets y no los pisa.
+  const written = weeks.map((w) => ({ ...w, targets: pendingKind(edits, exercise, placeOf(w))?.sets ?? w.targets }));
+  const warning = past ? null : kindWarning(written, planned, from, unit === 'kg' ? Math.max(0, loadStep ?? 0) : 0, assisted);
 
   const steady = open.every((w) => sameTargets(w.targets, first.targets));
   const range = open.length ? weekRange(open[0].week, open.length).toLowerCase() : '';

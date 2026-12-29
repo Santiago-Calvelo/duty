@@ -42,7 +42,7 @@ export function ExerciseSteppers({ exercise, value, onChange, stepKg, withRir = 
         <Stepper label="Reps" value={formatSetReps(moveReps(exercise.setReps, reps))} type={{ value: lowest + reps, min: 1, max: 500, onType: (n) => set({ reps: n - lowest })() }} onDecrease={lowest + reps > 1 ? set({ reps: reps - 1 }) : undefined} onIncrease={set({ reps: reps + 1 })} />
       ) : null}
       <Stepper label="Sets" value={String(sets)} type={{ value: sets, min: 1, max: 20, onType: (n) => set({ sets: n })() }} onDecrease={sets > 1 ? set({ sets: sets - 1 }) : undefined} onIncrease={sets < 20 ? set({ sets: sets + 1 }) : undefined} />
-      {withRir && rir != null ? <Stepper label="RIR" hint="Reps left before failure" value={String(rir)} type={{ value: rir, min: 0, max: 10, decimal: true, onType: (n) => set({ rir: n })() }} onDecrease={rir > 0 ? set({ rir: Math.max(0, rir - 1) }) : undefined} onIncrease={rir < 10 ? set({ rir: Math.min(10, rir + 1) }) : undefined} /> : null}
+      {withRir && rir != null ? <Stepper label="RIR" hint="Reps left before failure" value={String(rir)} type={{ value: rir, min: 0, max: 10, decimal: true, onType: (n) => set({ rir: n })() }} onDecrease={rir > 0 ? set({ rir: Math.max(0, Math.round((rir - 1) * 100) / 100) }) : undefined} onIncrease={rir < 10 ? set({ rir: Math.min(10, Math.round((rir + 1) * 100) / 100) }) : undefined} /> : null}
     </>
   );
 }
