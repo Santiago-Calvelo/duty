@@ -109,6 +109,11 @@ test('volver a la propuesta anula también lo que venía de una semana anterior'
   assert.deepEqual(resetEdits(draft, [at(0, true), at(1, false)], target(1)), [at(0, true), { ...target(1), reset: true }]);
   assert.deepEqual(resetEdits(draft, [at(0, true), at(1, false)], target(0, true)), []);
   assert.equal(resetEdits(draft, [{ ...at(1, false), routineId: 'pull' }], target(1)).length, 1);
+  // Un cambio de tipo de semana vale para todas las de ese tipo: volver en una no lo borra de las otras.
+  const kind: DraftEdit = { ...at(0, false), kg: undefined, kind: { sets: [] } };
+  assert.deepEqual(resetEdits(draft, [kind], target(0)), [kind, { ...target(0), reset: true }]);
+  assert.deepEqual(resetEdits(draft, [kind], target(2)), [kind, { ...target(2), reset: true }]);
+  assert.equal(isOnlyThatWeek(kind, target(0)), false);
 });
 
 test('qué se marca como editado', () => {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { formatClock, formatKg, formatMuscle, formatRest, formatSignedPercent, setLabels } from './format.ts';
 import { fromServer, setWeightUnit, toServer } from './units.ts';
-import { niceAxisMax, nextSession, relativeChange, weeklyVolumeChange } from './metrics.ts';
+import { nextSession, relativeChange, weeklyVolumeChange } from './metrics.ts';
 import type { Program } from './types.ts';
 
 const program: Program = {
@@ -27,7 +27,6 @@ const program: Program = {
     pctAvg: null,
     status: 'planned' as const,
     plannedSets,
-    actualSets: null,
   })),
   sessions: [
     { id: 'a', weekIndex: 3, routineId: 'r', day: 1, title: 'A', status: 'past', isToday: false, exerciseCount: 6 },
@@ -60,11 +59,6 @@ test('formatSignedPercent maneja negativos, cero y null', () => {
 
 test('nextSession prioriza la sesión de hoy', () => {
   assert.equal(nextSession(program)?.id, 'b');
-});
-
-test('niceAxisMax parte de cero y redondea hacia arriba', () => {
-  assert.equal(niceAxisMax([60, 72, 84, 96, 72]), 100);
-  assert.equal(niceAxisMax([]), 25);
 });
 
 test('formatRest: minutos con segundos y solo segundos', () => {

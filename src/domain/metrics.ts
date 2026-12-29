@@ -28,9 +28,3 @@ export function nextSession(program: Program): TrainingSession | undefined {
     .sort((a, b) => a.weekIndex - b.weekIndex || a.day - b.day);
   return upcoming.find((s) => s.isToday) ?? upcoming[0];
 }
-
-/** Valor máximo del eje Y redondeado hacia arriba a un múltiplo de `step`; el eje empieza en 0. */
-export function niceAxisMax(values: number[], step = 25): number {
-  const max = Math.max(0, ...values);
-  return Math.max(step, Math.ceil(max / step) * step);
-}

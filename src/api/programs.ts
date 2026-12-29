@@ -89,6 +89,27 @@ export interface NewMesocycle {
   progression: CycleProgression;
 }
 
+/** Un set de una semana, con todo lo que se le pide. */
+export interface SetTarget {
+  setType: string;
+  kg: number | null;
+  repsMin: number | null;
+  repsMax: number | null;
+  rir: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  customMetric: number | null;
+}
+
+/** Qué sube de una semana de carga a la otra. */
+export type ClimbUnit = 'kg' | 'reps' | 'pct';
+
+/** Los sets de un tipo de semana en un mesociclo. `step`: lo que suma cada semana después de la primera; sin él, conservan su diferencia. */
+export interface KindSets {
+  sets: SetTarget[];
+  step?: Partial<Record<ClimbUnit, number>>;
+}
+
 /** Un cambio a mano sobre la propuesta, con el valor final de esa semana. `reps`: las mínimas; el rango conserva su ancho. */
 export interface PlanEdit {
   routineId: string;
@@ -104,6 +125,17 @@ export interface PlanEdit {
   rir?: number;
   /** Vuelve a la propuesta de DUTY. */
   reset?: boolean;
+  /** Todos los sets de este tipo de semana, con `week` como la primera. */
+  kind?: KindSets;
+}
+
+/** Un cambio de todos los sets de un tipo de semana en un programa creado. */
+export interface KindEdit {
+  /** La primera de ese tipo que se cambia. */
+  week: number;
+  /** También los mesociclos que siguen. */
+  onward: boolean;
+  kind: KindSets;
 }
 
 export interface NewProgram {
@@ -126,6 +158,12 @@ export interface SessionDetail extends RoutineDetail {
 export interface ExerciseWeek {
   week: number;
   mesocycle: string;
+  /** El mesociclo, desde 0. */
+  block: number;
+  /** `null` en los programas anteriores a los tipos de semana. */
+  kind: WeekKind | null;
+  targets: SetTarget[];
+  climb: ClimbUnit | null;
   deload: boolean;
   mode: ProgressionMode;
   /** El peso sube esta semana. */
@@ -168,7 +206,7 @@ export interface WeekExercise extends WeekSummary {
 export interface ProgramPreview {
   weeks: { week: number; mesocycle: number; deload: boolean; kind: WeekKind; plannedSets: number }[];
   /** `routine`: lo que tiene la rutina. `planned`: lo que propuso DUTY, si el usuario cambió algo del ejercicio. */
-  exercises: { routineId: string; position: number; title: string; type: string | null; accessory: boolean; routine: WeekSummary; weeks: WeekSummary[]; planned: WeekSummary[] | null }[];
+  exercises: { routineId: string; position: number; title: string; type: string | null; accessory: boolean; routine: WeekSummary; weeks: WeekSummary[]; planned: WeekSummary[] | null; oneRepMaxKg: number | null; targets: SetTarget[][]; plannedTargets: SetTarget[][] | null; climbs: (ClimbUnit | null)[] }[];
 }
 
 /** `stepKg`: salto de peso mínimo de la semana. */
@@ -206,20 +244,38 @@ export const getWeekReview = (id: string, week: number) => api<WeekReview>(`${pr
 export const previewProgram = (body: NewProgram) => send<ProgramPreview>('POST', '/programs/preview', body);
 export const createProgram = (body: NewProgram) => send<{ id: string }>('POST', '/programs', body);
 export const deleteProgram = (id: string) => api<unknown>(program(id), { method: 'DELETE' });
-/** Lo entrenado en Hevy desde las rutinas del programa, hasta la última sincronización. */
+/** Un ejercicio en una semana. `kg` y reps son los del set más pesado; `tonnageKg`, peso × reps donde el peso es toda la carga. */
+export interface ProgressWeek {
+  planned: { sets: number; kg: number | null; repsMin: number | null; repsMax: number | null; rir: number | null; pct: number | null; tonnageKg: number } | null;
+  /** `maxKg`: 1RM estimado. */
+  done: { sets: number; kg: number | null; reps: number | null; maxKg: number | null; tonnageKg: number } | null;
+  record: { kg: number | null; reps: number } | null;
+}
+export interface ExerciseProgress {
+  exerciseId: string;
+  title: string;
+  main: boolean;
+  /** Una entrada por semana del programa. */
+  weeks: ProgressWeek[];
+}
+/** Plan y real del programa. Las listas llevan una entrada por semana. */
 export interface Analysis {
-  workouts: number;
-  sets: number;
-  kg: number;
-  weekSets: number[];
-  records: { exerciseId: string; title: string; week: number; kg: number | null; reps: number }[];
-  /** 1RM estimado de los ejercicios principales. `pct` solo cuando subió. */
-  lifts: { exerciseId: string; title: string; kg: number; pct: number | null }[];
+  /** Semana en que se creó el programa: las anteriores no se entrenaron con él. */
+  firstWeek: number;
+  /** Semana de la última lectura de Hevy; menor que 1 si no hubo durante el programa. */
+  syncedWeek: number;
+  plannedWorkouts: number[];
+  weekWorkouts: number[];
+  /** Sets de ejercicios que no están en el plan. */
+  weekExtraSets: number[];
+  exercises: ExerciseProgress[];
 }
 export const getAnalysis = (id: string) => api<Analysis>(`${program(id)}/analysis?utcOffset=${new Date().getTimezoneOffset()}`);
 export const getSession = (id: string, sessionId: string) => api<SessionDetail>(`${program(id)}/sessions/${encodeURIComponent(sessionId)}`);
 export const getExercise = (id: string, routineId: string, position: number) => api<ExercisePlan>(exercise(id, routineId, position));
-export const editExercise = (id: string, routineId: string, position: number, body: { weeks: WeekEdit[] } | { fromWeek: number; stepKg: number } | { fromWeek: number; oneRepMaxKg: number } | { shift: WeekShift }) =>
+/** Cómo quedaría el ejercicio con unos cambios por tipo de semana, sin guardarlos. */
+export const tryKinds = (id: string, routineId: string, position: number, kinds: KindEdit[]) => send<ExercisePlan>('PUT', exercise(id, routineId, position), { kinds, dryRun: true });
+export const editExercise = (id: string, routineId: string, position: number, body: { weeks: WeekEdit[] } | { fromWeek: number; stepKg: number } | { fromWeek: number; oneRepMaxKg: number } | { shift: WeekShift } | { kinds: KindEdit[] }) =>
   send<unknown>('PUT', exercise(id, routineId, position), body);
 /** Lleva una semana a Hevy (0 = las rutinas originales). `overwrite`: rutinas que se reemplazan aunque hayan cambiado allí. */
 export const publishWeek = (id: string, week: number, overwrite: string[] = []) =>

@@ -12,11 +12,13 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   invalid?: boolean;
   /** Celda de una tabla: centrada y sin margen interior. */
   compact?: boolean;
+  /** El usuario lo cambió: se marca como en `ValueCell`. */
+  edited?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Campo de texto. Estados: default, focused (anillo), error (borde y `aria-invalid`), disabled. */
-export function TextField({ label, hideLabel = false, invalid = false, compact = false, editable = true, style, ...rest }: TextFieldProps) {
+export function TextField({ label, hideLabel = false, invalid = false, compact = false, edited = false, editable = true, style, onBlur, ...rest }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const styles = useStyles();
   const { colors } = useTheme();
@@ -30,13 +32,16 @@ export function TextField({ label, hideLabel = false, invalid = false, compact =
       <TextInput
         {...rest}
         editable={editable}
-        accessibilityLabel={label}
+        accessibilityLabel={edited ? `${label}, edited` : label}
         aria-invalid={invalid}
         maxFontSizeMultiplier={maxFontScale.default}
         placeholderTextColor={colors.textMuted}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={[styles.input, compact && styles.compact, focused && styles.focused, invalid && styles.invalid, !editable && styles.disabled]}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        style={[styles.input, compact && styles.compact, edited && styles.edited, focused && styles.focused, invalid && styles.invalid, !editable && styles.disabled]}
       />
     </View>
   );
@@ -58,6 +63,7 @@ const useStyles = createStyles((t) => ({
     borderColor: t.colors.border,
   },
   compact: { minHeight: 44, paddingHorizontal: 0, textAlign: 'center', borderRadius: radius.sm },
+  edited: { color: t.colors.warning, borderColor: t.colors.warning },
   // `outline` a cero: en web el navegador dibuja el suyo encima del borde.
   focused: { borderColor: t.colors.focusRing, outlineStyle: 'solid', outlineWidth: 0 },
   invalid: { borderColor: t.colors.error },

@@ -16,6 +16,12 @@ const RESOURCE = 'workouts';
 
 export const forgetWorkoutCursor = (userId: string) => prisma.syncCursor.deleteMany({ where: { userId, resource: RESOURCE } });
 
+/** Hasta cuándo se conocen los entrenos; `null` si todavía no se leyeron. */
+export async function workoutsSyncedAt(userId: string): Promise<Date | null> {
+  const row = await prisma.syncCursor.findUnique({ where: { userId_resource: { userId, resource: RESOURCE } } });
+  return row && new Date(row.cursor);
+}
+
 /** Rutinas de Hevy que pertenecen a algún programa: lo único cuyos entrenos se guardan. */
 async function programRoutines(userId: string) {
   const rows = await prisma.routineTemplate.findMany({ where: { userId, programId: { not: null } }, select: { hevyRoutineId: true } });

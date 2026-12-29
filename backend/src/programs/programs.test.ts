@@ -175,7 +175,9 @@ test('editar un ejercicio cambia todos sus días y marca la semana enviada como 
   const url = `/programs/${id}/routines/${push.id}/exercises/0`;
   assert.equal((await call('PUT', url, { weeks: [{ week: 2, kg: 85, repsMin: 5, repsMax: 5, rir: 1 }] })).body.updated, 2);
   const { weeks } = (await call('GET', url)).body;
-  assert.deepEqual(weeks[1], { week: 2, mesocycle: 'Accumulation', deload: false, mode: 'weight', raise: true, sets: 2, kg: 85, repsMin: 5, repsMax: 5, setReps: Array(2).fill({ min: 5, max: 5 }), rir: 1 });
+  const { targets, block, kind, climb, ...week } = weeks[1];
+  assert.deepEqual([targets.length, block, kind, climb], [3, 0, null, 'kg']);
+  assert.deepEqual(week, { week: 2, mesocycle: 'Accumulation', deload: false, mode: 'weight', raise: true, sets: 2, kg: 85, repsMin: 5, repsMax: 5, setReps: Array(2).fill({ min: 5, max: 5 }), rir: 1 });
   assert.equal(weeks[2].kg, 82.5);
   const detail = (await call('GET', `/programs/${id}`)).body;
   assert.equal(detail.routines.find((r: any) => r.id === push.id).published.outdated, true);
@@ -318,6 +320,50 @@ test('un programa por tipos de semana se ve entero y se edita antes de guardarlo
   await call('DELETE', `/programs/${created.body.id}`);
 });
 
+test('editar por tipo de semana: se ve antes, se prueba sin guardar y se guarda', async () => {
+  const rir = { rir: 2, pct: 75 };
+  const cycle = { normal: { weeks: 1, sets: 0, reps: 0, ...rir }, load: { weeks: 2, sets: 0, reps: 1, pctStep: 0, ...rir }, deload: { weeks: 1, sets: -1, reps: -2, ...rir } };
+  const block = { weeks: 4, progression: { mode: 'reps', stepKg: 1, deloadLoadPct: 10, cycle } };
+  const body: any = { ...payload(), mesocycles: [{ name: 'M1', ...block }, { name: 'M2', ...block }] };
+  const plain = (await call('POST', '/programs/preview', body)).body.exercises[0];
+  assert.deepEqual([plain.climbs[1], plain.plannedTargets, plain.targets.length], ['reps', null, 8]);
+  const heavier = (sets: any[], kg: number) => sets.map((s) => (s.setType === 'warmup' ? s : { ...s, kg }));
+  const edit = { routineId: plain.routineId, position: 0, week: 2, onward: false, kind: { sets: heavier(plain.targets[1], 100), step: { reps: 2 } } };
+  const edited = (await call('POST', '/programs/preview', { ...body, edits: [edit] })).body.exercises[0];
+  assert.deepEqual(edited.weeks.map((w: any) => w.kg).slice(1, 4), [100, 100, plain.weeks[3].kg]);
+  assert.equal(edited.weeks[2].repsMin, edited.weeks[1].repsMin + 2);
+  assert.deepEqual(edited.plannedTargets, plain.targets);
+  for (const kind of [{ sets: [] }, { sets: [{ ...plain.targets[1].at(-1), setType: 'warmup' }] }, { sets: [{ ...plain.targets[1].at(-1), repsMin: 9, repsMax: 3 }] }, { sets: plain.targets[1], step: { kg: 1, reps: 1 } }])
+    assert.equal((await call('POST', '/programs/preview', { ...body, edits: [{ ...edit, kind }] })).status, 400);
+
+  // Un RIR con decimales vale también al editar después una sola semana.
+  const byWeek = { routineId: plain.routineId, position: 0, week: 2, onward: false, rir: 1.5 };
+  assert.equal((await call('POST', '/programs/preview', { ...body, edits: [edit, byWeek] })).body.exercises[0].weeks[1].rir, 1.5);
+  // En un mesociclo por %, un complementario sube por reps: vale el salto en reps.
+  const percent = { ...block.progression, mode: 'percent' };
+  const byPercent = { ...body, mesocycles: [{ name: 'M1', ...block, progression: percent }], routines: body.routines.map((r: any) => ({ ...r, accessories: [0] })) };
+  const accessory = (await call('POST', '/programs/preview', { ...byPercent, edits: [edit] })).body.exercises[0];
+  assert.deepEqual([accessory.climbs[1], accessory.weeks[2].repsMin - accessory.weeks[1].repsMin], ['reps', 2]);
+
+  const created = await call('POST', '/programs', { ...body, edits: [edit] });
+  const detail = (await call('GET', `/programs/${created.body.id}`)).body;
+  const url = `/programs/${created.body.id}/routines/${detail.routines.find((r: any) => r.title === 'Push').id}/exercises/0`;
+  const saved = (await call('GET', url)).body;
+  assert.deepEqual(saved.weeks.map((w: any) => w.targets), edited.targets);
+  assert.deepEqual([saved.weeks[5].kind, saved.weeks[5].block, saved.weeks[5].climb], ['load', 1, 'reps']);
+
+  const kinds = [{ week: 2, onward: true, kind: { sets: heavier(saved.weeks[1].targets, 110) } }];
+  const tried = await call('PUT', url, { kinds, dryRun: true });
+  assert.deepEqual((await call('GET', url)).body, saved);
+  assert.equal((await call('PUT', url, { kinds })).status, 200);
+  const after = (await call('GET', url)).body;
+  assert.deepEqual(after, tried.body);
+  assert.deepEqual([1, 2, 5].map((i) => after.weeks[i].kg - saved.weeks[i].kg), [10, 10, 10]);
+  // Guardar lo mismo no cambia ninguna semana: lo enviado a Hevy sigue al día.
+  assert.equal((await call('PUT', url, { kinds: [{ week: 2, onward: true, kind: { sets: after.weeks[1].targets } }] })).body.updated, 0);
+  await call('DELETE', `/programs/${created.body.id}`);
+});
+
 test('un programa del tamaño máximo cabe en una petición', async () => {
   const p = payload();
   const big = await call('POST', '/programs', { ...p, mesocycles: Array.from({ length: 8 }, () => ({ name: 'B', weeks: 16, progression })), routines: routineIds.map((routineId) => ({ routineId, days: [1, 2, 3, 4, 5, 6, 7] })) });
@@ -342,6 +388,11 @@ test('analysis: guarda los entrenos de las rutinas del programa, refleja bajas y
   await syncWorkouts(userId);
   const first = await call('GET', url);
   assert.deepEqual([first.status, first.body.workouts, first.body.records.length, first.body.lifts[0].pct], [200, 2, 1, 6]);
+  const bench = first.body.exercises.find((e: any) => e.exerciseId === 'tpl-bench');
+  assert.deepEqual([bench.title, bench.weeks[0].planned.sets, bench.weeks[0].done.sets, bench.weeks[1].record], ['Bench Press', 2, 1, { kg: 85, reps: 6 }]);
+  assert.deepEqual([first.body.plannedWorkouts[0], first.body.weekWorkouts.slice(0, 2)], [1, [1, 1]]);
+  // Recién creado y sincronizado: las dos cosas pasaron en la semana de hoy.
+  assert.deepEqual([first.body.firstWeek, first.body.syncedWeek].map((n) => Number.isInteger(n) && n >= 0), [true, true]);
   events = [{ type: 'deleted', id: 'w2' }];
   await syncWorkouts(userId);
   assert.equal((await call('GET', url)).body.workouts, 1);

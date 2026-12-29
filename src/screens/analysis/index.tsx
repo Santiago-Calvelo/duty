@@ -1,40 +1,46 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { getAnalysis, getProgram, getPrograms, type Analysis, type ProgramDetail } from '@/api/programs';
-import { WeekBars } from '@/components/charts/week-bars';
+import { getAnalysis, getProgram, getPrograms, type Analysis } from '@/api/programs';
+import { count, signedPct, smoothPath } from '@/components/charts/chart-model';
+import { ScopeControl, type ScopeTab } from '@/components/charts/scope-control';
+import { VolumeChart } from '@/components/charts/volume-chart';
 import { SyncButton } from '@/components/hevy/sync-button';
-import { Icon } from '@/components/icons/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { MesocycleStepper } from '@/components/program/mesocycle-stepper';
+import { ListRow } from '@/components/ui/list-row';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Sheet } from '@/components/ui/sheet';
 import { Surface } from '@/components/ui/surface';
 import { UnavailableState } from '@/components/ui/unavailable-state';
-import { formatShortDate } from '@/domain/format';
-import { pickActive, programContext, programToday } from '@/domain/program';
+import { pickActive, toProgram, weekRange } from '@/domain/program';
+import { liftChange, mesocycleRecap, type LiftChange } from '@/domain/progress';
+import type { Program } from '@/domain/types';
 import { weightUnit } from '@/domain/units';
 import { useApiData } from '@/hooks/use-api-data';
-import { createStyles, spacing, useTheme } from '@/theme';
+import { borderWidth, createStyles, minTouchTarget, spacing, useTheme } from '@/theme';
 
 import { Recap } from './recap';
 
 interface Data {
-  program: ProgramDetail;
+  program: Program;
   analysis: Analysis;
 }
 
 async function loadActive(): Promise<Data | null> {
-  const active = pickActive(await getPrograms(), new Date());
+  const today = new Date();
+  const active = pickActive(await getPrograms(), today);
   if (!active) return null;
   const [program, analysis] = await Promise.all([getProgram(active.id), getAnalysis(active.id)]);
-  return { program, analysis };
+  return { program: toProgram(program, today), analysis };
 }
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-/** Lo que se logró en el programa. Solo cuenta avances: nada se compara contra lo planificado. */
+/** Lo planificado y lo hecho, un mesociclo a la vez. */
 export function AnalysisScreen() {
   const router = useRouter();
   const { data, failed, reload } = useApiData(loadActive);
@@ -45,9 +51,7 @@ export function AnalysisScreen() {
         <AppText variant="screenTitle" accessibilityRole="header">
           Analysis
         </AppText>
-        {data ? (
-          <AppText color="textMuted">{`${data.program.name} · ${programContext(data.program, new Date(), formatShortDate)}`}</AppText>
-        ) : null}
+        {data ? <AppText color="textMuted">{data.program.name}</AppText> : null}
       </View>
       {data === undefined && !failed ? (
         <AppText color="textMuted" accessibilityLiveRegion="polite">
@@ -69,102 +73,155 @@ export function AnalysisScreen() {
 function Progress({ program, analysis }: Data) {
   const router = useRouter();
   const styles = useStyles();
-  const { colors } = useTheme();
-  const [recap, setRecap] = useState(false);
-  const { workouts, sets, kg, weekSets, records, lifts } = analysis;
-  const week = programToday(program.startDate, new Date()).week;
-  const finished = week > program.weeks.length;
+  const { exercises } = analysis;
+  const [block, setBlock] = useState(program.weeks[program.currentWeek - 1].mesocycle);
+  const [tab, setTab] = useState<ScopeTab>('all');
+  const [exerciseId, setExerciseId] = useState((exercises.find((e) => e.main) ?? exercises[0])?.exerciseId);
+  const [open, setOpen] = useState<'recap' | 'exercises' | null>(null);
 
-  if (!workouts)
+  if (!analysis.weekWorkouts.some((n) => n > 0))
     return (
-      <>
-        <UnavailableState
-          icon="analytics"
-          title="No workouts yet"
-          message="In Hevy, start your workout from a routine of this program. Blank workouts don’t count. Then tap Sync now."
-          action={<Button label="View program" variant="secondary" onPress={() => router.push({ pathname: '/programs/[programId]', params: { programId: program.id } })} />}
-        />
-      </>
+      <UnavailableState
+        icon="analytics"
+        title="No workouts yet"
+        message="In Hevy, start your workout from a routine of this program. Blank workouts don’t count. Then tap Sync now."
+        action={<Button label="View program" variant="secondary" onPress={() => router.push({ pathname: '/programs/[programId]', params: { programId: program.id } })} />}
+      />
     );
 
-  const thisWeek = records.filter((r) => r.week === week);
-  const headline = thisWeek.length ? `${count(thisWeek.length, 'new record')} this week` : records.length ? `${count(records.length, 'record')} so far` : `${count(workouts, 'workout')} done`;
-  const best = lifts.filter((l) => l.pct).sort((a, b) => b.pct! - a.pct!)[0];
+  const weeks = program.weeks.filter((w) => w.mesocycle === block);
+  const { name } = program.mesocycles[block];
+  const running = weeks.some((w) => w.status === 'in-progress');
+  const state = running ? `now in week ${program.currentWeek}` : weeks[0].status === 'planned' ? 'planned' : 'finished';
+  // El plan puede cambiar mientras la pantalla está abierta.
+  const index = Math.max(0, exercises.findIndex((e) => e.exerciseId === exerciseId));
+  const exercise = exercises[index];
+  const step = (by: number) => () => setExerciseId(exercises[(index + by + exercises.length) % exercises.length].exerciseId);
+  const openExercise = (id: string) => {
+    setExerciseId(id);
+    setTab('exercise');
+    setOpen(null);
+  };
+  const recap = mesocycleRecap(program, analysis, block);
+  const lifts = exercises.filter((e) => e.main).flatMap((e) => liftChange(e, weeks) ?? []);
 
   return (
     <>
-      {finished ? <Button label="See your recap" onPress={() => setRecap(true)} /> : null}
-
-      <Surface style={styles.headline} accessible>
-        <Icon name="trophy" size={28} color={colors.warning} />
-        <View style={styles.flex}>
-          <AppText variant="section">{headline}</AppText>
-          <AppText variant="secondary" color="textMuted">
-            {best ? `${best.title} is up ${best.pct}% since you started.` : 'Every workout counts.'}
-          </AppText>
-        </View>
-      </Surface>
-
-      <Surface style={styles.stats}>
-        {(
-          [
-            [workouts, workouts === 1 ? 'workout' : 'workouts'],
-            [sets, sets === 1 ? 'set' : 'sets'],
-            [Math.round(kg), `${weightUnit()} lifted`],
-          ] as const
-        ).map(([value, label]) => (
-          <View key={label} accessible accessibilityLabel={`${value} ${label}`}>
-            <AppText variant="metricSmall">{value.toLocaleString('en-US')}</AppText>
-            <AppText variant="secondary" color="textMuted">
-              {label}
-            </AppText>
-          </View>
-        ))}
-      </Surface>
+      <MesocycleStepper names={program.mesocycles.map((m) => m.name)} value={block} detail={`${weekRange(weeks[0].index, weeks.length)}, ${state}`} onChange={setBlock} />
 
       <Surface style={styles.block}>
-        <SectionHeader title="Sets per week" />
-        <WeekBars title="Sets done per week" current={Math.min(week, weekSets.length)} weeks={weekSets.map((done, i) => ({ index: i + 1, plannedSets: done, deload: program.weeks[i].deload }))} />
+        <ScopeControl analysis={analysis} value={tab} onChange={setTab} byExercise />
+        {tab === 'exercise' ? (
+          <View style={styles.stepper}>
+            <IconButton icon="chevronLeft" accessibilityLabel="Previous exercise" onPress={step(-1)} />
+            <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.title}. Choose another exercise`} onPress={() => setOpen('exercises')} style={({ pressed }) => [styles.middle, pressed && styles.pressed]}>
+              <AppText variant="bodyStrong" style={[styles.center, styles.link]}>
+                {exercise.title}
+              </AppText>
+            </Pressable>
+            <IconButton icon="chevronRight" accessibilityLabel="Next exercise" onPress={step(1)} />
+          </View>
+        ) : null}
+        <VolumeChart program={program} analysis={analysis} block={block} scope={tab === 'exercise' ? { exerciseId: exercise.exerciseId } : tab} />
       </Surface>
 
-      {lifts.length ? (
-        <Surface style={styles.block}>
-          <SectionHeader title="Main lifts" subtitle="Estimated one-rep max" />
-          {lifts.map((l) => {
-            const record = thisWeek.some((r) => r.exerciseId === l.exerciseId);
-            return (
-              <View key={l.exerciseId} style={styles.lift} accessible>
-                <View style={styles.flex}>
-                  <AppText variant="bodyStrong">{l.title}</AppText>
-                  <AppText variant="data" color={l.pct ? 'success' : 'textMuted'}>
-                    {`${l.kg} ${weightUnit()}${l.pct ? ` · +${l.pct}%` : ''}`}
-                  </AppText>
-                </View>
-                {record ? (
-                  <View style={styles.badge}>
-                    <Icon name="trophy" size={18} color={colors.warning} />
-                    <AppText variant="secondaryStrong" color="warning">
-                      Record
-                    </AppText>
-                  </View>
-                ) : null}
-              </View>
-            );
-          })}
+      {recap ? (
+        <ListRow
+          title={`${name} recap`}
+          lines={[`${recap.workouts.done} of ${count(recap.workouts.planned, 'workout')}, ${count(recap.recordCount, 'record')}`, recap.through < weeks[weeks.length - 1].index ? `Through week ${recap.through}` : null]}
+          end="chevronRight"
+          onPress={() => setOpen('recap')}
+        />
+      ) : weeks[0].status !== 'planned' ? (
+        <ListRow title={`${name} recap`} lines={['Ready after the first finished and synced week.']} />
+      ) : null}
+
+      {tab !== 'exercise' && lifts.length ? (
+        <Surface>
+          <SectionHeader title="Main lifts" subtitle="Estimated one-rep max, deload aside" />
+          <View style={styles.lifts}>
+            {lifts.map((l) => (
+              <LiftRow key={l.exerciseId} lift={l} onPress={() => openExercise(l.exerciseId)} />
+            ))}
+          </View>
         </Surface>
       ) : null}
 
-      {finished ? null : <Button label="Recap so far" variant="secondary" onPress={() => setRecap(true)} />}
-      {recap ? <Recap analysis={analysis} subtitle={program.name} onClose={() => setRecap(false)} /> : null}
+      {open === 'recap' && recap ? <Recap program={program} block={block} recap={recap} onClose={() => setOpen(null)} /> : null}
+      {open === 'exercises' ? (
+        <Sheet onClose={() => setOpen(null)}>
+          {[true, false].map((main) => {
+            const group = exercises.filter((e) => e.main === main);
+            return group.length ? (
+              <View key={String(main)} accessibilityRole="radiogroup" accessibilityLabel={main ? 'Main lifts' : 'Accessories'}>
+                <View style={styles.group}>
+                  <SectionHeader title={main ? 'Main lifts' : 'Accessories'} />
+                </View>
+                {group.map((e) => {
+                  const selected = e.exerciseId === exercise.exerciseId;
+                  return <ListRow key={e.exerciseId} appearance="plain" role="radio" title={e.title} selected={selected} end={selected ? 'check' : undefined} onPress={() => openExercise(e.exerciseId)} />;
+                })}
+              </View>
+            ) : null;
+          })}
+        </Sheet>
+      ) : null}
     </>
+  );
+}
+
+function LiftRow({ lift, onPress }: { lift: LiftChange; onPress: () => void }) {
+  const styles = useStyles();
+  const compared = lift.points.length > 1;
+  const kg = compared ? `${lift.from} to ${lift.to}\u00A0${weightUnit()}` : `${lift.to} ${weightUnit()}`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[lift.title, kg, compared ? signedPct(lift.pct) : null].filter(Boolean).join('. ')}
+      accessibilityHint="Shows this exercise in the chart"
+      onPress={onPress}
+      style={({ pressed }) => [styles.lift, pressed && styles.pressed]}
+    >
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{lift.title}</AppText>
+        <AppText variant="data" color="textMuted">
+          {kg}
+        </AppText>
+      </View>
+      {compared ? <Sparkline points={lift.points} /> : null}
+      {compared ? (
+        <AppText variant="data" color={lift.pct > 0 ? 'success' : 'textMuted'} style={styles.pct}>
+          {signedPct(lift.pct)}
+        </AppText>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function Sparkline({ points }: { points: LiftChange['points'] }) {
+  const { colors } = useTheme();
+  const values = points.map((p) => p.kg);
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const at = values.map((v, i) => ({ x: 4 + (i * 56) / (values.length - 1), y: 24 - (high > low ? (v - low) / (high - low) : 0.5) * 18 }));
+  const end = at[at.length - 1];
+  return (
+    <Svg width={66} height={30} aria-hidden>
+      <Path d={smoothPath(at)} fill="none" stroke={colors.textPrimary} strokeWidth={2} />
+      <Circle cx={end.x} cy={end.y} r={3.5} fill={colors.textPrimary} />
+    </Svg>
   );
 }
 
 const useStyles = createStyles((t) => ({
   flex: { flex: 1 },
-  headline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
   block: { gap: spacing.sm },
-  lift: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderColor: t.colors.border },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  middle: { flex: 1, minHeight: minTouchTarget, justifyContent: 'center' },
+  center: { textAlign: 'center' },
+  link: { textDecorationLine: 'underline' },
+  group: { paddingVertical: spacing.xs },
+  lifts: { paddingTop: spacing.sm },
+  lift: { minHeight: minTouchTarget + spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderTopWidth: borderWidth.hairline, borderColor: t.colors.border },
+  pct: { minWidth: 44, textAlign: 'right' },
+  pressed: { opacity: 0.8 },
 }));

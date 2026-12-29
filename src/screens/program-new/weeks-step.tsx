@@ -2,17 +2,20 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import type { ProgramPreview, WeekSummary } from '@/api/programs';
+import { Icon } from '@/components/icons/icon';
+import { KindEditor } from '@/components/program/kind-editor';
+import { MesocycleStepper } from '@/components/program/mesocycle-stepper';
 import { AppText } from '@/components/ui/app-text';
-import { ListRow } from '@/components/ui/list-row';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Surface } from '@/components/ui/surface';
 import { ValueCell } from '@/components/ui/value-cell';
 import { weekday } from '@/domain/format';
-import { editedFields, KIND_LABEL, type EditedField } from '@/domain/planner';
-import { formatSetReps } from '@/domain/program';
+import { editedFields, KIND_LABEL, KINDS, type DraftEdit, type EditedField } from '@/domain/planner';
+import { formatSetReps, prescription, weekRange } from '@/domain/program';
 import { weightUnit } from '@/domain/units';
-import { borderWidth, createStyles, radius, spacing } from '@/theme';
+import { sameTargets, type KindWeek } from '@/domain/week-kinds';
+import { borderWidth, createStyles, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 import type { WeekPlan } from './days-panel';
 
@@ -28,6 +31,8 @@ export interface WeeksStepProps {
   week: WeekPlan;
   /** `index`: la semana, desde 0. */
   onEdit: (exercise: PreviewExercise, index: number) => void;
+  edits: DraftEdit[];
+  onEdits: (edits: DraftEdit[]) => void;
 }
 
 /** Los valores de una semana que se pueden tocar; `null` si el ejercicio no los usa. */
@@ -35,12 +40,12 @@ const valuesOf = (w: WeekSummary): Record<EditedField, string | null> => ({ sets
 const SPOKEN: Record<EditedField, string> = { sets: 'sets', kg: 'weight', reps: 'reps', rir: 'RIR' };
 
 /** Paso 3: el programa entero, semana a semana, antes de crearlo. */
-export function WeeksStep({ preview, week, onEdit }: WeeksStepProps) {
+export function WeeksStep(props: WeeksStepProps) {
   const [view, setView] = useState<'week' | 'exercise'>('week');
   return (
     <>
       <SegmentedControl options={VIEWS} value={view} onChange={setView} accessibilityLabel="How to see the weeks" />
-      {view === 'week' ? <ByWeek preview={preview} week={week} onEdit={onEdit} /> : <ByExercise preview={preview} week={week} onEdit={onEdit} />}
+      {view === 'week' ? <ByWeek {...props} /> : <ByExercise {...props} />}
     </>
   );
 }
@@ -84,6 +89,7 @@ function ByWeek({ preview, week, onEdit }: WeeksStepProps) {
             .map((e) => {
               const values = valuesOf(e.weeks[at]);
               const edited = editedFields(e.weeks[at], e.planned?.[at]);
+              const touched = e.plannedTargets != null && !sameTargets(e.targets[at], e.plannedTargets[at]);
               const text = { ...values, sets: `${values.sets} ${values.sets === '1' ? 'set' : 'sets'}`, rir: values.rir && `RIR ${values.rir}` };
               return (
                 <View key={e.position} style={styles.exercise}>
@@ -91,7 +97,7 @@ function ByWeek({ preview, week, onEdit }: WeeksStepProps) {
                     <AppText variant="bodyStrong" style={styles.flex}>
                       {e.title}
                     </AppText>
-                    {edited.length ? (
+                    {touched ? (
                       <AppText variant="secondaryStrong" color="warning">
                         Edited
                       </AppText>
@@ -112,79 +118,83 @@ function ByWeek({ preview, week, onEdit }: WeeksStepProps) {
 // Con estos anchos, `82.5 kg` entra en una línea a 320 px.
 const CELL: Record<EditedField, { flex: number }> = { sets: { flex: 0.95 }, kg: { flex: 1.25 }, reps: { flex: 1.05 }, rir: { flex: 0.9 } };
 
-const COLUMNS = [
-  { field: 'sets', label: 'Sets' },
-  { field: 'kg', get label() { return weightUnit() === 'lbs' ? 'Lbs' : 'Kg'; } },
-  { field: 'reps', label: 'Reps' },
-  { field: 'rir', label: 'RIR' },
-] as const;
-
-function ByExercise({ preview, week, onEdit }: WeeksStepProps) {
+/** La rutina con sus ejercicios, como en Hevy, y los sets de cada tipo de semana. Un ejercicio abierto a la vez. */
+function ByExercise({ preview, week, edits, onEdits }: WeeksStepProps) {
   const styles = useStyles();
-  const [selected, setSelected] = useState(0);
-  const [open, setOpen] = useState(false);
-  const exercise = preview.exercises[selected] ?? preview.exercises[0];
-  const place = (e: PreviewExercise) => `${week.picked.find((r) => r.id === e.routineId)?.title ?? ''}, ${(week.days[e.routineId] ?? []).map(weekday).join(', ')}`;
-  const weeks = exercise.weeks.map(valuesOf);
-  const columns = COLUMNS.filter((c) => weeks.some((w) => w[c.field] != null));
+  const { colors } = useTheme();
+  const [chosen, setBlock] = useState(0);
+  const [open, setOpen] = useState<string | null>(() => preview.exercises[0] && `${preview.exercises[0].routineId}/0`);
+  const count = preview.weeks[preview.weeks.length - 1].mesocycle + 1;
+  const block = Math.min(chosen, count - 1);
+  const own = preview.weeks.filter((w) => w.mesocycle === block);
   return (
     <>
-      <View style={styles.list}>
-        <ListRow icon="dumbbell" title={exercise.title} lines={[place(exercise)]} end={open ? 'chevronDown' : 'chevronRight'} expanded={open} accessibilityHint="Shows the other exercises" onPress={() => setOpen(!open)} />
-        {open
-          ? preview.exercises.map((e, i) => (
-              <ListRow
-                key={i}
-                role="radio"
-                selected={e === exercise}
-                end={e === exercise ? 'check' : undefined}
-                title={e.title}
-                lines={[place(e)]}
-                onPress={() => {
-                  setSelected(i);
-                  setOpen(false);
-                }}
-              />
-            ))
-          : null}
-      </View>
-      <Surface padded={false} style={styles.table}>
-        <View style={styles.cells}>
-          <AppText variant="secondary" color="textMuted" style={styles.first}>
-            Week
-          </AppText>
-          {columns.map((c) => (
-            <AppText key={c.field} variant="secondary" color="textMuted" style={[styles.head, WIDTH[c.field]]}>
-              {c.label}
-            </AppText>
-          ))}
-        </View>
-        {preview.weeks.map((w, i) => {
-          const edited = editedFields(exercise.weeks[i], exercise.planned?.[i]);
-          return (
-            <View key={w.week} style={styles.cells}>
-              <View style={styles.first}>
-                <AppText variant="bodyStrong">{w.week}</AppText>
-                <AppText variant="secondary" color="textMuted" maxFontSizeMultiplier={1.1} style={styles.kind}>
-                  {KIND_LABEL[w.kind]}
-                </AppText>
-              </View>
-              {columns.map((c) => (
-                <ValueCell key={c.field} value={weeks[i][c.field]?.replace(` ${weightUnit()}`, '') ?? '–'} accessibilityLabel={`Week ${w.week}, ${SPOKEN[c.field]}`} edited={edited.includes(c.field)} onPress={() => onEdit(exercise, i)} style={WIDTH[c.field]} />
-              ))}
-            </View>
-          );
-        })}
-      </Surface>
+      <MesocycleStepper names={Array.from({ length: count }, (_, i) => `Mesocycle ${i + 1}`)} value={block} detail={weekRange(own[0].week, own.length)} onChange={setBlock} />
+      {week.picked.map((r) => (
+        <Surface key={r.id}>
+          <SectionHeader
+            title={r.title}
+            trailing={
+              <AppText variant="secondary" color="textMuted">
+                {(week.days[r.id] ?? []).map(weekday).join(', ')}
+              </AppText>
+            }
+          />
+          {preview.exercises
+            .filter((e) => e.routineId === r.id)
+            .map((e) => {
+              const key = `${r.id}/${e.position}`;
+              const expanded = open === key;
+              const weeksOf = (targets: PreviewExercise['targets']): KindWeek[] => preview.weeks.map((w, i) => ({ week: w.week, block: w.mesocycle, kind: w.kind, targets: targets[i], climb: e.climbs[i] }));
+              const lines = KINDS.flatMap((kind) => {
+                const at = own.filter((w) => w.kind === kind).map((w) => w.week - 1);
+                return at.length ? [{ kind, text: prescription(e.weeks[at[0]]), edited: at.some((i) => e.plannedTargets != null && !sameTargets(e.targets[i], e.plannedTargets[i])) }] : [];
+              });
+              return (
+                <View key={key} style={styles.exercise}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={[e.title, ...(expanded ? [] : lines.map((l) => `${KIND_LABEL[l.kind]}: ${l.text}${l.edited ? ', edited' : ''}`))].join('. ')}
+                    accessibilityState={{ expanded }}
+                    aria-expanded={expanded}
+                    onPress={() => setOpen(expanded ? null : key)}
+                    style={({ pressed }) => [styles.head, pressed && styles.pressed]}
+                  >
+                    <View style={styles.flex}>
+                      <AppText variant="bodyStrong" color={expanded ? 'primary' : 'textPrimary'}>
+                        {e.title}
+                      </AppText>
+                      {expanded
+                        ? null
+                        : lines.map((l) => (
+                            <View key={l.kind} style={styles.line}>
+                              <AppText variant="secondary" color="textMuted" style={styles.label}>
+                                {KIND_LABEL[l.kind]}
+                              </AppText>
+                              <AppText variant="secondary" color={l.edited ? 'warning' : 'textPrimary'} style={styles.flex}>
+                                {l.text}
+                              </AppText>
+                            </View>
+                          ))}
+                    </View>
+                    <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={20} color={colors.textPrimary} />
+                  </Pressable>
+                  {expanded ? (
+                    <View style={styles.editor}>
+                      <KindEditor exercise={e} weeks={weeksOf(e.targets)} planned={weeksOf(e.plannedTargets ?? e.targets)} block={block} from={1} edits={edits} onEdits={onEdits} />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+        </Surface>
+      ))}
     </>
   );
 }
 
-const WIDTH: Record<EditedField, { flex: number }> = { sets: { flex: 0.7 }, kg: { flex: 1.35 }, reps: { flex: 1.2 }, rir: { flex: 0.7 } };
-
 const useStyles = createStyles((t) => ({
   flex: { flex: 1 },
-  list: { gap: spacing.xs },
   // Llega a los bordes de la pantalla: se ve que sigue.
   strip: { marginHorizontal: -spacing.md, flexGrow: 0 },
   stripContent: { gap: 6, paddingHorizontal: spacing.md },
@@ -196,7 +206,7 @@ const useStyles = createStyles((t) => ({
   exercise: { gap: spacing.xs, paddingVertical: spacing.sm, borderTopWidth: borderWidth.hairline, borderColor: t.colors.border, marginTop: spacing.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cells: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  table: { padding: spacing.sm, gap: 6 },
-  first: { width: 50 },
-  head: { textAlign: 'center' },
+  head: { minHeight: minTouchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  label: { width: 56 },
+  editor: { gap: spacing.sm },
 }));

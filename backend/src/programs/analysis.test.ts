@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { analyze, type AnalysisContext } from './analysis';
+import { analyze, type AnalysisContext, type PlannedEntry } from './analysis';
 
+const entry = (week: number, exerciseId: string, count: number, kg: number, reps: number, rir = 2): PlannedEntry => ({
+  week,
+  exerciseId,
+  title: exerciseId,
+  oneRepMax: 100,
+  sets: [{ setType: 'warmup', loadValue: 40, rir: null }, ...Array.from({ length: count }, () => ({ setType: 'normal', loadValue: kg, rir }))].map((s) => ({ repsMin: reps, repsMax: reps, durationSeconds: null, distanceMeters: null, customMetric: null, ...s })),
+});
 const ctx: AnalysisContext = {
+  planned: [],
   startDate: '2026-12-21',
   weeks: [false, false, false, true],
   utcOffset: 180,
@@ -58,4 +66,33 @@ test('1RM: el porcentaje solo si subió, sin mirar la descarga', () => {
     ctx,
   );
   assert.deepEqual(a.lifts.map((l) => [l.exerciseId, l.kg, l.pct]), [['bench', 108, 13], ['squat', 144, null]]);
+});
+
+test('las reps planificadas son las del set más pesado, como las hechas', () => {
+  const planned = [{ ...entry(1, 'bench', 1, 80, 10), sets: [...entry(1, 'bench', 1, 80, 10).sets, ...entry(1, 'bench', 1, 100, 5).sets] }];
+  const [bench] = analyze([workout('2026-12-22T12:00:00Z', [['bench', [[100, 5], [80, 10]]]])], { ...ctx, planned }).exercises;
+  const { planned: plan, done } = bench.weeks[0];
+  assert.deepEqual([plan!.sets, plan!.kg, plan!.repsMin, plan!.repsMax, done!.kg, done!.reps], [2, 100, 5, 5, 100, 5]);
+});
+
+test('plan y real por ejercicio: suma los días, sin calentamientos ni ejercicios de afuera', () => {
+  const a = analyze(
+    [
+      workout('2026-12-22T12:00:00Z', [['bench', [[80, 6], [80, 5]]], ['curl', [[20, 10]]]]),
+      workout('2026-12-24T12:00:00Z', [['bench', [[82, 6]]]]),
+      workout('2026-12-29T12:00:00Z', [['bench', [[80, 8]]], ['dips', [[30, 8]]]]),
+    ],
+    { ...ctx, planned: [entry(1, 'bench', 3, 80, 6), entry(1, 'bench', 2, 70, 8, 3), entry(2, 'bench', 3, 85, 6), entry(2, 'dips', 2, 30, 8)] },
+  );
+  assert.deepEqual(a.exercises.map((e) => [e.exerciseId, e.main]), [['bench', true], ['dips', false]]);
+  const [bench, dips] = a.exercises;
+  assert.deepEqual(bench.weeks[0], {
+    planned: { sets: 5, kg: 80, repsMin: 6, repsMax: 6, rir: 2.4, pct: 75, tonnageKg: 2560 },
+    done: { sets: 3, kg: 82, reps: 6, maxKg: 98.4, tonnageKg: 1372 },
+    record: { kg: 82, reps: 6 },
+  });
+  assert.equal(bench.weeks[1].record, null); // menos peso, aunque su 1RM estimado sea mayor
+  assert.deepEqual(bench.weeks[2], { planned: null, done: null, record: null });
+  assert.deepEqual(dips.weeks[1].done, { sets: 1, kg: null, reps: null, maxKg: null, tonnageKg: 0 }); // asistido: solo cuentan los sets
+  assert.deepEqual([a.weekWorkouts, a.weekExtraSets], [[2, 1, 0, 0], [1, 0, 0, 0]]);
 });

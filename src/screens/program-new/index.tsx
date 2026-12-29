@@ -13,8 +13,9 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Sheet } from '@/components/ui/sheet';
 import { formatShortDate } from '@/domain/format';
-import { editedFields, planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, plate, toPlanEdits, isOnlyThatWeek, spreadEdits, weekPlaces, weekWarning, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
+import { planProgram, resetEdits, resizeProgram, splitEdits, toMesocycles, plate, toPlanEdits, isOnlyThatWeek, spreadEdits, weekPlaces, weekWarning, type DraftEdit, type Goal, type ProgramDraft } from '@/domain/planner';
 import { mondayOf, weekRange } from '@/domain/program';
+import { sameTargets } from '@/domain/week-kinds';
 import { useHevyData } from '@/screens/hevy/use-hevy-data';
 import { spacing, useTheme } from '@/theme';
 
@@ -105,7 +106,7 @@ export function NewProgramScreen() {
         }
       : null;
   const { preview, stale, error: previewError } = usePreview(step ? body : null);
-  const hasEdits = edits.length > 0 && preview?.exercises.some((e) => e.weeks.some((w, i) => editedFields(w, e.planned?.[i]).length));
+  const hasEdits = edits.length > 0 && preview?.exercises.some((e) => e.plannedTargets?.some((planned, i) => !sameTargets(planned, e.targets[i])));
 
   const save = async () => {
     if (!body) return;
@@ -210,7 +211,7 @@ export function NewProgramScreen() {
         {!panel && step === 2 ? (
           // Si el plan calculado es de otra cantidad de semanas, tocar una cambiaría otra.
           preview && preview.weeks.length === weekPlaces(draft).length ? (
-            <WeeksStep preview={preview} week={week} onEdit={(exercise, index) => setEditing({ exercise, index })} />
+            <WeeksStep preview={preview} week={week} onEdit={(exercise, index) => setEditing({ exercise, index })} edits={edits} onEdits={setEdits} />
           ) : previewError ? null : (
             <AppText color="textMuted" accessibilityLiveRegion="polite">
               Calculating every week…
@@ -225,7 +226,7 @@ export function NewProgramScreen() {
           now={editing.exercise.weeks[editing.index]}
           warn={(next) => weekWarning(editing.exercise.weeks, weekPlaces(draft), editing.index, next, (editing.exercise.planned ?? editing.exercise.weeks)[editing.index], editing.exercise.type)}
           planned={(editing.exercise.planned ?? editing.exercise.weeks)[editing.index]}
-          edited={editedFields(editing.exercise.weeks[editing.index], editing.exercise.planned?.[editing.index]).length > 0}
+          edited={editing.exercise.plannedTargets != null && !sameTargets(editing.exercise.targets[editing.index], editing.exercise.plannedTargets[editing.index])}
           stepKg={plate(blocks[place.block].progression.stepKg)}
           canSpread={edits.some((e) => isOnlyThatWeek(e, { routineId: editing.exercise.routineId, position: editing.exercise.position, place }))}
           onSave={(values) => {
