@@ -94,7 +94,7 @@ export function climbStep(weeks: KindWeek[], unit: ClimbUnit, oneRepMax: number 
   const steps = all.slice(1).map((v, i) => Math.round((v - all[i]) * 100) / 100);
   // Con el mismo peso, el plan puede estar subiendo reps hasta que el salto sea realista.
   if (unit === 'kg' && steps[0] === 0 && new Set(weeks.map((w) => lowReps(w.targets))).size > 1) return null;
-  return steps.every((s) => s === steps[0]) ? steps[0] * (assisted ? -1 : 1) : null;
+  return steps.every((s) => s === steps[0]) ? steps[0] * (assisted && unit === 'kg' ? -1 : 1) : null;
 }
 
 // ---------- Cambios ----------

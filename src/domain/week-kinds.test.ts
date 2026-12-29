@@ -41,6 +41,7 @@ test('lo que sube cada semana de carga', () => {
   // Por peso, mientras el salto no es realista suben las reps: no es lo mismo todas las semanas.
   const byReps = (...kg: number[]) => kg.map((n, i) => week(i + 2, 'load', set({ kg: n, repsMin: 9 + i, repsMax: 9 + i })));
   assert.deepEqual([climbStep(byReps(12, 12, 12), 'kg', null, false), climbStep(byReps(12, 13, 14), 'kg', null, false), climbStep(loads(12, 12), 'kg', null, false)], [null, 1, 0]);
+  assert.equal(climbStep(byReps(20, 20, 20), 'reps', null, true), 1); // en asistidos solo se invierte el peso
 });
 
 test('los cambios seguidos del mismo tipo se juntan sin perder el salto', () => {

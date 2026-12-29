@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessoryByDefault, applyEdit, applyKind, applyPlanEdits, averagePct, bodyFromPlan, climbUnit, estimateOneRepMax, generate, generateByType, plateKg, repercent, restep, retarget, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
+import { accessoryByDefault, applyEdit, applyKind, applyPlanEdits, averagePct, bodyFromPlan, climbUnit, estimateOneRepMax, generate, generateByType, plateKg, repercent, restep, retarget, rulesByTag, rulesFor, setsByMuscle, shiftWeeks, summarize, tonnage, weekRules, type PlanSet, type Progression } from './plan';
 
 const rules: Progression = { mode: 'weight', stepKg: 2.5, stepReps: 1, stepWeeks: 3, pctStart: 70, pctEnd: 80, rirStart: 3, rirEnd: 1, mainOnly: false, setsStartPct: 100, setsEndPct: 100, deload: true, deloadLoadPct: 10, deloadSetsPct: 50 };
 const set = (p: Partial<PlanSet> = {}): PlanSet => ({ setType: 'normal', repsMin: 6, repsMax: 8, loadValue: 60, rir: null, durationSeconds: null, distanceMeters: null, customMetric: null, ...p });
@@ -266,6 +266,24 @@ test('editar un tipo de semana por % de 1RM: el salto es de % y las reps bajan s
   assert.equal(climbUnit(kindWeeks([{ mode: 'weight' }])[1], plan[1], 100), 'kg');
   assert.equal(climbUnit(kindWeeks([{ mode: 'weight' }])[1], [set({ loadValue: null })], null), 'reps');
   assert.equal(climbUnit(w[1], [set({ loadValue: null, repsMin: null, repsMax: null, durationSeconds: 60 })], null), null);
+});
+
+test('la unidad que sube es la del plan: reps sin 1RM y en los complementarios que solo suman reps', () => {
+  const [byPct] = [kindWeeks([{ mode: 'percent' }])];
+  assert.equal(climbUnit(byPct[1], [set({ loadValue: 20 })], null), 'reps');
+  const onlyReps = kindWeeks([{ mode: 'weight', cycle: { ...cycle.cycle!, accessories: 'reps' } }]);
+  const tagged = rulesByTag(onlyReps, true);
+  const light = [set({ loadValue: 10, repsMin: 12, repsMax: 12 })];
+  const plan = generateByType(light, onlyReps, 'weight_reps', null, true);
+  assert.deepEqual([tops(plan).slice(0, 4), reps(plan).slice(0, 4).map((r) => r[0])], [[10, 10, 10, 10], [12, 13, 14, 15]]);
+  assert.equal(climbUnit(tagged[1], plan[1], null), 'reps');
+  assert.deepEqual(reps(applyKind(plan, tagged, { week: 2, onward: false, kind: { sets: plan[1].map(target), step: { reps: 2 } } })).slice(1, 4).map((r) => r[0]), [13, 15, 17]);
+});
+
+test('editar un tipo de semana: el RIR no pasa de 10', () => {
+  const w = kindWeeks([{}]);
+  const plan = generateByType(four, w, 'weight_reps', null, false).map((sets, i) => (i === 2 ? sets.map((s) => ({ ...s, rir: 3 })) : sets));
+  assert.equal(applyKind(plan, w, { week: 2, onward: false, kind: { sets: plan[1].map(target).map((s) => ({ ...s, rir: 10 })) } })[2][0].rir, 10);
 });
 
 test('editar un tipo de semana: un rango que se angosta no queda al revés', () => {

@@ -307,7 +307,8 @@ export function rulesByTag(weeks: WeekRule[], accessory: boolean): WeekRule[] {
   return weeks.map((w) => {
     const { normal, accessories } = w.rules.cycle!;
     const same = w.kind === 'load' && accessories !== 'reps';
-    return { ...w, pct: null, rir: same ? normal.rir : w.rir, setsPct: w.deload ? w.setsPct : (normal.setsPct ?? 100), rules: { ...w.rules, mode: w.rules.mode === 'percent' ? 'reps' : w.rules.mode } };
+    const byReps = w.rules.mode === 'percent' || (w.kind === 'load' && accessories === 'reps');
+    return { ...w, pct: null, rir: same ? normal.rir : w.rir, setsPct: w.deload ? w.setsPct : (normal.setsPct ?? 100), rules: { ...w.rules, mode: byReps ? 'reps' : w.rules.mode } };
   });
 }
 
@@ -530,7 +531,7 @@ export type ClimbUnit = 'kg' | 'reps' | 'pct';
 export function climbUnit(week: WeekRule, sets: PlanSet[], oneRepMax: number | null): ClimbUnit | null {
   const loaded = topLoad(sets) != null;
   if (loaded && week.pct != null && oneRepMax != null) return 'pct';
-  if (loaded && week.rules.mode !== 'reps') return 'kg';
+  if (loaded && week.rules.mode === 'weight') return 'kg';
   return sets.some((s) => isWork(s) && (s.repsMin || s.repsMax)) ? 'reps' : loaded ? 'kg' : null;
 }
 
@@ -556,8 +557,8 @@ function moveLike(own: PlanSet[], from: PlanSet[], to: PlanSet[]): PlanSet[] {
     const [o, f] = [mine[group][i] ?? mine[group].at(-1), was[group][i] ?? was[group].at(-1)];
     if (!o || !f) return t;
     const by = (key: 'loadValue' | 'repsMin' | 'repsMax' | 'rir' | 'durationSeconds' | 'distanceMeters', min = 0) => move(o[key], f[key], t[key], min);
-    const [repsMin, repsMax] = [by('repsMin', 1), by('repsMax', 1)];
-    return { ...t, loadValue: by('loadValue'), repsMin, repsMax: repsMin == null || repsMax == null ? repsMax : Math.max(repsMin, repsMax), rir: by('rir'), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters') };
+    const [repsMin, repsMax, rir] = [by('repsMin', 1), by('repsMax', 1), by('rir')];
+    return { ...t, loadValue: by('loadValue'), repsMin, repsMax: repsMin == null || repsMax == null ? repsMax : Math.max(repsMin, repsMax), rir: rir && Math.min(10, rir), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters') };
   });
   return resize(out, Math.min(20, Math.max(1, out.filter(isWork).length + mine.work.length - was.work.length)));
 }

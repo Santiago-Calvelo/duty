@@ -638,7 +638,9 @@ export async function programRoutes(app: FastifyInstance) {
                 : oneRepMaxKg != null
                   ? repercent(before, own, fromWeek!, oneRepMaxKg)
                   : restep(before, own, fromWeek!, stepKg!, template.type);
-          return after.flatMap((sets, i) => (sets === before[i] ? [] : byWeek[i].map((row) => ({ row, sets }))));
+          // Por contenido: una semana que queda igual no se reescribe ni se marca como desactualizada en Hevy.
+          const text = (sets: PlanSet[]) => JSON.stringify(sets.map(setTarget));
+          return after.flatMap((sets, i) => (text(sets) === text(before[i]) ? [] : byWeek[i].map((row) => ({ row, sets }))));
         });
         if (oneRepMaxKg != null) await tx.exerciseTemplate.update({ where: { id: template.id }, data: { oneRepMaxKg } });
         await tx.plannedSet.deleteMany({ where: { exerciseId: { in: changed.map((c) => c.row.id) } } });

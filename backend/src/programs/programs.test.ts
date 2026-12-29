@@ -359,6 +359,8 @@ test('editar por tipo de semana: se ve antes, se prueba sin guardar y se guarda'
   const after = (await call('GET', url)).body;
   assert.deepEqual(after, tried.body);
   assert.deepEqual([1, 2, 5].map((i) => after.weeks[i].kg - saved.weeks[i].kg), [10, 10, 10]);
+  // Guardar lo mismo no cambia ninguna semana: lo enviado a Hevy sigue al día.
+  assert.equal((await call('PUT', url, { kinds: [{ week: 2, onward: true, kind: { sets: after.weeks[1].targets } }] })).body.updated, 0);
   await call('DELETE', `/programs/${created.body.id}`);
 });
 
