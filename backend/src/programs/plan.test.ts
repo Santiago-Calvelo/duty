@@ -280,6 +280,27 @@ test('la unidad que sube es la del plan: reps sin 1RM y en los complementarios q
   assert.deepEqual(reps(applyKind(plan, tagged, { week: 2, onward: false, kind: { sets: plan[1].map(target), step: { reps: 2 } } })).slice(1, 4).map((r) => r[0]), [13, 15, 17]);
 });
 
+test('editar un tipo de semana no borra lo que otra semana tiene de más o de menos', () => {
+  const w = kindWeeks([{}, {}]);
+  const warmup = set({ setType: 'warmup', loadValue: 40 });
+  // Un peso escrito solo en la semana 3, en un ejercicio sin peso.
+  const free = generateByType([set({ loadValue: null })], w, 'bodyweight_reps', null, false).map((sets, i) => (i === 2 ? sets.map((s) => ({ ...s, loadValue: 10 })) : sets));
+  const same = applyKind(free, w, { week: 2, onward: false, kind: { sets: free[1].map(target) } });
+  assert.deepEqual(same, free);
+  const more = applyKind(free, w, { week: 2, onward: false, kind: { sets: free[1].map(target).map((s) => ({ ...s, repsMin: s.repsMin! + 1 })) } });
+  assert.deepEqual([more[2][0].loadValue, more[2][0].repsMin], [10, free[2][0].repsMin! + 1]);
+  // La normal del mesociclo 2 (semana 6) tiene otro calentamiento y un set más liviano.
+  const kgs = (own: PlanSet[], edit: (sets: ReturnType<typeof target>[]) => ReturnType<typeof target>[]) => {
+    const plan = Array.from({ length: 10 }, (_, i) => (i === 5 ? own : [warmup, set({ loadValue: 80 }), set({ loadValue: 80 })]));
+    return applyKind(plan, w, { week: 1, onward: true, kind: { sets: edit(plan[0].map(target)) } })[5].map((s) => [s.setType, s.loadValue]);
+  };
+  const up = (sets: ReturnType<typeof target>[]) => sets.map((s) => (s.setType === 'warmup' ? s : { ...s, kg: s.kg! + 2 }));
+  const extra = [warmup, { ...warmup, loadValue: 60 }, set({ loadValue: 81 }), set({ loadValue: 81 }), set({ setType: 'dropset', loadValue: 60 })];
+  assert.deepEqual(kgs(extra, up), [['warmup', 40], ['warmup', 60], ['normal', 83], ['normal', 83], ['dropset', 62]]);
+  assert.deepEqual(kgs(extra, (sets) => [...sets, { ...sets[2], kg: 70 }]), [['warmup', 40], ['warmup', 60], ['normal', 81], ['normal', 81], ['normal', 71], ['dropset', 60]]);
+  assert.deepEqual(kgs([set({ loadValue: 81 })], up), [['normal', 83]]);
+});
+
 test('editar un tipo de semana: el RIR no pasa de 10', () => {
   const w = kindWeeks([{}]);
   const plan = generateByType(four, w, 'weight_reps', null, false).map((sets, i) => (i === 2 ? sets.map((s) => ({ ...s, rir: 3 })) : sets));

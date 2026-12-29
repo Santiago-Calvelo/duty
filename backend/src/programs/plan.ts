@@ -544,23 +544,30 @@ export interface KindEdit {
   kind: { sets: SetTarget[]; step?: Partial<Record<ClimbUnit, number>> };
 }
 
-/** Aplica a `own` lo que cambió de `from` a `to`, set por set. Si `own` es igual a `from`, queda `to`. */
+/** Aplica a `own` lo que cambió de `from` a `to`, set por set. Si `own` es igual a `from`, queda `to`. Lo que `own` tiene distinto se conserva. */
 function moveLike(own: PlanSet[], from: PlanSet[], to: PlanSet[]): PlanSet[] {
   if (own === from) return to;
-  const split = (sets: PlanSet[]) => ({ work: sets.filter(isWork), warmup: sets.filter((s) => !isWork(s)) });
-  const [mine, was] = [split(own), split(from)];
-  const seen = { work: 0, warmup: 0 };
-  const move = (o: number | null, f: number | null, t: number | null, min: number) => (o == null || f == null || t == null ? t : Math.max(min, round(o + t - f)));
-  const out = to.map((t) => {
-    const group = isWork(t) ? 'work' : 'warmup';
-    const i = seen[group]++;
-    const [o, f] = [mine[group][i] ?? mine[group].at(-1), was[group][i] ?? was[group].at(-1)];
+  const move = (o: number | null, f: number | null, t: number | null, min: number) => (f === t ? o : o == null || f == null || t == null ? t : Math.max(min, round(o + t - f)));
+  const shift = (o: PlanSet | undefined, f: PlanSet | undefined, t: PlanSet): PlanSet => {
     if (!o || !f) return t;
-    const by = (key: 'loadValue' | 'repsMin' | 'repsMax' | 'rir' | 'durationSeconds' | 'distanceMeters', min = 0) => move(o[key], f[key], t[key], min);
+    const by = (key: 'loadValue' | 'repsMin' | 'repsMax' | 'rir' | 'durationSeconds' | 'distanceMeters' | 'customMetric', min = 0) => move(o[key], f[key], t[key], min);
     const [repsMin, repsMax, rir] = [by('repsMin', 1), by('repsMax', 1), by('rir')];
-    return { ...t, loadValue: by('loadValue'), repsMin, repsMax: repsMin == null || repsMax == null ? repsMax : Math.max(repsMin, repsMax), rir: rir && Math.min(10, rir), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters') };
-  });
-  return resize(out, Math.min(20, Math.max(1, out.filter(isWork).length + mine.work.length - was.work.length)));
+    return { setType: f.setType === t.setType ? o.setType : t.setType, loadValue: by('loadValue'), repsMin, repsMax: repsMin == null || repsMax == null ? repsMax : Math.max(repsMin, repsMax), rir: rir && Math.min(10, rir), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters'), customMetric: by('customMetric') };
+  };
+  const apply = (out: PlanSet[], inGroup: (s: PlanSet) => boolean, min: number): PlanSet[] => {
+    const [mine, was, now] = [own, from, to].map((sets) => sets.filter(inGroup));
+    // Un set agregado sigue al último que ya estaba.
+    const moved = now.map((t, i) => shift(mine[Math.min(i, was.length - 1)] ?? mine.at(-1), was[i] ?? was.at(-1), t)).slice(0, Math.max(min, now.length + Math.min(0, mine.length - was.length)));
+    // Los que `own` tiene de más se mueven como el último en común.
+    const last = Math.min(was.length, now.length) - 1;
+    const extra = mine.slice(was.length).map((s) => (last < 0 ? s : shift(s, was[last], now[last])));
+    let n = 0;
+    const placed = out.flatMap((s) => (inGroup(s) ? (moved[n++] ?? []) : s));
+    const end = placed.findLastIndex(inGroup) + 1;
+    return [...placed.slice(0, end), ...extra, ...placed.slice(end)];
+  };
+  const out = apply(apply(to, (s) => !isWork(s), 0), isWork, 1);
+  return resize(out, Math.min(20, out.filter(isWork).length));
 }
 
 /** Suma `n` saltos a los sets de trabajo. */
