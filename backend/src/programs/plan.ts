@@ -219,7 +219,7 @@ export function estimateOneRepMax(sets: PlanSet[], exerciseType: string | null):
 function fitReps(s: PlanSet, oneRepMax: number, rir: number): PlanSet {
   if (!isWork(s) || !s.loadValue) return s;
   // 1e-6: 100 / 75 da 9,999… reps en lugar de 10.
-  const most = Math.max(1, Math.floor(30 * (oneRepMax / s.loadValue - 1) + 1e-6) - (s.setType === 'normal' ? rir : 0));
+  const most = Math.max(1, Math.floor(30 * (oneRepMax / s.loadValue - 1) - (s.setType === 'normal' ? rir : 0) + 1e-6));
   return { ...s, repsMin: s.repsMin && Math.min(s.repsMin, most), repsMax: s.repsMax && Math.min(s.repsMax, most) };
 }
 

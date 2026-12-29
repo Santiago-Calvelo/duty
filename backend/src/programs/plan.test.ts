@@ -259,6 +259,8 @@ test('editar un tipo de semana por % de 1RM: el salto es de % y las reps bajan s
   const out = applyKind(plan, w, { week: 2, onward: false, kind: { sets, step: { pct: 5 } } }, { type: 'weight_reps', oneRepMax: 100 });
   assert.deepEqual(tops(out).slice(1, 4), [80, 85, 90]);
   assert.deepEqual(reps(out).slice(1, 4), [[6, 6], [4, 4], [2, 2]]);
+  const half = applyKind(plan, w, { week: 2, onward: false, kind: { sets: sets.map((s) => ({ ...s, rir: 1.5 })), step: { pct: 5 } } }, { type: 'weight_reps', oneRepMax: 100 });
+  assert.deepEqual(reps(half).slice(1, 4), [[6, 6], [3, 3], [1, 1]]); // las reps son enteras
   assert.equal(climbUnit(w[1], plan[1], 100), 'pct');
   assert.equal(climbUnit(kindWeeks([{ mode: 'weight' }])[1], plan[1], 100), 'kg');
   assert.equal(climbUnit(kindWeeks([{ mode: 'weight' }])[1], [set({ loadValue: null })], null), 'reps');

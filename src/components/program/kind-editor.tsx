@@ -185,7 +185,15 @@ export function KindEditor({ exercise, weeks: all, planned, block, from, current
           <AppText variant="secondary" color="textMuted">
             {warning.detail}
           </AppText>
-          <Button label={warning.fix.label} variant="secondary" onPress={() => save(warning.fix.week, { sets: warning.fix.sets })} />
+          <Button
+            label={warning.fix.label}
+            variant="secondary"
+            onPress={() => {
+              // La celda puede seguir con el foco: que muestre el arreglo y no lo escrito.
+              setDraft(null);
+              save(warning.fix.week, { sets: warning.fix.sets });
+            }}
+          />
         </View>
       ) : null}
       {kind === 'load' && unit && open.length > 1 ? (
