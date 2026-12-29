@@ -260,6 +260,13 @@ test('editar un tipo de semana por % de 1RM: el salto es de % y las reps bajan s
   assert.equal(climbUnit(w[1], [set({ loadValue: null, repsMin: null, repsMax: null, durationSeconds: 60 })], null), null);
 });
 
+test('editar un tipo de semana: un rango que se angosta no queda al revés', () => {
+  const w = kindWeeks([{}]);
+  const plan = generateByType(four, w, 'weight_reps', null, false).map((sets, i) => (w[i].kind === 'load' ? sets.map((s) => ({ ...s, repsMin: i === 1 ? 5 : 4, repsMax: i === 1 ? 6 : 4 })) : sets));
+  const out = applyKind(plan, w, { week: 2, onward: false, kind: { sets: plan[1].map(target).map((s) => ({ ...s, repsMin: 5, repsMax: 5 })) } });
+  assert.deepEqual(reps(out).slice(1, 4), [[5, 5], [4, 4], [4, 4]]);
+});
+
 test('editar un tipo de semana: una semana sin tipo no cambia, y un peso redondeado por la unidad no cuenta', () => {
   const plan = generate(base, weeks, 'weight_reps', null);
   assert.equal(applyKind(plan, weeks, { week: 1, onward: true, kind: { sets: base.map(target) } }), plan);

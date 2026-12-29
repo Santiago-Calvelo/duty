@@ -556,7 +556,8 @@ function moveLike(own: PlanSet[], from: PlanSet[], to: PlanSet[]): PlanSet[] {
     const [o, f] = [mine[group][i] ?? mine[group].at(-1), was[group][i] ?? was[group].at(-1)];
     if (!o || !f) return t;
     const by = (key: 'loadValue' | 'repsMin' | 'repsMax' | 'rir' | 'durationSeconds' | 'distanceMeters', min = 0) => move(o[key], f[key], t[key], min);
-    return { ...t, loadValue: by('loadValue'), repsMin: by('repsMin', 1), repsMax: by('repsMax', 1), rir: by('rir'), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters') };
+    const [repsMin, repsMax] = [by('repsMin', 1), by('repsMax', 1)];
+    return { ...t, loadValue: by('loadValue'), repsMin, repsMax: repsMin == null || repsMax == null ? repsMax : Math.max(repsMin, repsMax), rir: by('rir'), durationSeconds: by('durationSeconds'), distanceMeters: by('distanceMeters') };
   });
   return resize(out, Math.min(20, Math.max(1, out.filter(isWork).length + mine.work.length - was.work.length)));
 }

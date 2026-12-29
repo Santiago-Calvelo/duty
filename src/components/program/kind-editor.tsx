@@ -221,7 +221,7 @@ export function KindEditor({ exercise, weeks: all, planned, block, from, current
 function ClimbStepper({ unit, assisted, value, onChange }: { unit: ClimbUnit; assisted: boolean; value: number | null; onChange: (value: number) => void }) {
   const { by, max, text } = CLIMB[unit];
   const now = value ?? 0;
-  const to = (n: number) => () => onChange(Math.min(max, Math.max(0, Math.round(n * 10) / 10)));
+  const to = (n: number) => () => onChange(Math.min(max, Math.max(0, Math.round(n * 100) / 100)));
   const sign = now < 0 !== (assisted && unit === 'kg') ? '−' : '+';
   return (
     <Stepper

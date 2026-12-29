@@ -31,16 +31,19 @@ export const sameTargets = (a: SetTarget[], b: SetTarget[]) => JSON.stringify(a)
 
 export type SetField = 'kg' | 'reps' | 'time' | 'meters' | 'rir';
 
-const TIMED = ['duration', 'weight_duration', 'distance_duration'];
-const NO_LOAD = ['reps_only', 'duration', 'distance_duration'];
-const DISTANCE = ['distance_duration', 'short_distance_weight'];
+const FIELDS: Record<string, SetField[]> = {
+  weight_reps: ['kg', 'reps', 'rir'],
+  bodyweight_reps: ['kg', 'reps', 'rir'],
+  bodyweight_assisted_reps: ['kg', 'reps', 'rir'],
+  reps_only: ['reps', 'rir'],
+  duration: ['time'],
+  weight_duration: ['kg', 'time'],
+  distance_duration: ['meters', 'time'],
+  short_distance_weight: ['kg', 'meters'],
+};
 
-/** Lo que se escribe en cada set, según el tipo de ejercicio de Hevy. */
-export function setFields(type: string | null): SetField[] {
-  const t = type ?? '';
-  const counted = !TIMED.includes(t) && !DISTANCE.includes(t);
-  return [...(NO_LOAD.includes(t) ? [] : (['kg'] as const)), ...(DISTANCE.includes(t) ? (['meters'] as const) : []), ...(TIMED.includes(t) ? (['time'] as const) : []), ...(counted ? (['reps', 'rir'] as const) : [])];
-}
+/** Lo que se escribe en cada set, según el tipo de ejercicio de Hevy. Con un tipo que no se conoce, nada: los sets quedan como vienen. */
+export const setFields = (type: string | null): SetField[] => FIELDS[type ?? ''] ?? [];
 
 /** El RIR es de los sets normales. */
 export const hasField = (s: SetTarget, field: SetField) => field !== 'rir' || s.setType === 'normal';
@@ -87,7 +90,7 @@ export function climbStep(weeks: KindWeek[], unit: ClimbUnit, oneRepMax: number 
   const all = values as number[];
   // Los pesos van redondeados al disco: el % sale del recorrido entero.
   if (unit === 'pct') return oneRepMax ? Math.round(((all[all.length - 1] - all[0]) / (all.length - 1) / oneRepMax) * 200) / 2 : null;
-  const steps = all.slice(1).map((v, i) => Math.round((v - all[i]) * 10) / 10);
+  const steps = all.slice(1).map((v, i) => Math.round((v - all[i]) * 100) / 100);
   return steps.every((s) => s === steps[0]) ? steps[0] * (assisted ? -1 : 1) : null;
 }
 
@@ -97,18 +100,20 @@ const samePlace = (a: WeekPlace, b: WeekPlace) => a.block === b.block && a.kind 
 type Own = Pick<DraftEdit, 'routineId' | 'position'>;
 const sameExercise = (a: Own, b: Own) => a.routineId === b.routineId && a.position === b.position;
 
-/** Los sets que se están escribiendo en ese lugar, aunque el servidor todavía no haya devuelto el plan. */
-export function pendingKind(edits: DraftEdit[], own: Own, place: WeekPlace): KindSets | undefined {
-  const last = edits.findLast((e) => sameExercise(e, own));
-  return last?.kind && samePlace(last.place, place) ? last.kind : undefined;
+/** Dónde está el cambio de ese lugar, si ninguno posterior lo pisa. Los de otro tipo de semana no lo tocan. */
+function pendingAt(edits: DraftEdit[], own: Own, place: WeekPlace): number {
+  const at = edits.findLastIndex((e) => sameExercise(e, own) && (!e.kind || e.place.kind === place.kind));
+  return edits[at]?.kind && samePlace(edits[at].place, place) ? at : -1;
 }
 
-/** Suma un cambio de tipo de semana. Si el último del ejercicio es del mismo tipo, lo reemplaza y conserva su salto. */
+/** Los sets que se están escribiendo en ese lugar, aunque el servidor todavía no haya devuelto el plan. */
+export const pendingKind = (edits: DraftEdit[], own: Own, place: WeekPlace): KindSets | undefined => edits[pendingAt(edits, own, place)]?.kind;
+
+/** Suma un cambio de tipo de semana. Si ya hay uno de ese lugar, lo reemplaza y conserva su salto. */
 export function putKind(edits: DraftEdit[], next: DraftEdit & { kind: KindSets }): DraftEdit[] {
-  const was = pendingKind(edits, next, next.place);
-  if (!was) return [...edits, next];
-  const at = edits.findLastIndex((e) => sameExercise(e, next));
-  const step = next.kind.step ?? was.step;
+  const at = pendingAt(edits, next, next.place);
+  if (at < 0) return [...edits, next];
+  const step = next.kind.step ?? edits[at].kind!.step;
   return edits.map((e, i) => (i === at ? { ...next, kind: { sets: next.kind.sets, ...(step && { step }) } } : e));
 }
 

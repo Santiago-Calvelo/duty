@@ -15,6 +15,7 @@ test('cada tipo de ejercicio muestra lo que usa, y solo se aplica lo que vale', 
   assert.deepEqual(setFields('reps_only'), ['reps', 'rir']);
   assert.deepEqual(setFields('duration'), ['time']);
   assert.deepEqual(setFields('short_distance_weight'), ['kg', 'meters']);
+  assert.deepEqual([setFields('otro'), setFields(null)], [[], []]);
   assert.equal(withField(set(), 'kg', '82,5')?.kg, 82.5);
   assert.equal(withField(set(), 'kg', '82.')?.kg, undefined);
   assert.deepEqual([withField(set(), 'reps', '6-8')?.repsMin, withField(set(), 'reps', ''), withField(set(), 'reps', '0')], [6, undefined, undefined]);
@@ -31,6 +32,7 @@ test('sumar y quitar sets no toca el calentamiento', () => {
 test('lo que sube cada semana de carga', () => {
   const loads = (...kg: number[]) => kg.map((n, i) => week(i + 2, 'load', warmup, set({ kg: n })));
   assert.equal(climbStep(loads(80, 82.5, 85), 'kg', null, false), 2.5);
+  assert.equal(climbStep(loads(80, 81.25, 82.5), 'kg', null, false), 1.25);
   assert.equal(climbStep(loads(80, 80, 82.5), 'kg', null, false), null);
   assert.equal(climbStep(loads(20, 15, 10), 'kg', null, true), 5);
   assert.equal(climbStep(loads(80, 82, 85), 'pct', 100, false), 2.5);
@@ -42,9 +44,12 @@ test('los cambios seguidos del mismo tipo se juntan sin perder el salto', () => 
   const one = putKind(putKind([], edit('load', 90, 5)), edit('load', 95));
   assert.deepEqual(one, [edit('load', 95, 5)]);
   assert.equal(pendingKind(one, one[0], one[0].place)?.sets[0].kg, 95);
-  // Con otro cambio en el medio va al final: vale lo último que se escribió.
+  // Otro tipo de semana en el medio no lo separa: no comparten semanas.
   const three = putKind(putKind(one, edit('deload', 60)), edit('load', 100));
-  assert.deepEqual(three.map((e) => e.kind!.sets[0].kg), [95, 60, 100]);
+  assert.deepEqual(three, [edit('load', 100, 5), edit('deload', 60)]);
+  // El mismo tipo en otro mesociclo sí, porque el primero puede llegar hasta ahí: va al final.
+  const next = { ...edit('load', 70), place: { block: 1, kind: 'load' as const, nth: 0 } };
+  assert.deepEqual(putKind([...one, next], edit('load', 100)).map((e) => e.kind!.sets[0].kg), [95, 70, 100]);
   assert.equal(putKind(one, { ...edit('load', 50), position: 1 }).length, 2);
   assert.deepEqual([kindOnward([], one[0], 0), kindOnward(setKindOnward(three, one[0], 0, true), one[0], 0)], [undefined, true]);
 });
