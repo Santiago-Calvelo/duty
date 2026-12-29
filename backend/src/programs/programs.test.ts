@@ -336,6 +336,9 @@ test('editar por tipo de semana: se ve antes, se prueba sin guardar y se guarda'
   for (const kind of [{ sets: [] }, { sets: [{ ...plain.targets[1].at(-1), setType: 'warmup' }] }, { sets: [{ ...plain.targets[1].at(-1), repsMin: 9, repsMax: 3 }] }, { sets: plain.targets[1], step: { kg: 1, reps: 1 } }])
     assert.equal((await call('POST', '/programs/preview', { ...body, edits: [{ ...edit, kind }] })).status, 400);
 
+  // Un RIR con decimales vale también al editar después una sola semana.
+  const byWeek = { routineId: plain.routineId, position: 0, week: 2, onward: false, rir: 1.5 };
+  assert.equal((await call('POST', '/programs/preview', { ...body, edits: [edit, byWeek] })).body.exercises[0].weeks[1].rir, 1.5);
   // En un mesociclo por %, un complementario sube por reps: vale el salto en reps.
   const percent = { ...block.progression, mode: 'percent' };
   const byPercent = { ...body, mesocycles: [{ name: 'M1', ...block, progression: percent }], routines: body.routines.map((r: any) => ({ ...r, accessories: [0] })) };

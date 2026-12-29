@@ -38,6 +38,9 @@ test('lo que sube cada semana de carga', () => {
   assert.equal(climbStep(loads(20, 15, 10), 'kg', null, true), 5);
   assert.equal(climbStep(loads(80, 82, 85), 'pct', 100, false), 2.5);
   assert.equal(climbStep(loads(80, 80), 'reps', null, false), 0);
+  // Por peso, mientras el salto no es realista suben las reps: no es lo mismo todas las semanas.
+  const byReps = (...kg: number[]) => kg.map((n, i) => week(i + 2, 'load', set({ kg: n, repsMin: 9 + i, repsMax: 9 + i })));
+  assert.deepEqual([climbStep(byReps(12, 12, 12), 'kg', null, false), climbStep(byReps(12, 13, 14), 'kg', null, false), climbStep(loads(12, 12), 'kg', null, false)], [null, 1, 0]);
 });
 
 test('los cambios seguidos del mismo tipo se juntan sin perder el salto', () => {

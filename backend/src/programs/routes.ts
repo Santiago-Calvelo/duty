@@ -112,7 +112,7 @@ const createBody = {
       items: {
         type: 'object',
         required: ['routineId', 'position', 'week', 'onward'],
-        properties: { routineId: uuid, position: int(0, 200), week: int(1, 128), onward: { type: 'boolean' }, kg: num(0, 1000), reps: int(1, 500), repsMax: int(1, 500), sets: int(1, 20), rir: int(0, 10), reset: { type: 'boolean' }, kind: kindSets },
+        properties: { routineId: uuid, position: int(0, 200), week: int(1, 128), onward: { type: 'boolean' }, kg: num(0, 1000), reps: int(1, 500), repsMax: int(1, 500), sets: int(1, 20), rir: num(0, 10), reset: { type: 'boolean' }, kind: kindSets },
       },
     },
   },
