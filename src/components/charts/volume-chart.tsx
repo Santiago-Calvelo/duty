@@ -20,6 +20,7 @@ const PLOT_HEIGHT = 128;
 const FOOTER_HEIGHT = 54;
 const BASELINE = TOP + PLOT_HEIGHT;
 const TOTAL_HEIGHT = BASELINE + FOOTER_HEIGHT;
+const OUTLINE = 1.5;
 
 export interface VolumeChartProps {
   program: Program;
@@ -30,7 +31,7 @@ export interface VolumeChartProps {
 }
 
 /**
- * Un mesociclo, semana a semana: barras con lo hecho dentro del contorno de lo planificado, una línea de intensidad con su
+ * Un mesociclo, semana a semana: barras con lo hecho dentro del contorno de lo planificado (si lo supera, un corte marca el plan), una línea de intensidad con su
  * propio eje y los récords arriba. Línea punteada = planificado (% del 1RM o RIR); continua = real (1RM estimado de un ejercicio).
  * Los botones de abajo son a la vez la leyenda.
  */
@@ -142,9 +143,14 @@ export function VolumeChart({ program, analysis, block, scope }: VolumeChartProp
             {weeks.map((w, i) => {
               const color = i === selected ? colors.chartSelected : colors.chartPlanned;
               const bar = { x: xAt(i) - barWidth / 2, width: barWidth, rx: 4 };
+              // El trazo del contorno sobresale medio grosor por lado: el relleno llega hasta ese mismo borde.
+              const fill = { x: bar.x - OUTLINE / 2, width: barWidth + OUTLINE, rx: 4 + OUTLINE / 2 };
+              const planned = shown.planned && plannedOf[i] > 0;
+              const exceeded = shown.done && doneOf[i] > plannedOf[i];
               return [
-                shown.done && doneOf[i] > 0 ? <Rect key={`d${w.index}`} {...bar} y={yBar(doneOf[i])} height={BASELINE - yBar(doneOf[i])} fill={color} /> : null,
-                shown.planned && plannedOf[i] > 0 ? <Rect key={`p${w.index}`} {...bar} y={yBar(plannedOf[i])} height={BASELINE - yBar(plannedOf[i])} fill="none" stroke={color} strokeWidth={1.5} /> : null,
+                shown.done && doneOf[i] > 0 ? <Rect key={`d${w.index}`} {...fill} y={yBar(doneOf[i])} height={BASELINE - yBar(doneOf[i])} fill={color} /> : null,
+                planned && !exceeded ? <Rect key={`p${w.index}`} {...bar} y={yBar(plannedOf[i])} height={BASELINE - yBar(plannedOf[i])} fill="none" stroke={color} strokeWidth={OUTLINE} /> : null,
+                planned && exceeded ? <Rect key={`c${w.index}`} x={fill.x} width={fill.width} y={yBar(plannedOf[i]) - 1} height={2} fill={colors.ambientBase} /> : null,
               ];
             })}
             {/* Un halo del color del fondo separa la línea de las barras. */}
